@@ -14,7 +14,6 @@ Usage:
     python scripts/plot_k_means.py
 """
 
-import json
 from pathlib import Path
 
 import matplotlib
@@ -22,6 +21,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+from plot_style import (
+    BG, CLUSTER_COLORS, CREAM, INK, RED, plot_timing_chart, save_figure, style_axes,
+    style_legend, title_left,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG_DIR = ROOT / "docs/results/figures"
@@ -157,67 +161,70 @@ def fit_reference(data):
 
 
 def plot_clusters(data, centroids, labels, inertia):
-    colors = ["#4c72b0", "#d1495b", "#2a9d8f", "#e9a23b", "#7b5ea7", "#8c8c8c"]
-    fig, ax = plt.subplots(figsize=(7, 5.2), dpi=120)
+    fig, ax = plt.subplots(figsize=(8.4, 5.4))
     for c in range(K):
         pts = data[labels == c]
-        ax.scatter(pts[:, 0], pts[:, 1], s=5, alpha=0.45, color=colors[c], label=f"cluster {c}")
+        ax.scatter(
+            pts[:, 0],
+            pts[:, 1],
+            s=5,
+            alpha=0.52,
+            color=CLUSTER_COLORS[c],
+            edgecolors="none",
+            label=f"cluster {c}",
+            zorder=2,
+        )
     ax.scatter(
         centroids[:, 0],
         centroids[:, 1],
-        s=130,
+        s=150,
         marker="X",
-        color="#111111",
-        edgecolors="white",
-        linewidths=1.2,
+        color="#ffffff",
+        edgecolors=BG,
+        linewidths=1.4,
         zorder=5,
         label="learned centroid",
     )
     ax.set_xlabel("x1")
     ax.set_ylabel("x2")
-    ax.set_title(f"k-means clusters (12,000 points, k = 6, inertia = {inertia:,.2f})")
-    ax.legend(fontsize=8, loc="upper right", ncol=2)
-    ax.grid(alpha=0.25)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "k_means_clusters.png")
-    plt.close(fig)
+    title_left(ax, f"k-means clusters · 12,000 points, k = 6 (inertia = {inertia:,.2f})")
+    style_legend(ax, loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False, borderpad=0.2)
+    style_axes(ax)
+    save_figure(fig, FIG_DIR / "k_means_clusters.png", bbox_inches="tight")
 
 
 def plot_inertia(history):
     iterations = np.arange(1, len(history) + 1)
-    fig, ax = plt.subplots(figsize=(7, 4.2), dpi=120)
-    ax.plot(iterations, history, color="#2a9d8f", linewidth=1.8, marker="o", markersize=3, label="inertia after each Lloyd iteration")
-    ax.plot(iterations[-1], history[-1], marker="o", markersize=7, color="#d1495b", label=f"final inertia = {history[-1]:,.2f}")
+    fig, ax = plt.subplots(figsize=(7.4, 4.4))
+    ax.plot(iterations, history, color=RED, linewidth=2.2, marker="o", markersize=3.5, markerfacecolor=CREAM,
+            markeredgecolor=BG, markeredgewidth=0.5, label="inertia after each Lloyd iteration", zorder=3)
+    ax.fill_between(iterations, history, min(history) - 4000, color=RED, alpha=0.10, linewidth=0, zorder=1)
+    ax.plot(
+        iterations[-1],
+        history[-1],
+        marker="o",
+        markersize=8,
+        color=CREAM,
+        markeredgecolor=BG,
+        markeredgewidth=1.2,
+        label=f"final inertia = {history[-1]:,.2f}",
+        zorder=4,
+    )
     ax.set_xlabel("iteration")
     ax.set_ylabel("inertia (within-cluster sum of squares)")
-    ax.set_title("Lloyd iterations: inertia per iteration (12,000 points, k = 6)")
-    ax.grid(alpha=0.3)
-    ax.legend(fontsize=8)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "k_means_inertia.png")
-    plt.close(fig)
+    title_left(ax, "Lloyd iterations · inertia per iteration (12,000 points, k = 6)")
+    style_legend(ax, loc="upper right")
+    style_axes(ax)
+    save_figure(fig, FIG_DIR / "k_means_inertia.png")
 
 
 def plot_timing():
-    src = ROOT / "results/tmp/compare_k_means.json"
-    if not src.exists():
-        print(f"skip timing chart: {src} not found (run scripts/compare.py k_means first)")
-        return
-    data = json.loads(src.read_text(encoding="utf-8"))
-    rows = sorted(data["results"], key=lambda r: r["median_ms"])
-    labels = [r["label"] for r in rows]
-    medians = [r["median_ms"] for r in rows]
-    fig, ax = plt.subplots(figsize=(7, 3.6), dpi=120)
-    bars = ax.barh(labels, medians, color="#4c72b0")
-    ax.set_xscale("log")
-    ax.set_xlabel("median fit time (ms, log scale)")
-    ax.set_title(f"k-means benchmark: median of {data['runs']} runs (fit only)")
-    for bar, value in zip(bars, medians):
-        ax.text(value * 1.12, bar.get_y() + bar.get_height() / 2, f"{value:.1f} ms", va="center", fontsize=8)
-    ax.set_xlim(right=max(medians) * 3.5)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "k_means_timing.png")
-    plt.close(fig)
+    plot_timing_chart(
+        ROOT / "results/tmp/compare_k_means.json",
+        FIG_DIR / "k_means_timing.png",
+        "median fit time (ms, log scale)",
+        "k-means benchmark · median of {runs} runs (fit only)",
+    )
 
 
 def main():

@@ -14,7 +14,6 @@ Usage:
     python scripts/plot_k_nearest_neighbors.py
 """
 
-import json
 from pathlib import Path
 
 import matplotlib
@@ -22,6 +21,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+from plot_style import (
+    BG, CREAM, GRID, INK, RED, TEXT, plot_timing_chart, save_figure, style_axes,
+    style_legend, title_left,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG_DIR = ROOT / "docs/results/figures"
@@ -88,21 +92,21 @@ def plot_boundary(tx1, tx2, ty, acc):
         labels[start:start + pred.shape[0]] = pred.astype(np.float64)
     z = labels.reshape(gx.shape)
 
-    fig, ax = plt.subplots(figsize=(7, 5.2), dpi=120)
-    ax.contourf(gx, gy, z, levels=[-0.5, 0.5, 1.5], colors=["#dce6f2", "#f6dde0"])
-    ax.contour(gx, gy, z, levels=[0.5], colors=["#222222"], linewidths=1.5)
-    ax.scatter(tx1[~ty], tx2[~ty], s=7, alpha=0.55, color="#4c72b0", label="class 0 (training)")
-    ax.scatter(tx1[ty], tx2[ty], s=7, alpha=0.55, color="#d1495b", label="class 1 (training)")
-    ax.plot([], [], color="#222222", linewidth=1.5, label="decision boundary (k = 5)")
+    fig, ax = plt.subplots(figsize=(7.2, 5.4))
+    ax.contourf(gx, gy, z, levels=[-0.5, 0.5, 1.5], colors=["#101317", "#241216"], zorder=1)
+    ax.contour(gx, gy, z, levels=[0.5], colors=[CREAM], linewidths=1.4, zorder=2)
+    ax.scatter(tx1[~ty], tx2[~ty], s=8, alpha=0.60, color=INK, edgecolors="none", label="class 0 (training)", zorder=3)
+    ax.scatter(tx1[ty], tx2[ty], s=8, alpha=0.65, color=RED, edgecolors="none", label="class 1 (training)", zorder=3)
+    ax.plot([], [], color=CREAM, linewidth=1.4, label="decision boundary (k = 5)")
     ax.set_xlim(-2.6, 2.6)
     ax.set_ylim(-2.6, 2.6)
     ax.set_xlabel("x1")
     ax.set_ylabel("x2")
-    ax.set_title(f"k-NN decision regions, k = 5 (holdout accuracy = {acc:.4f})")
-    ax.legend(fontsize=8, loc="upper left")
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "k_nearest_neighbors_boundary.png")
-    plt.close(fig)
+    title_left(ax, f"k-NN decision regions · k = 5 (holdout accuracy = {acc:.4f})")
+    style_legend(ax, loc="upper left")
+    style_axes(ax)
+    ax.grid(False)
+    save_figure(fig, FIG_DIR / "k_nearest_neighbors_boundary.png")
 
 
 def plot_accuracy(tx1, tx2, ty, qx1, qx2, qy):
@@ -122,42 +126,47 @@ def plot_accuracy(tx1, tx2, ty, qx1, qx2, qy):
         pred = vote_predict(votes_true_at[k], k, nearest_label)
         accuracies.append(float(np.mean(pred == qy)))
 
-    fig, ax = plt.subplots(figsize=(7, 4.2), dpi=120)
-    ax.plot(K_VALUES, accuracies, marker="o", color="#2a9d8f", linewidth=1.8)
-    for k, acc in zip(K_VALUES, accuracies):
-        ax.annotate(f"{acc:.3f}", (k, acc), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=8)
+    fig, ax = plt.subplots(figsize=(7.4, 4.4))
+    ax.plot(
+        K_VALUES,
+        accuracies,
+        color=RED,
+        linewidth=2.2,
+        marker="o",
+        markersize=6,
+        markerfacecolor=CREAM,
+        markeredgecolor=BG,
+        markeredgewidth=1.0,
+        zorder=3,
+    )
+    ax.fill_between(K_VALUES, accuracies, min(accuracies) - 0.03, color=RED, alpha=0.10, linewidth=0, zorder=1)
+    for k, value in zip(K_VALUES, accuracies):
+        ax.annotate(
+            f"{value:.3f}",
+            (k, value),
+            textcoords="offset points",
+            xytext=(0, 9),
+            ha="center",
+            fontsize=8,
+            color=TEXT,
+        )
     ax.set_xticks(K_VALUES)
     ax.set_xlabel("k (number of neighbours)")
     ax.set_ylabel("holdout accuracy (600 queries)")
-    ax.set_title("k-NN holdout accuracy as k grows (2,400 training points)")
+    title_left(ax, "k-NN · holdout accuracy as k grows (2,400 training points)")
     ax.set_ylim(min(accuracies) - 0.03, max(accuracies) + 0.03)
-    ax.grid(alpha=0.3)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "k_nearest_neighbors_accuracy.png")
-    plt.close(fig)
+    style_axes(ax)
+    save_figure(fig, FIG_DIR / "k_nearest_neighbors_accuracy.png")
     return accuracies
 
 
 def plot_timing():
-    src = ROOT / "results/tmp/compare_k_nearest_neighbors.json"
-    if not src.exists():
-        print(f"skip timing chart: {src} not found (run scripts/compare.py k_nearest_neighbors first)")
-        return
-    data = json.loads(src.read_text(encoding="utf-8"))
-    rows = sorted(data["results"], key=lambda r: r["median_ms"])
-    labels = [r["label"] for r in rows]
-    medians = [r["median_ms"] for r in rows]
-    fig, ax = plt.subplots(figsize=(7, 3.6), dpi=120)
-    bars = ax.barh(labels, medians, color="#4c72b0")
-    ax.set_xscale("log")
-    ax.set_xlabel("median prediction time (ms, log scale)")
-    ax.set_title(f"k-NN benchmark: median of {data['runs']} runs (600 queries, k = 5)")
-    for bar, value in zip(bars, medians):
-        ax.text(value * 1.12, bar.get_y() + bar.get_height() / 2, f"{value:.1f} ms", va="center", fontsize=8)
-    ax.set_xlim(right=max(medians) * 3.5)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "k_nearest_neighbors_timing.png")
-    plt.close(fig)
+    plot_timing_chart(
+        ROOT / "results/tmp/compare_k_nearest_neighbors.json",
+        FIG_DIR / "k_nearest_neighbors_timing.png",
+        "median prediction time (ms, log scale)",
+        "k-NN benchmark · median of {runs} runs (600 queries, k = 5)",
+    )
 
 
 def main():

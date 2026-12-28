@@ -28,10 +28,12 @@ data-visualization package written in Blood, as the renderer for these compariso
   - `Chart.render(theme)` returns a laid-out `Frame`; `hemocharts.svg.png(frame)` returns
     `Vec<u8>` PNG bytes (written with `std.sys.Fs.write`), and `hemocharts.svg.svg_named`
     produces SVG. No host graphics library or FFI is needed.
-  - `Theme.blood_paper()` with a custom four-color palette, `Series.line` / `Series.bar`,
-    `stroke_style` (`.Solid`, `.Dashed`, `.Dotted`, `.LongDash`), `markers = false`,
-    `stroke_width`, grouped category bars, `Axis { kind: .Log }`, and `boxplot(groups, opts, theme)`
-    all behaved as documented. The resulting 820x440 PNGs are 10-35 KB.
+  - `Theme.blood()` (black `#090909` canvas, charcoal grid, off-white text) with a custom
+    four-color palette matching the matplotlib figures (Blood `#ff4057`, C `#e3e1dd`, NumPy
+    `#ffe6a3`, Python `#ff8fb1`), `Series.line` / `Series.bar`, `stroke_style` (`.Solid`,
+    `.Dashed`, `.Dotted`, `.ShortDash`), `markers = false`, `stroke_width`, grouped category
+    bars, `Axis { kind: .Log }`, and `boxplot(groups, opts, theme)` all behaved as documented.
+    The resulting 860x460 PNGs are 10-35 KB and match the repository banner's dark Blood look.
   - Only `std.sys.Fs` is needed by the `charts` package (`caps: [.Fs]`); all drawing and PNG
     encoding stay in pure Blood. Helper functions that touch `std.sys.Fs` need
     `needs { std.sys.Fs }` in their own signature. Benchmark programs that read

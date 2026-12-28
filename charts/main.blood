@@ -13,26 +13,35 @@
 ///   runtime_<benchmark>.png             box plots of timed samples / median (five benchmarks)
 ///   benchmark_summary.png               grouped bars of median slowdown per benchmark (log y)
 ///
-/// Language order everywhere: Blood, C, NumPy, Python. Series colors are fixed so every
-/// figure uses the same color per language: Blood #c1121f, C #1f77b4, NumPy #2a9d8f,
-/// Python #e9a23b (on the hemocharts blood_paper theme).
+/// Language order everywhere: Blood, C, NumPy, Python. Figures use a custom dark Blood
+/// theme (black canvas #090909, fine charcoal grid, off-white text, blood-red accent).
+/// Series colors are fixed per language: Blood #ff4057, C #e3e1dd, NumPy #ffe6a3,
+/// Python #ff8fb1; the k-means chart uses the same palette as the matplotlib figures.
 namespace charts
 
 const CHART_DATA: str = "results/tmp/chart_data"
 const FIGURES: str = "docs/results/figures"
-const WIDTH: u64 = 820
-const HEIGHT: u64 = 440
+const WIDTH: u64 = 860
+const HEIGHT: u64 = 460
 
-const COLOR_BLOOD: str = "#c1121f"
-const COLOR_C: str = "#1f77b4"
-const COLOR_NUMPY: str = "#2a9d8f"
-const COLOR_PYTHON: str = "#e9a23b"
-const COLOR_PARITY: str = "#4a4a4a"
+const COLOR_BLOOD: str = "#ff4057"
+const COLOR_C: str = "#e3e1dd"
+const COLOR_NUMPY: str = "#ffe6a3"
+const COLOR_PYTHON: str = "#ff8fb1"
+const COLOR_PARITY: str = "#ff4057"
 
 fn serial_theme() -> hemocharts.Theme {
-    let t = hemocharts.Theme.blood_paper()
+    let t = hemocharts.Theme.blood()
     t.palette = [COLOR_BLOOD, COLOR_C, COLOR_NUMPY, COLOR_PYTHON]
-    t.font_size = 11.0
+    t.background = "#090909"
+    t.axis = "#4a4640"
+    t.text = "#e6e3dd"
+    t.muted_text = "#9b968f"
+    t.grid = "#23211e"
+    t.font_size = 12.0
+    t.line_width = 2.2
+    t.point_radius = 3.0
+    t.bar_radius = 2.0
     t
 }
 
@@ -72,7 +81,7 @@ fn style_curve(mut s: hemocharts.Series, i: u64) {
     if i == 0 {
         s.color = COLOR_BLOOD
         s.stroke_style = .Solid
-        s.stroke_width = 3.0
+        s.stroke_width = 3.2
     } else if i == 1 {
         s.color = COLOR_C
         s.stroke_style = .Dashed
@@ -83,7 +92,7 @@ fn style_curve(mut s: hemocharts.Series, i: u64) {
         s.stroke_width = 2.2
     } else {
         s.color = COLOR_PYTHON
-        s.stroke_style = .LongDash
+        s.stroke_style = .ShortDash
         s.stroke_width = 2.2
     }
 }

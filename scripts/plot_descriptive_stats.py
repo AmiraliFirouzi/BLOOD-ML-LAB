@@ -14,7 +14,6 @@ Usage:
     python scripts/plot_descriptive_stats.py
 """
 
-import json
 from pathlib import Path
 
 import matplotlib
@@ -22,6 +21,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+from plot_style import (
+    BG, CREAM, INK, PANEL, PINK, RED, TEXT, plot_timing_chart, save_figure, style_axes,
+    style_legend, title_left,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG_DIR = ROOT / "docs/results/figures"
@@ -40,31 +44,46 @@ def make_data():
 def plot_distribution(ys):
     mean_y = float(ys.mean())
     std_y = float(ys.std())
-    fig, ax = plt.subplots(figsize=(7, 4.2), dpi=120)
-    ax.hist(ys, bins=60, density=True, color="#4c72b0", alpha=0.75, edgecolor="white", linewidth=0.4)
-    ax.axvline(mean_y, color="#222222", linewidth=1.6, label=f"mean = {mean_y:.4f}")
-    ax.axvline(mean_y - std_y, color="#d1495b", linewidth=1.3, linestyle="--", label=f"mean +/- std ({std_y:.4f})")
-    ax.axvline(mean_y + std_y, color="#d1495b", linewidth=1.3, linestyle="--")
+    fig, ax = plt.subplots(figsize=(7.4, 4.4))
+    ax.hist(ys, bins=60, density=True, color=RED, alpha=0.6, edgecolor=BG, linewidth=0.35, zorder=2)
+    ax.axvspan(mean_y - std_y, mean_y + std_y, color=RED, alpha=0.07, linewidth=0, zorder=1)
+    ax.axvline(mean_y, color=CREAM, linewidth=1.7, label=f"mean = {mean_y:.4f}", zorder=3)
+    ax.axvline(
+        mean_y - std_y,
+        color=PINK,
+        linewidth=1.3,
+        linestyle="--",
+        label=f"mean +/- std ({std_y:.4f})",
+        zorder=3,
+    )
+    ax.axvline(mean_y + std_y, color=PINK, linewidth=1.3, linestyle="--", zorder=3)
     ax.set_xlabel("target y")
     ax.set_ylabel("density")
-    ax.set_title("Distribution of targets y (1,024,000 synthetic points)")
-    ax.legend(fontsize=8)
-    ax.grid(alpha=0.25)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "descriptive_stats_distribution.png")
-    plt.close(fig)
+    title_left(ax, "Distribution of targets y · 1,024,000 synthetic points")
+    style_legend(ax, loc="upper right")
+    style_axes(ax)
+    save_figure(fig, FIG_DIR / "descriptive_stats_distribution.png")
 
 
 def plot_prediction(ys, preds, mse_v, mae_v, r2_v):
     step = N // 1500
-    fig, ax = plt.subplots(figsize=(7, 4.2), dpi=120)
-    ax.scatter(preds[::step], ys[::step], s=9, alpha=0.5, color="#4c72b0", label=f"sample (every {step}th point)")
+    fig, ax = plt.subplots(figsize=(7.4, 4.4))
+    ax.scatter(
+        preds[::step],
+        ys[::step],
+        s=10,
+        alpha=0.45,
+        color=RED,
+        edgecolors="none",
+        label=f"sample (every {step}th point)",
+        zorder=2,
+    )
     low = float(ys.min()) - 0.2
     high = float(ys.max()) + 0.2
-    ax.plot([low, high], [low, high], color="#222222", linewidth=1.5, label="perfect prediction (y = p)")
+    ax.plot([low, high], [low, high], color=INK, linewidth=1.5, linestyle="--", label="perfect prediction (y = p)", zorder=3)
     ax.set_xlabel("prediction p")
     ax.set_ylabel("target y")
-    ax.set_title("Predictions vs targets (true model + deterministic noise)")
+    title_left(ax, "Predictions vs targets · true model + deterministic noise")
     ax.text(
         0.02,
         0.97,
@@ -72,35 +91,21 @@ def plot_prediction(ys, preds, mse_v, mae_v, r2_v):
         transform=ax.transAxes,
         va="top",
         fontsize=9,
-        bbox={"boxstyle": "round", "facecolor": "white", "alpha": 0.85, "edgecolor": "#bbbbbb"},
+        color=TEXT,
+        bbox={"boxstyle": "round,pad=0.45", "facecolor": PANEL, "alpha": 0.92, "edgecolor": "#2c2926"},
     )
-    ax.legend(fontsize=8, loc="lower right")
-    ax.grid(alpha=0.25)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "descriptive_stats_prediction.png")
-    plt.close(fig)
+    style_legend(ax, loc="lower right")
+    style_axes(ax)
+    save_figure(fig, FIG_DIR / "descriptive_stats_prediction.png")
 
 
 def plot_timing():
-    src = ROOT / "results/tmp/compare_descriptive_stats.json"
-    if not src.exists():
-        print(f"skip timing chart: {src} not found (run scripts/compare.py descriptive_stats first)")
-        return
-    data = json.loads(src.read_text(encoding="utf-8"))
-    rows = sorted(data["results"], key=lambda r: r["median_ms"])
-    labels = [r["label"] for r in rows]
-    medians = [r["median_ms"] for r in rows]
-    fig, ax = plt.subplots(figsize=(7, 3.6), dpi=120)
-    bars = ax.barh(labels, medians, color="#4c72b0")
-    ax.set_xscale("log")
-    ax.set_xlabel("median time (ms, log scale)")
-    ax.set_title(f"Descriptive statistics benchmark: median of {data['runs']} runs")
-    for bar, value in zip(bars, medians):
-        ax.text(value * 1.12, bar.get_y() + bar.get_height() / 2, f"{value:.1f} ms", va="center", fontsize=8)
-    ax.set_xlim(right=max(medians) * 3.5)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "descriptive_stats_timing.png")
-    plt.close(fig)
+    plot_timing_chart(
+        ROOT / "results/tmp/compare_descriptive_stats.json",
+        FIG_DIR / "descriptive_stats_timing.png",
+        "median time (ms, log scale)",
+        "Descriptive statistics benchmark · median of {runs} runs",
+    )
 
 
 def main():

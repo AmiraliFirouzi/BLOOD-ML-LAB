@@ -14,7 +14,6 @@ Usage:
     python scripts/plot_logistic_regression.py
 """
 
-import json
 from pathlib import Path
 
 import matplotlib
@@ -22,6 +21,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+from plot_style import (
+    BG, CREAM, GRID, INK, RED, plot_timing_chart, save_figure, style_axes, style_legend,
+    title_left,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 FIG_DIR = ROOT / "docs/results/figures"
@@ -77,59 +81,72 @@ def fit_with_history(x1, x2, label_bool):
 def plot_boundary(x1, x2, label, w1, w2, b, acc):
     # An odd stride samples both classes even though labels alternate with the index.
     idx = np.arange(0, N, 7)
-    fig, ax = plt.subplots(figsize=(7, 4.6), dpi=120)
-    ax.scatter(x1[idx][~label[idx]], x2[idx][~label[idx]], s=8, alpha=0.45, color="#4c72b0", label="class 0 (label = false)")
-    ax.scatter(x1[idx][label[idx]], x2[idx][label[idx]], s=8, alpha=0.45, color="#d1495b", label="class 1 (label = true)")
+    fig, ax = plt.subplots(figsize=(7.2, 5.0))
+    ax.scatter(
+        x1[idx][~label[idx]],
+        x2[idx][~label[idx]],
+        s=9,
+        alpha=0.38,
+        color=INK,
+        edgecolors="none",
+        label="class 0 (label = false)",
+        zorder=2,
+    )
+    ax.scatter(
+        x1[idx][label[idx]],
+        x2[idx][label[idx]],
+        s=9,
+        alpha=0.42,
+        color=RED,
+        edgecolors="none",
+        label="class 1 (label = true)",
+        zorder=2,
+    )
     grid = np.array([-2.0, 2.0])
     boundary = -(w1 * grid + b) / w2
-    ax.plot(grid, boundary, color="#222222", linewidth=1.8, label="decision boundary (z = 0)")
+    ax.plot(grid, boundary, color=CREAM, linewidth=1.8, label="decision boundary (z = 0)", zorder=3)
     ax.set_xlim(-2.0, 2.0)
     ax.set_ylim(-2.0, 2.0)
     ax.set_xlabel("x1")
     ax.set_ylabel("x2")
-    ax.set_title(f"Logistic regression decision boundary (training accuracy = {acc:.4f})")
-    ax.legend(fontsize=8, loc="upper left")
-    ax.grid(alpha=0.25)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "logistic_regression_boundary.png")
-    plt.close(fig)
+    title_left(ax, f"Logistic regression · boundary (accuracy = {acc:.4f})")
+    style_legend(ax, loc="upper left")
+    style_axes(ax)
+    save_figure(fig, FIG_DIR / "logistic_regression_boundary.png")
 
 
 def plot_loss(history, final_loss):
     epochs = np.arange(1, len(history) + 1)
-    fig, ax = plt.subplots(figsize=(7, 4.2), dpi=120)
-    ax.semilogy(epochs, history, color="#2a9d8f", linewidth=1.8, label="average cross-entropy before each update")
-    ax.semilogy(epochs[-1], final_loss, marker="o", color="#d1495b", label=f"final loss = {final_loss:.4f}")
+    fig, ax = plt.subplots(figsize=(7.4, 4.4))
+    ax.semilogy(epochs, history, color=RED, linewidth=2.2, label="average cross-entropy before each update", zorder=3)
+    ax.fill_between(epochs, history, min(history) * 0.75, color=RED, alpha=0.12, linewidth=0, zorder=1)
+    ax.semilogy(
+        epochs[-1],
+        final_loss,
+        marker="o",
+        markersize=7,
+        color=CREAM,
+        markeredgecolor=BG,
+        markeredgewidth=1.2,
+        label=f"final loss = {final_loss:.4f}",
+        zorder=4,
+    )
     ax.set_xlabel("epoch")
     ax.set_ylabel("average binary cross-entropy (log scale)")
-    ax.set_title("Full-batch gradient descent: training loss per epoch (20k points, lr = 0.5)")
-    ax.grid(alpha=0.3, which="both")
-    ax.legend(fontsize=8)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "logistic_regression_loss.png")
-    plt.close(fig)
+    title_left(ax, "Full-batch gradient descent · cross-entropy per epoch (lr = 0.5)", fontsize=11.5)
+    style_legend(ax, loc="upper right")
+    style_axes(ax)
+    ax.grid(True, which="minor", color=GRID, linewidth=0.45)
+    save_figure(fig, FIG_DIR / "logistic_regression_loss.png")
 
 
 def plot_timing():
-    src = ROOT / "results/tmp/compare_logistic_regression.json"
-    if not src.exists():
-        print(f"skip timing chart: {src} not found (run scripts/compare.py logistic_regression first)")
-        return
-    data = json.loads(src.read_text(encoding="utf-8"))
-    rows = sorted(data["results"], key=lambda r: r["median_ms"])
-    labels = [r["label"] for r in rows]
-    medians = [r["median_ms"] for r in rows]
-    fig, ax = plt.subplots(figsize=(7, 3.6), dpi=120)
-    bars = ax.barh(labels, medians, color="#4c72b0")
-    ax.set_xscale("log")
-    ax.set_xlabel("median fit time (ms, log scale)")
-    ax.set_title(f"Logistic regression benchmark: median of {data['runs']} runs (fit only)")
-    for bar, value in zip(bars, medians):
-        ax.text(value * 1.12, bar.get_y() + bar.get_height() / 2, f"{value:.1f} ms", va="center", fontsize=8)
-    ax.set_xlim(right=max(medians) * 3.5)
-    fig.tight_layout()
-    fig.savefig(FIG_DIR / "logistic_regression_timing.png")
-    plt.close(fig)
+    plot_timing_chart(
+        ROOT / "results/tmp/compare_logistic_regression.json",
+        FIG_DIR / "logistic_regression_timing.png",
+        "median fit time (ms, log scale)",
+        "Logistic regression benchmark · median of {runs} runs (fit only)",
+    )
 
 
 def main():
@@ -140,7 +157,7 @@ def main():
     final_loss = log_loss(x1, x2, y_float, label, w1, w2, b)
     acc = float(np.mean((sigmoid(w1 * x1 + w2 * x2 + b) >= 0.5) == label))
     print(f"check: w1={w1!r} w2={w2!r} b={b!r} log_loss={final_loss!r} accuracy={acc!r}")
-    assert abs(w1 - 2.61303946021486) < 1e-9 and abs(w2 - 2.6149071173912537) < 1e-9
+    assert abs(w1 - 2.6130394602148606) < 1e-9 and abs(w2 - 2.6149071173912537) < 1e-9
     assert abs(final_loss - 0.10032318097221404) < 1e-9 and abs(acc - 0.9688) < 1e-12
     plot_boundary(x1, x2, label, w1, w2, b, acc)
     plot_loss(history, final_loss)

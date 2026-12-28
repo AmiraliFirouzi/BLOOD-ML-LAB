@@ -2,8 +2,6 @@
 
 # BLOOD ML LAB
 
-[![HOL Blood scan](https://img.shields.io/endpoint?url=https%3A%2F%2Fhol.org%2Fapi%2Fregistry%2Fbadges%2Fblood%2Fawesome-blood-ml-lab)](https://hol.org/registry/blood-lang/awesome-blood-ml-lab/trust?utm_source=hol_marketplace&utm_medium=blood_badge&utm_campaign=blood&utm_content=awesome-blood-ml-lab&utm_term=awesome_blood)
-
 [![CI](https://github.com/AmiraliFirouzi/BLOOD-ML-LAB/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AmiraliFirouzi/BLOOD-ML-LAB/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Blood 0.0.25](https://img.shields.io/badge/Blood-0.0.25-b91c1c.svg)](https://github.com/anomalyco/blood/releases/tag/v0.0.25)
@@ -65,7 +63,7 @@ benchmarks/blood/          one workspace member per Blood benchmark binary (benc
 benchmarks/python/         pure-Python and NumPy baselines (untimed --history / --sweep modes for chart data)
 benchmarks/c/              portable C11 baselines (same modes)
 charts/                    Blood package `charts`: renders the hemocharts figures from results/tmp/chart_data/
-scripts/                   env.ps1 / env.sh / blood.cmd, build-benchmarks.*, compare.py, prepare_chart_data.py, plot_*.py
+scripts/                   env.ps1 / env.sh / blood.cmd, build-benchmarks.*, compare.py, prepare_chart_data.py, plot_style.py, plot_*.py
 docs/                      PROJECT.md, ROADMAP.md, SETUP.md, TESTS.md, notes/, results/, results/figures/
 assets/                    repository banner
 .github/workflows/         CI for Linux, macOS, and Windows (experimental)
