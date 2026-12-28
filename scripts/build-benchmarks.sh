@@ -10,7 +10,8 @@ for name in linear_regression descriptive_stats; do
 done
 
 for name in linear_regression descriptive_stats; do
-    clang -O3 -o "results/tmp/${name}_c" "benchmarks/c/${name}.c"
+    # -lm: the descriptive-statistics baseline uses sqrt and fabs from libm on POSIX systems.
+    clang -O3 -o "results/tmp/${name}_c" "benchmarks/c/${name}.c" -lm
 done
 
 echo "Built results/tmp/{linear_regression,descriptive_stats}_{blood,c}"
