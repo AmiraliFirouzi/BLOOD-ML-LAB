@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from plot_style import (
-    BG, CREAM, GRID, INK, MUTED, RED, STONE, TEXT, plot_timing_chart, save_figure,
+    BG, CREAM, GRID, INK, RED, STONE, plot_timing_chart, save_figure,
     style_axes, style_legend, title_left,
 )
 

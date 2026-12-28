@@ -188,7 +188,7 @@ blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py logistic_regression --runs 5
 python scripts\plot_logistic_regression.py
-# after compare.py has been run for all four benchmarks (see README quick start):
+# after compare.py has been run for all five benchmarks (see README quick start):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

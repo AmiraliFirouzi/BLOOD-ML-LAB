@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from plot_style import (
-    BG, CLUSTER_COLORS, CREAM, INK, RED, plot_timing_chart, save_figure, style_axes,
+    BG, CLUSTER_COLORS, CREAM, RED, plot_timing_chart, save_figure, style_axes,
     style_legend, title_left,
 )
 

@@ -1,4 +1,4 @@
-![BLOOD ML LAB banner](assets/banner.jpg)
+![BLOOD ML LAB banner](assets/banner.jpg?v=2)
 
 # BLOOD ML LAB
 

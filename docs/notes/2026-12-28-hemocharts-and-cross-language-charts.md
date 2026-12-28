@@ -3,8 +3,8 @@
 ## Context
 
 As a Step 4 supplement we added per-language cost histories for linear and logistic regression,
-a k-NN accuracy sweep for odd `k = 1..29`, run-to-run timing distributions for all four
-benchmarks, and a cross-algorithm summary chart. We tested `fcaravaca/hemocharts` (MIT), a
+a k-NN accuracy sweep for odd `k = 1..29`, run-to-run timing distributions for the benchmarks,
+and a cross-algorithm summary chart; Step 5 added the k-means history and its runtime box plot. We tested `fcaravaca/hemocharts` (MIT), a
 data-visualization package written in Blood, as the renderer for these comparison figures.
 
 ## Hemocharts findings
@@ -49,7 +49,7 @@ data-visualization package written in Blood, as the renderer for these compariso
     timed sample divided by its implementation's median so all four languages share one
     dispersion scale, and explain the normalization in the caption; raw medians are in the tables.
   - When four language curves coincide, a single line hides the ones underneath. We draw Blood
-    as a thicker solid base and C/NumPy/Python as dashed/dotted/long-dashed strokes; the separate
+    as a thicker solid base and C/NumPy/Python as dashed/dotted/short-dashed strokes; the separate
     parity chart quantifies the agreement.
   - There is no contour plot, so decision maps stay in matplotlib.
   - `fail .Malformed` is rejected because `std.Malformed` is a struct, not a variant; error sets
@@ -57,11 +57,13 @@ data-visualization package written in Blood, as the renderer for these compariso
 
 ## Resulting split
 
-- `charts/main.blood` (package `charts`) renders ten figures from
+- `charts/main.blood` (package `charts`) renders twelve figures from
   `results/tmp/chart_data/`: linear and logistic cost histories, their relative-spread parity
-  charts, the k-NN accuracy sweep, four normalized runtime box plots, and the summary bars.
-- The four Python `plot_<name>.py` scripts keep the data/fit/contour/loss/timing figures with
-  matplotlib. Both kinds live in `docs/results/figures/`.
+  charts, the k-means inertia history, the k-NN accuracy sweep, five normalized runtime box
+  plots, and the summary bars.
+- The five Python `plot_<name>.py` scripts keep the data/fit/contour/loss/timing figures with
+  matplotlib, sharing the dark Blood palette and axes style from `scripts/plot_style.py`.
+  Both kinds live in `docs/results/figures/`.
 - `scripts/prepare_chart_data.py` is the single producer of chart inputs and
   `results/tmp/chart_checks.json`; it also enforces parity at every epoch/k and fails the run
   if any spread exceeds `1e-12`.
