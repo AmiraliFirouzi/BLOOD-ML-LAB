@@ -46,7 +46,7 @@ CODE_OF_CONDUCT.md       community expectations
 SECURITY.md              how to report a security problem
 CHANGELOG.md             version history
 CITATION.cff             citation metadata
-assets/banner.jpg        repository banner
+assets/banner-blood.jpg        repository banner
 ml/
   package.blood          library package `ml` (empty caps)
   <algorithm>.blood      algorithm implementation
@@ -198,7 +198,7 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | --- | --- |
 | 2026-12-28 | First version of this document after reviewing and installing Blood 0.0.25 and completing the linear-regression algorithm. |
 | 2026-12-28 | Version 0.2: three test levels with registration in `docs/TESTS.md`, integration test with a train/test split, mandatory figures in reports, reproducible setup guide, toolchains moved outside the repository, and a three-OS CI workflow. |
-| 2026-12-28 | Repository named BLOOD ML LAB; public content is English only; MIT license added; banner in `assets/banner.jpg`; contributor and citation files added. |
+| 2026-12-28 | Repository named BLOOD ML LAB; public content is English only; MIT license added; banner in `assets/banner-blood.jpg`; contributor and citation files added. |
 | 2026-12-28 | Published as a public repository at <https://github.com/AmiraliFirouzi/BLOOD-ML-LAB> under the MIT license; README badges added. |
 | 2026-12-28 | CI actions pinned to full commit SHAs; `SECURITY.md` and `.blood/` ignore added; macOS checks moved to a separate weekly/manual workflow after GitHub arm64 runner acquisition failures. |
 | 2026-12-28 | Step 2 complete: descriptive statistics (`ml/stats.blood`) and regression metrics (`ml/metrics.blood`), 20 new tests, a four-language benchmark with parity over eight fields, and Report 2. Version 0.2.0. |
@@ -206,4 +206,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-28 | Step 4 complete: k-nearest neighbours (`ml/k_nearest_neighbors.blood`) with deterministic tie rules, 13 new tests, a four-language benchmark, and Report 4. Version 0.4.0. |
 | 2026-12-28 | Step 4 supplement: cross-language cost histories (`--history`), k-NN sweep (`--sweep`), per-epoch parity checks, raw timing samples, run-to-run distribution charts, and a cross-algorithm summary chart; `charts` Blood package renders hemocharts 0.1.0 figures (pinned in `package.lock`) alongside matplotlib; `linear_batch_gradient` added to `ml/linear_regression.blood`. Version 0.5.0, 58 tests. |
 | 2026-12-28 | Step 5 complete: k-means clustering (`ml/k_means.blood`) with Lloyd iterations, seeded k-means++ via `std.rand.seeded`, deterministic ties and empty-cluster recovery, 12 new tests, a four-language benchmark with exact parity over 14 fields and 36 inertia history points, Report 5, and k-means integrated into the hemocharts history/summary pipeline. Version 0.6.0, 70 tests. |
-| 2026-12-28 | Visual refresh: shared Blood dark theme across all matplotlib and hemocharts figures (`scripts/plot_style.py`, `Theme.blood()` palette), new blood-red/black repository banner (`assets/banner.jpg`), and removal of the HOL badge, Blood scan workflow, and HOL branches from the repository. |
+| 2026-12-28 | Visual refresh: shared Blood dark theme across all matplotlib and hemocharts figures (`scripts/plot_style.py`, `Theme.blood()` palette), new blood-red/black repository banner (`assets/banner-blood.jpg`), and removal of the HOL badge, Blood scan workflow, and HOL branches from the repository. |

@@ -15,7 +15,7 @@ All notable changes to BLOOD ML LAB are documented here. Format follows Keep a C
 ### Changed
 
 - All 27 report figures now use a shared dark Blood visual identity (near-black canvas, charcoal grid, off-white text, blood-red accent; language palette Blood `#ff4057`, C `#e3e1dd`, NumPy `#ffe6a3`, Python `#ff8fb1`): the matplotlib scripts use the new `scripts/plot_style.py`, and `charts/main.blood` configures `hemocharts.Theme.blood()` with the same palette.
-- Replaced `assets/banner.jpg` with the dark black-and-blood-red BLOOD ML LAB banner matching the chart theme.
+- Replaced `assets/banner-blood.jpg` with the dark black-and-blood-red BLOOD ML LAB banner matching the chart theme.
 - Removed the HOL Blood scan badge from the README, the `.github/workflows/blood-scan.yml` workflow, and the `hol/blood-scan-badge` and `hol/blood-scan-workflow` branches.
 
 ## [0.5.0] - 2026-12-28
