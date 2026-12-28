@@ -147,23 +147,23 @@ The 36-entry inertia history is also bit-identical across all four languages (fi
 
 Figure 1: the 12,000 benchmark points colored by their final cluster, with the six learned centroids (`×`). The six `8 × 8` uniform squares touch at the grid lines; centroids sit near their generating centers `(0,0)`, `(8,0)`, `(16,0)`, `(0,8)`, `(8,8)`, `(16,8)`.
 
-![k-means clusters and centroids](figures/k_means_clusters.png)
+![k-means clusters and centroids](figures/blood/k_means_clusters.png)
 
 Figure 2: inertia after each of the 36 Lloyd iterations, from `186,480.92` to `127,698.20`; most of the decrease happens in the first ten iterations, and the last iteration only confirms that labels stopped changing.
 
-![Inertia per Lloyd iteration](figures/k_means_inertia.png)
+![Inertia per Lloyd iteration](figures/blood/k_means_inertia.png)
 
 Figure 3: median fit time per implementation (logarithmic horizontal axis, from `results/tmp/compare_k_means.json`).
 
-![Median fit time comparison](figures/k_means_timing.png)
+![Median fit time comparison](figures/blood/k_means_timing.png)
 
 Figure 4: the same inertia history for all four implementations, rendered in Blood with hemocharts (`--history` mode). The four curves coincide exactly: every one of the 36 inertia values is bit-identical across Blood, C, Python, and NumPy (maximum relative spread `0`).
 
-![Per-language inertia history](figures/k_means_history.png)
+![Per-language inertia history](figures/blood/k_means_history.png)
 
 Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood ranges from `0.68x` to `1.09x` its median, C from `0.87x` to `1.39x`, NumPy from `0.98x` to `1.37x`, and pure Python from `0.87x` to `1.40x`.
 
-![Run-to-run timing distribution](figures/runtime_k_means.png)
+![Run-to-run timing distribution](figures/blood/runtime_k_means.png)
 
 Figures 1–3 are drawn by `scripts/plot_k_means.py` with matplotlib 3.11.2; Figures 4–5 are rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart in the [README](../../README.md) now includes k-means as a fifth benchmark.
 

@@ -19,7 +19,7 @@ Checks numerical parity at every epoch/k and writes:
 
 Language order in every file and chart: blood, c, numpy, python. Short labels: Blood, C,
 NumPy, Python. The charts package (`charts/main.blood`, rendered with hemocharts) reads these
-files and writes PNGs into docs/results/figures/.
+files and writes PNGs into docs/results/figures/blood/.
 
 Usage:
     python scripts/compare.py linear_regression --runs 5

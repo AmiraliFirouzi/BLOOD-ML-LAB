@@ -1,7 +1,7 @@
 /// Renders the comparison charts in Blood with hemocharts (PNG via hemocharts.svg).
 ///
 /// Input directory: results/tmp/chart_data/ (written by scripts/prepare_chart_data.py).
-/// Output directory: docs/results/figures/.
+/// Output directory: docs/results/figures/blood/.
 ///
 /// Figures produced:
 ///   linear_regression_history.png       log10(MSE) per epoch for all four implementations
@@ -20,7 +20,7 @@
 namespace charts
 
 const CHART_DATA: str = "results/tmp/chart_data"
-const FIGURES: str = "docs/results/figures"
+const FIGURES: str = "docs/results/figures/blood"
 const WIDTH: u64 = 860
 const HEIGHT: u64 = 460
 

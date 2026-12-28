@@ -4,7 +4,7 @@ The cluster and inertia charts are computed from the same dataset, seeded k-mean
 initialization and Lloyd iterations as the benchmark. The timing chart reads
 results/tmp/compare_k_means.json (written by scripts/compare.py).
 
-Outputs (docs/results/figures/):
+Outputs (docs/results/figures/blood/):
   k_means_clusters.png  six clusters with their learned centroids
   k_means_inertia.png   inertia after each Lloyd iteration
   k_means_timing.png    median fit time per implementation
@@ -28,7 +28,7 @@ from plot_style import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-FIG_DIR = ROOT / "docs/results/figures"
+FIG_DIR = ROOT / "docs/results/figures/blood"
 N = 12000
 DIMS = 2
 K = 6

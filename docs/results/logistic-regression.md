@@ -136,27 +136,27 @@ The largest spread is `4.4e-16` in `w1` (NumPy's vectorized summation order); `w
 
 Figure 1: the two overlapping classes and the fitted decision boundary `w1·x1 + w2·x2 + b = 0` (training accuracy 0.9688). The stride used for the scatter is odd so both alternating classes are represented.
 
-![Decision boundary](figures/logistic_regression_boundary.png)
+![Decision boundary](figures/blood/logistic_regression_boundary.png)
 
 Figure 2: average binary cross-entropy before each update over the 100 epochs.
 
-![Training loss per epoch](figures/logistic_regression_loss.png)
+![Training loss per epoch](figures/blood/logistic_regression_loss.png)
 
 Figure 3: median fit time per implementation (logarithmic horizontal axis, from `results/tmp/compare_logistic_regression.json`).
 
-![Median fit time comparison](figures/logistic_regression_timing.png)
+![Median fit time comparison](figures/blood/logistic_regression_timing.png)
 
 Figure 4: average cross-entropy per epoch for all four implementations (`--history` mode, epochs 0?100, loss before each update and after the last), rendered in Blood with hemocharts on a logarithmic vertical axis. The four curves coincide; the initial loss is `ln 2 = 0.6931`.
 
-![Per-language cross-entropy history](figures/logistic_regression_history.png)
+![Per-language cross-entropy history](figures/blood/logistic_regression_history.png)
 
 Figure 5: maximum relative difference across the four implementations at each epoch, scaled by `10^16` (linear vertical axis; `0` means all four values are identical). The largest absolute spread is `1.11e-16` at epoch 0 and the largest relative spread is `2.71e-16` at epoch 93 (at most 2 units in the last place); the final loss is identical, and the three non-NumPy implementations differ from each other at only five epochs.
 
-![Per-epoch parity of the four implementations](figures/logistic_regression_history_parity.png)
+![Per-epoch parity of the four implementations](figures/blood/logistic_regression_history_parity.png)
 
 Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's and C's boxes are narrow (within 3% of the median) but each has two outlier runs (Blood from `0.964x` to `1.058x`, C from `0.941x` to `1.081x`); NumPy's samples spread from `0.801x` to `1.033x` and pure Python's from `0.976x` to `1.072x`.
 
-![Run-to-run timing distribution](figures/runtime_logistic_regression.png)
+![Run-to-run timing distribution](figures/blood/runtime_logistic_regression.png)
 
 Figures 1?3 and 6 are drawn by `scripts/plot_logistic_regression.py` with matplotlib 3.11.2; Figures 4?5 are rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart is in the [README](../../README.md).
 

@@ -109,27 +109,27 @@ Numerical parity holds: every implementation produced the same `w`, `b`, and `ms
 
 Figure 1: a sample of 400 synthetic points and the fitted line, which lies on the true line `y = 2x + 1.5`.
 
-![Linear regression fit on synthetic data](figures/linear_regression_fit.png)
+![Linear regression fit on synthetic data](figures/blood/linear_regression_fit.png)
 
 Figure 2: mean squared error over 200 gradient-descent epochs (logarithmic vertical axis), decreasing from about 3.58 to `7.86e-32`.
 
-![MSE per epoch](figures/linear_regression_loss.png)
+![MSE per epoch](figures/blood/linear_regression_loss.png)
 
 Figure 3: median fit time across the four implementations (logarithmic horizontal axis, data from `results/tmp/compare_linear_regression.json`).
 
-![Median fit time comparison](figures/linear_regression_timing.png)
+![Median fit time comparison](figures/blood/linear_regression_timing.png)
 
 Figure 4: mean-squared-error history of each implementation on a `log10` vertical axis, rendered in Blood with hemocharts from the benchmark `--history` mode (epochs 0?200, loss before each update and after the last). The four curves coincide. Hemocharts' logarithmic tick labels are unreliable below `1e-8`, so the vertical axis plots `log10(MSE)` on a linear scale.
 
-![Per-language MSE history](figures/linear_regression_history.png)
+![Per-language MSE history](figures/blood/linear_regression_history.png)
 
 Figure 5: maximum relative difference across the four implementations at each epoch, scaled by `10^12` (linear vertical axis, `0` means all four values are identical). The largest spread is `1.02e-14` absolute at epoch 0 (`2.85e-15` relative); the peak plotted value `1.33e-12` occurs at epoch 123 when the loss is already `4.4e-20`, and after epoch 131 all four values are identical (epochs 132-200).
 
-![Per-epoch parity of the four implementations](figures/linear_regression_history_parity.png)
+![Per-epoch parity of the four implementations](figures/blood/linear_regression_history_parity.png)
 
 Figure 6: run-to-run timing distribution for this benchmark. Each timed sample is divided by that implementation's median, so all four groups share one dispersion scale (`1.0` = median). NumPy's samples spread from `0.94x` to `1.37x` its median (box `0.99x?1.25x`), wider than the other languages in this session.
 
-![Run-to-run timing distribution](figures/runtime_linear_regression.png)
+![Run-to-run timing distribution](figures/blood/runtime_linear_regression.png)
 
 Figures 1?3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplotlib 3.11.2; Figures 4?5 are rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart is in the [README](../../README.md).
 

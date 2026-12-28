@@ -128,23 +128,23 @@ The extended `--sweep` check (odd `k = 1..29`, 15 values) also agrees exactly ac
 
 Figure 1: decision regions of the `k = 5` classifier on the training set, computed on a `131 × 131` grid over `[-2.6, 2.6]²`; the boundary is smooth outside the overlap square and jagged inside it, where the two classes are indistinguishable.
 
-![k-NN decision regions](figures/k_nearest_neighbors_boundary.png)
+![k-NN decision regions](figures/blood/k_nearest_neighbors_boundary.png)
 
 Figure 2: holdout accuracy for `k ∈ {1, 3, 5, 7, 9, 15, 25}`; accuracy stays between `0.860` and `0.877`, below the analytical Bayes accuracy `≈ 0.892`.
 
-![Accuracy versus k](figures/k_nearest_neighbors_accuracy.png)
+![Accuracy versus k](figures/blood/k_nearest_neighbors_accuracy.png)
 
 Figure 3: median prediction time per implementation (logarithmic horizontal axis, from `results/tmp/compare_k_nearest_neighbors.json`).
 
-![Median prediction time comparison](figures/k_nearest_neighbors_timing.png)
+![Median prediction time comparison](figures/blood/k_nearest_neighbors_timing.png)
 
 Figure 4: holdout accuracy for every odd `k` from 1 to 29, one curve per implementation (`--sweep` mode, 600 queries), rendered in Blood with hemocharts. All four implementations produce the same value at every `k` (maximum spread exactly `0`); the accuracy ranges from `0.8600` at `k = 9` to `0.8867` at `k = 29`, staying close to the analytical Bayes accuracy `≈ 0.892`.
 
-![Accuracy for each implementation across k](figures/k_nearest_neighbors_k_sweep.png)
+![Accuracy for each implementation across k](figures/blood/k_nearest_neighbors_k_sweep.png)
 
 Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples stay within `0.959x-1.017x` its median, C's within `0.992x-1.008x`, pure Python's within `0.946x-1.024x`, while NumPy's spread from `0.959x` to `1.645x` around `108.46 ms` (box `0.986x-1.305x`), showing that its per-query overhead varies most across runs.
 
-![Run-to-run timing distribution](figures/runtime_k_nearest_neighbors.png)
+![Run-to-run timing distribution](figures/blood/runtime_k_nearest_neighbors.png)
 
 Figures 1-3 and 5 are drawn by `scripts/plot_k_nearest_neighbors.py` with matplotlib 3.11.2; Figure 4 is rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart is in the [README](../../README.md).
 

@@ -124,19 +124,19 @@ The only nonzero spreads are `2.2e-16` in `corr_xy` and `2.8e-17` in `mae`, both
 
 Figure 1: distribution of targets `y` with the mean and ±1σ lines; the discrete deterministic noise gives the plateau shape.
 
-![Distribution of targets](figures/descriptive_stats_distribution.png)
+![Distribution of targets](figures/blood/descriptive_stats_distribution.png)
 
 Figure 2: predictions against targets for a subsample, with the identity line and the three regression metrics.
 
-![Predictions vs targets](figures/descriptive_stats_prediction.png)
+![Predictions vs targets](figures/blood/descriptive_stats_prediction.png)
 
 Figure 3: median time of the eight statistic calls per implementation (logarithmic horizontal axis, from `results/tmp/compare_descriptive_stats.json`).
 
-![Median time comparison](figures/descriptive_stats_timing.png)
+![Median time comparison](figures/blood/descriptive_stats_timing.png)
 
 Figure 4: run-to-run timing distribution. Because this one-shot benchmark has no training epochs, there is no cost-history curve; instead each timed sample is divided by that implementation's median and shown as a box plot (`1.0` = median; box = interquartile range, whiskers = non-outlier range, dots = outliers). NumPy's samples spread from `0.85x` to `1.14x` its median (median `74.36 ms`), C's from `0.94x` to `1.01x` (`72.64 ms`), and Blood's from `1.00x` to `1.03x` (`84.49 ms`).
 
-![Run-to-run timing distribution](figures/runtime_descriptive_stats.png)
+![Run-to-run timing distribution](figures/blood/runtime_descriptive_stats.png)
 
 Figures 1?3 are drawn by `scripts/plot_descriptive_stats.py` with matplotlib 3.11.2; Figure 4 is rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart is in the [README](../../README.md).
 

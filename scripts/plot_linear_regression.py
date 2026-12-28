@@ -4,7 +4,7 @@ The fit and loss charts are computed from the same dataset and update rule as th
 benchmark. The timing chart reads results/tmp/compare_linear_regression.json
 (written by scripts/compare.py).
 
-Outputs (docs/results/figures/):
+Outputs (docs/results/figures/blood/):
   linear_regression_fit.png     synthetic data sample + fitted line
   linear_regression_loss.png    full-batch MSE per epoch (log scale)
   linear_regression_timing.png  median fit time per implementation
@@ -28,7 +28,7 @@ from plot_style import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-FIG_DIR = ROOT / "docs/results/figures"
+FIG_DIR = ROOT / "docs/results/figures/blood"
 N = 100_000
 EPOCHS = 200
 LR = 0.5

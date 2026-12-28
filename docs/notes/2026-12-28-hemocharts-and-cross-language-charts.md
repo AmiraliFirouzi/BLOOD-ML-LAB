@@ -63,7 +63,7 @@ data-visualization package written in Blood, as the renderer for these compariso
   plots, and the summary bars.
 - The five Python `plot_<name>.py` scripts keep the data/fit/contour/loss/timing figures with
   matplotlib, sharing the dark Blood palette and axes style from `scripts/plot_style.py`.
-  Both kinds live in `docs/results/figures/`.
+  Both kinds live in `docs/results/figures/blood/`.
 - `scripts/prepare_chart_data.py` is the single producer of chart inputs and
   `results/tmp/chart_checks.json`; it also enforces parity at every epoch/k and fails the run
   if any spread exceeds `1e-12`.

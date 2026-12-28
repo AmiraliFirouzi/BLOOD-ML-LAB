@@ -4,7 +4,7 @@ The decision-map and accuracy-vs-k charts are computed from the same dataset and
 as the benchmark. The timing chart reads results/tmp/compare_k_nearest_neighbors.json
 (written by scripts/compare.py).
 
-Outputs (docs/results/figures/):
+Outputs (docs/results/figures/blood/):
   k_nearest_neighbors_boundary.png  decision regions for k = 5 with training points
   k_nearest_neighbors_accuracy.png  holdout accuracy as k grows
   k_nearest_neighbors_timing.png    median prediction time per implementation
@@ -28,7 +28,7 @@ from plot_style import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-FIG_DIR = ROOT / "docs/results/figures"
+FIG_DIR = ROOT / "docs/results/figures/blood"
 N_TRAIN = 2400
 N_QUERY = 600
 K = 5

@@ -4,7 +4,7 @@ The decision-boundary and loss charts are computed from the same dataset and upd
 as the benchmark. The timing chart reads results/tmp/compare_logistic_regression.json
 (written by scripts/compare.py).
 
-Outputs (docs/results/figures/):
+Outputs (docs/results/figures/blood/):
   logistic_regression_boundary.png  two classes and the fitted decision boundary
   logistic_regression_loss.png      average cross-entropy loss per epoch
   logistic_regression_timing.png    median fit time per implementation
@@ -28,7 +28,7 @@ from plot_style import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-FIG_DIR = ROOT / "docs/results/figures"
+FIG_DIR = ROOT / "docs/results/figures/blood"
 N = 20_000
 EPOCHS = 100
 LR = 0.5

@@ -37,11 +37,11 @@ Machine (2026-12-28, fresh 5-run session): Intel Core i7-1065G7 (4 cores / 8 thr
 
 Run-to-run variance is a few percent, and individual outliers occur (see the runtime-distribution figures in each report): in an earlier session of Report 1 on the same machine Blood and C were 29.4 ms vs 29.7 ms and in another 34.7 ms vs 32.0 ms. Slowdowns are relative to the fastest median in each row. In row 1 Blood and C are level (1% apart), while NumPy pays per-epoch dispatch overhead and is 10.5x slower and pure Python 75x slower. In row 2 C (72.6 ms), NumPy (74.4 ms, 1.02x) and Blood (84.5 ms, 1.16x) are all near native speed, while pure Python is 23x slower. In row 3 C is fastest (26.4 ms), Blood follows at 1.26x (33.4 ms), NumPy at 3.99x (105.4 ms), and pure Python at 37x (978.1 ms). In row 4 NumPy is fastest (108.5 ms), Blood follows at 1.15x (125.1 ms), the C baseline is 1.91x (207.3 ms) because its qsort comparator is called through a function pointer, and pure Python is 7.7x slower (835.8 ms). In row 5 C is fastest (5.1 ms), Blood follows at 2.81x (14.2 ms), NumPy at 49.64x (251.6 ms) because the exact-parity baseline keeps sequential Python loops for seeding and inertia, and pure Python at 400x (2027.7 ms). Treat small differences as noise, not a ranking.
 
-![MSE per epoch for batch gradient descent](docs/results/figures/linear_regression_loss.png)
+![MSE per epoch for batch gradient descent](docs/results/figures/blood/linear_regression_loss.png)
 
 Cross-algorithm summary: median time of each implementation divided by the fastest median in that benchmark (logarithmic vertical axis; `1.0` = fastest), rendered in Blood with hemocharts. Every report adds per-language cost histories (for the iterative algorithms), per-epoch parity, a k sweep for k-NN, and run-to-run timing distributions.
 
-![Cross-algorithm benchmark summary](docs/results/figures/benchmark_summary.png)
+![Cross-algorithm benchmark summary](docs/results/figures/blood/benchmark_summary.png)
 
 ## Verification at a glance
 
@@ -64,7 +64,7 @@ benchmarks/python/         pure-Python and NumPy baselines (untimed --history / 
 benchmarks/c/              portable C11 baselines (same modes)
 charts/                    Blood package `charts`: renders the hemocharts figures from results/tmp/chart_data/
 scripts/                   env.ps1 / env.sh / blood.cmd, build-benchmarks.*, compare.py, prepare_chart_data.py, plot_style.py, plot_*.py
-docs/                      PROJECT.md, ROADMAP.md, SETUP.md, TESTS.md, notes/, results/, results/figures/
+docs/                      PROJECT.md, ROADMAP.md, SETUP.md, TESTS.md, notes/, results/, results/figures/blood/
 assets/                    repository banner
 .github/workflows/         CI for Linux, macOS, and Windows (experimental)
 results/tmp/               gitignored benchmark binaries, comparison JSON, and chart input data
