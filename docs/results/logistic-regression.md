@@ -183,7 +183,7 @@ Baseline implementations:
 
 ## References
 
-- T. Hastie, R. Tibshirani, and J. Friedman, *The Elements of Statistical Learning*, 2nd ed., Springer, 2009, Section 4.4 (logistic regression and Newton's method).
-- C. M. Bishop, *Pattern Recognition and Machine Learning*, Springer, 2006, Section 4.3 (probabilistic generative and discriminative models).
-- J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer, 2006 (gradient methods).
-- W. Kahan, "Pracniques: Further Remarks on Reducing Truncation Errors," *Communications of the ACM* 8(1), 1965.
+- T. Hastie, R. Tibshirani, and J. Friedman, *The Elements of Statistical Learning: Data Mining, Inference, and Prediction*, 2nd ed., Springer, 2009, Section 4.4 (Logistic Regression, p. 119) and Section 4.4.1 (Fitting Logistic Regression Models, p. 120). DOI: <https://doi.org/10.1007/978-0-387-84858-7>.
+- C. M. Bishop, *Pattern Recognition and Machine Learning*, Springer, 2006, Section 4.3 (Probabilistic Discriminative Models, p. 203) and Section 4.3.2 (Logistic regression, p. 205). <https://link.springer.com/book/9780387310732>.
+- J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer, 2006 (unconstrained optimization and gradient methods). DOI: <https://doi.org/10.1007/978-0-387-40065-5>.
+- W. Kahan, "Pracniques: Further Remarks on Reducing Truncation Errors," *Communications of the ACM* 8(1), 1965, p. 40. DOI: <https://doi.org/10.1145/363707.363723>.

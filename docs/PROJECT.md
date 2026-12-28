@@ -152,6 +152,7 @@ An algorithm is done when all of the following exist:
 - Every result report in `docs/results/` contains: problem, mathematics, code, tests, results table, figures, interpretation, limitations, and reproduction commands.
 - Every important Blood version change or API break is recorded in `docs/notes/` with a date.
 - Claims must match evidence. No unverifiable statement, invented statistic, or omitted limitation.
+- References must be verified before they are cited: check the title, authors, venue, year, and section or page, and include a DOI or stable URL. Never cite from memory. Mathematical formulas must also be checked against the cited source or an independent numerical test (for example, a finite-difference gradient check).
 - Commands in docs are copy-pasteable and match the scripts in the repository.
 
 ## 10. Cleanliness and portability

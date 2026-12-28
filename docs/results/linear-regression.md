@@ -155,5 +155,5 @@ Baseline implementations:
 
 ## References
 
-- T. Hastie, R. Tibshirani, and J. Friedman, *The Elements of Statistical Learning*, 2nd ed., Springer, 2009 (linear regression and gradient descent).
+- T. Hastie, R. Tibshirani, and J. Friedman, *The Elements of Statistical Learning: Data Mining, Inference, and Prediction*, 2nd ed., Springer, 2009, Ch. 3 (Linear Methods for Regression). DOI: <https://doi.org/10.1007/978-0-387-84858-7>.
 - Blood language repository and documentation: <https://github.com/anomalyco/blood>.
