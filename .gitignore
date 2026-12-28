@@ -1,6 +1,9 @@
 # Private maintainer notes (never part of the public repository)
 .internal/
 
+# Local Blood store (older versions kept it inside the project)
+.blood/
+
 # Build outputs
 target/
 *.exe

@@ -13,4 +13,5 @@ All notable changes to BLOOD ML LAB are documented here. Format follows Keep a C
 - Report 1: simple linear regression with results, figures, limitations, and reproduction commands (`docs/results/linear-regression.md`).
 - Reproducible setup scripts and documentation for Windows, Linux, and macOS (`scripts/env.ps1`, `scripts/env.sh`, `docs/SETUP.md`).
 - Three-OS CI workflow (`.github/workflows/ci.yml`): Linux and macOS blocking, Windows experimental.
-- Project charter and methodology (`docs/PROJECT.md`), roadmap (`docs/ROADMAP.md`), environment notes (`docs/notes/`), contributing guide, code of conduct, citation metadata, MIT license, and repository banner.
+- Project charter and methodology (`docs/PROJECT.md`), roadmap (`docs/ROADMAP.md`), environment notes (`docs/notes/`), contributing guide, code of conduct, security policy, citation metadata, MIT license, and repository banner.
+- GitHub Actions in CI pinned to full commit SHAs, with the reviewed versions recorded in comments.

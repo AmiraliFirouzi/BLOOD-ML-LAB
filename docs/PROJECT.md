@@ -40,6 +40,7 @@ requirements.txt         pinned versions of numpy and matplotlib
 LICENSE                  MIT license
 CONTRIBUTING.md          how to contribute or reproduce a result
 CODE_OF_CONDUCT.md       community expectations
+SECURITY.md              how to report a security problem
 CHANGELOG.md             version history
 CITATION.cff             citation metadata
 assets/banner.jpg        repository banner
@@ -85,7 +86,7 @@ Layout rules:
 - Tests for an algorithm stay in `*_tests.blood` next to it; integration tests live in `tests/integration/`.
 - No binaries, build outputs, local toolchains, or `results/tmp` files are committed.
 - Toolchains (LLVM, compiler, reference checkouts) stay outside the repository so the root remains clean.
-- Root files are limited to: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `CITATION.cff`, `AGENTS.md`, `requirements.txt`, `workspace.blood`, `.gitignore`, `.gitattributes`, `.editorconfig`.
+- Root files are limited to: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `CITATION.cff`, `AGENTS.md`, `requirements.txt`, `workspace.blood`, `.gitignore`, `.gitattributes`, `.editorconfig`.
 
 ## 4. Blood coding rules
 
