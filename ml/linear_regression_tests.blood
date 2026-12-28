@@ -1,0 +1,126 @@
+﻿/// Tests for `ml/linear_regression.blood`: exact values, gradient-descent agreement with
+/// the closed form, error variants and the non-identifiable (constant x) case.
+namespace ml
+
+fn approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// y = 2x + 1 for x = 0..4.
+fn line_data() -> Vec<Point> {
+    let v: Vec<Point> = [
+        Point { x: 0.0, y: 1.0 },
+        Point { x: 1.0, y: 3.0 },
+        Point { x: 2.0, y: 5.0 },
+        Point { x: 3.0, y: 7.0 },
+        Point { x: 4.0, y: 9.0 },
+    ]
+    v
+}
+
+/// A 4-point set whose OLS line is exactly w = 0.8, b = 1.5.
+fn noisy_data() -> Vec<Point> {
+    let v: Vec<Point> = [
+        Point { x: 1.0, y: 2.0 },
+        Point { x: 2.0, y: 3.0 },
+        Point { x: 3.0, y: 5.0 },
+        Point { x: 4.0, y: 4.0 },
+    ]
+    v
+}
+
+/// True when `fit_closed_form(data)` fails with `want` (and false when it succeeds).
+fn closed_form_fails(data: [Point], want: FitError) -> bool {
+    try {
+        let _ = fit_closed_form(data)?
+        false
+    } catch {
+        FitError.Empty => want == FitError.Empty,
+        FitError.Degenerate => want == FitError.Degenerate,
+        FitError.BadOption => want == FitError.BadOption,
+        FitError.Overflow => want == FitError.Overflow,
+    }
+}
+
+/// True when `fit_gradient_descent(data, epochs, lr)` fails with `want`.
+fn descent_fails(data: [Point], epochs: u64, lr: f64, want: FitError) -> bool {
+    try {
+        let _ = fit_gradient_descent(data, epochs, lr)?
+        false
+    } catch {
+        FitError.Empty => want == FitError.Empty,
+        FitError.Degenerate => want == FitError.Degenerate,
+        FitError.BadOption => want == FitError.BadOption,
+        FitError.Overflow => want == FitError.Overflow,
+    }
+}
+
+test "closed form recovers y = 2x + 1" {
+    let m = fit_closed_form(line_data())?
+    assert approx(m.w, 2.0, 1e-12)
+    assert approx(m.b, 1.0, 1e-12)
+    assert approx(m.predict(10.0), 21.0, 1e-12)
+}
+
+test "closed form matches hand-computed least squares" {
+    let m = fit_closed_form(noisy_data())?
+    assert approx(m.w, 0.8, 1e-12)
+    assert approx(m.b, 1.5, 1e-12)
+    assert approx(m.predict(5.0), 5.5, 1e-12)
+}
+
+test "mse is zero on a perfect fit and exact on the zero model" {
+    let data = line_data()
+    let perfect = fit_closed_form(data)?
+    assert approx(perfect.mse(data), 0.0, 1e-24)
+    let zero = LinearRegression { w: 0.0, b: 0.0 }
+    // (1 + 9 + 25 + 49 + 81) / 5 = 33
+    assert approx(zero.mse(data), 33.0, 1e-12)
+    assert zero.mse(Vec.new<Point>()) == 0.0
+}
+
+test "gradient descent converges to the closed form on clean data" {
+    let data = line_data()
+    let exact = fit_closed_form(data)?
+    let gd = fit_gradient_descent(data, 2000, 0.05)?
+    assert approx(gd.w, exact.w, 1e-6)
+    assert approx(gd.b, exact.b, 1e-6)
+    assert approx(gd.w, 2.0, 1e-6)
+    assert approx(gd.b, 1.0, 1e-6)
+}
+
+test "gradient descent converges to the closed form on noisy data" {
+    let data = noisy_data()
+    let exact = fit_closed_form(data)?
+    let gd = fit_gradient_descent(data, 5000, 0.05)?
+    assert approx(gd.w, exact.w, 1e-6)
+    assert approx(gd.b, exact.b, 1e-6)
+    assert approx(gd.w, 0.8, 1e-6)
+    assert approx(gd.b, 1.5, 1e-6)
+}
+
+test "empty data is refused by both fitters" {
+    let empty: Vec<Point> = []
+    assert closed_form_fails(empty, FitError.Empty)
+    assert descent_fails(empty, 10, 0.1, FitError.Empty)
+}
+
+test "constant x is degenerate for the closed form but predictable by descent" {
+    let data: Vec<Point> = [Point { x: 2.0, y: 1.0 }, Point { x: 2.0, y: 3.0 }]
+    assert closed_form_fails(data, FitError.Degenerate)
+    let gd = fit_gradient_descent(data, 2000, 0.05)?
+    assert approx(gd.predict(2.0), 2.0, 1e-6)
+}
+
+test "bad options are refused" {
+    let data = line_data()
+    assert descent_fails(data, 0, 0.1, FitError.BadOption)
+    assert descent_fails(data, 10, 0.0, FitError.BadOption)
+    assert descent_fails(data, 10, -0.1, FitError.BadOption)
+    assert descent_fails(data, 10, std.f64.NAN, FitError.BadOption)
+}
+
+test "overflowing descent is reported, not returned" {
+    let data = line_data()
+    assert descent_fails(data, 10, 1e308, FitError.Overflow)
+}

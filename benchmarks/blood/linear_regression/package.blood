@@ -1,0 +1,9 @@
+/// Benchmark: simple linear regression by batch gradient descent on a deterministic dataset.
+Package {
+    name: "bench.linear_regression"
+    version: "0.1.0"
+    entry: "bench.linear_regression.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio]
+    test_caps: []
+}

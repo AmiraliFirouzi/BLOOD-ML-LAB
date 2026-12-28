@@ -1,0 +1,6 @@
+/// Blood workspace for the Blood ML Lab.
+/// `ml` is the algorithm library; each benchmark binary is its own member.
+Workspace {
+    members: ["ml", "benchmarks/blood/*"]
+    toolchain: "0.0.25"
+}

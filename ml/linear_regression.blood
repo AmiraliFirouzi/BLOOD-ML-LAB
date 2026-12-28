@@ -1,0 +1,91 @@
+/// Simple (one-feature) linear regression: y ≈ w·x + b.
+/// Two fitters: closed-form ordinary least squares and batch gradient descent on
+/// half mean-squared error, L = (1 / 2n) · Σ (ŷ - y)².
+namespace ml
+
+/// One observation: feature `x` and target `y`.
+@derive(Copy, Show)
+pub struct Point { pub x: f64, pub y: f64 }
+
+/// A fitted one-feature linear model.
+@derive(Copy, Show)
+pub struct LinearRegression { pub w: f64, pub b: f64 }
+
+/// Reasons a fit can be refused.
+@derive(Copy, Eq, Show)
+pub enum FitError {
+    /// The training slice is empty.
+    Empty
+    /// All x values are equal, so the slope is not identifiable (closed form only).
+    Degenerate
+    /// `epochs == 0` or `lr` is not a positive finite number.
+    BadOption
+    /// A parameter or loss left the finite f64 range.
+    Overflow
+}
+
+/// Prediction ŷ = w·x + b.
+pub fn LinearRegression.predict(m: LinearRegression, x: f64) -> f64 {
+    m.w * x + m.b
+}
+
+/// Mean squared error of `m` over `data`; 0.0 for an empty slice.
+pub fn LinearRegression.mse(m: LinearRegression, data: [Point]) -> f64 {
+    let n = data.len()
+    if n == 0 { return 0.0 }
+    let sum: f64 = 0.0
+    for p in data {
+        let err = m.predict(p.x) - p.y
+        sum += err * err
+    }
+    sum / n.to_f64()
+}
+
+/// Closed-form ordinary least squares:
+///   w = (n·Σxy - Σx·Σy) / (n·Σx² - (Σx)²),  b = ȳ - w·x̄.
+pub fn fit_closed_form(data: [Point]) -> LinearRegression fails { FitError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let nf = n.to_f64()
+    let sx: f64 = 0.0
+    let sy: f64 = 0.0
+    let sxx: f64 = 0.0
+    let sxy: f64 = 0.0
+    for p in data {
+        sx += p.x
+        sy += p.y
+        sxx += p.x * p.x
+        sxy += p.x * p.y
+    }
+    let denom = nf * sxx - sx * sx
+    if denom == 0.0 { fail .Degenerate }
+    if !std.f64.is_finite(denom) || !std.f64.is_finite(sxy) { fail .Overflow }
+    let w = (nf * sxy - sx * sy) / denom
+    let b = (sy - w * sx) / nf
+    if !std.f64.is_finite(w) || !std.f64.is_finite(b) { fail .Overflow }
+    LinearRegression { w, b }
+}
+
+/// Batch gradient descent from w = 0, b = 0 on L = (1 / 2n) · Σ (w·x + b - y)².
+/// One epoch is one full pass over `data`:
+///   gw = (1/n)·Σ (ŷ - y)·x,  gb = (1/n)·Σ (ŷ - y),  w -= lr·gw,  b -= lr·gb.
+pub fn fit_gradient_descent(data: [Point], epochs: u64, lr: f64) -> LinearRegression fails { FitError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    if epochs == 0 || !(lr > 0.0) || !std.f64.is_finite(lr) { fail .BadOption }
+    let nf = n.to_f64()
+    loop (epoch: u64 = 0, w: f64 = 0.0, b: f64 = 0.0) {
+        if epoch == epochs {
+            if !std.f64.is_finite(w) || !std.f64.is_finite(b) { fail .Overflow }
+            break LinearRegression { w, b }
+        }
+        let gw: f64 = 0.0
+        let gb: f64 = 0.0
+        for p in data {
+            let err = w * p.x + b - p.y
+            gw += err * p.x
+            gb += err
+        }
+        continue(epoch + 1, w - lr * gw / nf, b - lr * gb / nf)
+    }
+}

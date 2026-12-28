@@ -1,0 +1,8 @@
+/// `ml`: from-scratch machine-learning algorithms in pure Blood.
+/// No FFI, no capabilities, no dependencies beyond `std`.
+Package {
+    name: "ml"
+    version: "0.1.0"
+    caps: []
+    test_caps: []
+}

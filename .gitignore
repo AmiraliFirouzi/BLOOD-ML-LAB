@@ -1,0 +1,26 @@
+# Local toolchains and downloads (LLVM, Blood checkout for reference, smoke projects)
+.tools/
+
+# Build outputs
+target/
+*.exe
+*.pdb
+*.obj
+*.dll
+*.lib
+*.o
+*.wasm
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# Benchmark scratch output
+results/tmp/
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
