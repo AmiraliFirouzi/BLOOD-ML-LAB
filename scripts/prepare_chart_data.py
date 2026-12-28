@@ -1,19 +1,20 @@
 """Collect cross-language histories, k sweep and timing data, then write chart input files.
 
 Runs the four implementations of linear regression and logistic regression in `--history`
-mode (loss at epochs 0..E, before each update and after the last one), the four k-NN
-implementations in `--sweep` mode (odd k from 1 to 29), and reads the JSON files written by
-`scripts/compare.py` (which must have been run for all four benchmarks first).
+mode (loss at epochs 0..E, before each update and after the last one), k-means in `--history`
+mode (inertia at iterations 1..T), the four k-NN implementations in `--sweep` mode (odd k from
+1 to 29), and reads the JSON files written by `scripts/compare.py` (which must have been run
+for all five benchmarks first).
 
 Checks numerical parity at every epoch/k and writes:
 
-  results/tmp/chart_data/<name>_history_<lang>.txt  loss per line (epochs 0..E)
+  results/tmp/chart_data/<name>_history_<lang>.txt  loss per line (epochs 0..E; k-means 1..T)
   results/tmp/chart_data/<name>_parity.txt          max relative spread across languages, scaled
-                                                    (linear: x 1e12, logistic: x 1e16)
+                                                    (linear: x 1e12, logistic: x 1e16, k-means: x 1e12)
   results/tmp/chart_data/k_sweep_<lang>.txt         `k,accuracy` per line
   results/tmp/chart_data/runtime_<name>.txt         `label,min,q1,median,q3,max[,outliers]`
                                                     for timed samples divided by the median
-  results/tmp/chart_data/summary_<lang>.txt         four slowdowns (linear, stats, logistic, k-NN)
+  results/tmp/chart_data/summary_<lang>.txt         five slowdowns (linear, stats, logistic, k-NN, k-means)
   results/tmp/chart_checks.json                     summary of every check
 
 Language order in every file and chart: blood, c, numpy, python. Short labels: Blood, C,
@@ -25,6 +26,7 @@ Usage:
     python scripts/compare.py descriptive_stats --runs 5
     python scripts/compare.py logistic_regression --runs 5
     python scripts/compare.py k_nearest_neighbors --runs 5
+    python scripts/compare.py k_means --runs 5
     python scripts/prepare_chart_data.py
     blood run charts.main
 """
@@ -44,7 +46,7 @@ EXE = ".exe" if os.name == "nt" else ""
 
 LANGS = ["blood", "c", "numpy", "python"]
 SHORT = {"blood": "Blood", "c": "C", "numpy": "NumPy", "python": "Python"}
-BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors"]
+BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means"]
 HISTORY = {
     "linear_regression": {"epochs": 200, "compare_field": "mse", "scale": 1e12},
     "logistic_regression": {"epochs": 100, "compare_field": "log_loss", "scale": 1e16},
@@ -185,6 +187,76 @@ def collect_history(name):
     }
 
 
+def collect_kmeans_history():
+    name = "k_means"
+    histories = {}
+    for lang in LANGS:
+        parsed = []
+        for row in run_lines(commands(name)[lang], "--history"):
+            parts = row.split(",")
+            if len(parts) != 2:
+                raise SystemExit(f"{name}/{lang}: bad history row {row!r}")
+            parsed.append((int(parts[0]), float(parts[1])))
+        if [e for e, _ in parsed] != list(range(1, len(parsed) + 1)):
+            raise SystemExit(f"{name}/{lang}: expected iterations 1..T, got {len(parsed)} rows")
+        histories[lang] = [loss for _, loss in parsed]
+
+    lengths = {lang: len(histories[lang]) for lang in LANGS}
+    if len(set(lengths.values())) != 1:
+        raise SystemExit(f"{name}: iteration counts differ across languages: {lengths}")
+
+    _, by_lang = load_compare(name)
+    final_reference = float(by_lang["blood"]["values"]["inertia"])
+    final_spread = max(abs(h[-1] - final_reference) for h in histories.values())
+    if final_spread > 1e-12:
+        raise SystemExit(f"{name}: final inertia differs from benchmark by {final_spread:.3g}")
+    for lang in LANGS:
+        if int(by_lang[lang]["values"]["iterations"]) != len(histories[lang]):
+            raise SystemExit(f"{name}/{lang}: history length does not match benchmark iterations")
+
+    spreads = []
+    rel_spreads = []
+    for i in range(len(histories["blood"])):
+        vals = [histories[lang][i] for lang in LANGS]
+        hi = max(vals)
+        lo = min(vals)
+        spread = hi - lo
+        spreads.append(spread)
+        rel_spreads.append(spread / hi if hi > 0.0 else 0.0)
+
+    max_abs = max(spreads)
+    max_abs_index = spreads.index(max_abs)
+    max_rel = max(rel_spreads)
+    max_rel_index = rel_spreads.index(max_rel)
+    if max_abs > 1e-12:
+        raise SystemExit(f"{name}: history parity failed: max spread {max_abs:.3g} at iteration {max_abs_index + 1}")
+
+    for lang in LANGS:
+        lines = "\n".join(repr(v) for v in histories[lang]) + "\n"
+        (CHART_DIR / f"{name}_history_{lang}.txt").write_text(lines, encoding="utf-8")
+    scaled = "\n".join(repr(v * 1e12) for v in rel_spreads) + "\n"
+    (CHART_DIR / f"{name}_parity.txt").write_text(scaled, encoding="utf-8")
+
+    print(
+        f"{name}: {len(spreads)} iterations, max abs spread {max_abs:.3e} "
+        f"(iteration {max_abs_index + 1}), max rel spread {max_rel:.3e}"
+    )
+    return {
+        "iterations": len(spreads),
+        "final_reference": final_reference,
+        "final_spread": final_spread,
+        "final_values": {lang: histories[lang][-1] for lang in LANGS},
+        "first_values": {lang: histories[lang][0] for lang in LANGS},
+        "max_abs_spread": max_abs,
+        "max_abs_spread_iteration": max_abs_index + 1,
+        "max_rel_spread": max_rel,
+        "max_rel_spread_iteration": max_rel_index + 1,
+        "nonzero_spread_iterations": sum(1 for s in spreads if s > 0.0),
+        "parity_scale": 1e12,
+        "parity_metric": "max_relative_spread",
+    }
+
+
 def collect_sweep():
     name = "k_nearest_neighbors"
     rows = {}
@@ -268,6 +340,7 @@ def main():
     checks = {}
     for name in HISTORY:
         checks[f"{name}_history"] = collect_history(name)
+    checks["k_means_history"] = collect_kmeans_history()
     checks["k_nearest_neighbors_sweep"] = collect_sweep()
     checks["timings"] = collect_timings()
     (TMP / "chart_checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")

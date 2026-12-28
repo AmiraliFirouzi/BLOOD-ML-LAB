@@ -1,0 +1,90 @@
+/// End-to-end k-means pipeline test: deterministic 2D data, 160 train / 80 holdout,
+/// fit on the training slice, assign the held-out slice to learned centroids and compare
+/// holdout mean squared distance with a single-centroid baseline.
+namespace tests.integration
+
+/// Split one 32-bit hash step into a uniform value in [0, 1).
+fn hash_unit(h0: u64) -> f64 {
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    (h2 ^ (h2 / 8192)).to_f64() / 4294967296.0
+}
+
+/// 240 points around (0,0), (3,0), (0,3), each coordinate uniform in center +/- 1.4.
+fn make_points(n: u64) -> Vec<f64> {
+    let data = Vec.new<f64>()
+    for i in 0..n {
+        let c = i % 3
+        let cx: f64 = if c == 1 { 3.0 } else { 0.0 }
+        let cy: f64 = if c == 2 { 3.0 } else { 0.0 }
+        let u = hash_unit(((i + 1) * 2654435761 + 1013904223) % 4294967296)
+        let v = hash_unit(((i + 7) * 2246822519 + 1013904223) % 4294967296)
+        data.push(cx + 1.4 * (2.0 * u - 1.0))
+        data.push(cy + 1.4 * (2.0 * v - 1.0))
+    }
+    data
+}
+
+@tag("integration")
+test "k-means pipeline: fit, assign holdout and score against a baseline" {
+    let all = make_points(240)
+    let train = Vec.new<f64>()
+    let holdout = Vec.new<f64>()
+    for i in 0..160 {
+        for j in 0..2 {
+            train.push(all[i * 2 + j])
+        }
+    }
+    for i in 160..240 {
+        for j in 0..2 {
+            holdout.push(all[i * 2 + j])
+        }
+    }
+    assert train.len() == 320 && holdout.len() == 160
+    let m = ml.fit_kmeans(train, 2, 3, 50, 19)?
+    assert m.iterations == 7
+    assert m.counts == [54, 53, 53]
+    assert (m.inertia - 204.66586068287424).abs() < 1e-9
+    let assigned = ml.assign_kmeans(m, holdout)?
+    assert assigned.len() == 80
+    let holdout_sse: f64 = 0.0
+    let baseline_sse: f64 = 0.0
+    let mean_x = 0.9420827811839982
+    let mean_y = 1.0230587019422088
+    for i in 0..80 {
+        let c = assigned[i]
+        let dx = holdout[i * 2] - m.centroids[c * 2]
+        let dy = holdout[i * 2 + 1] - m.centroids[c * 2 + 1]
+        holdout_sse += dx * dx + dy * dy
+        let bx = holdout[i * 2] - mean_x
+        let by = holdout[i * 2 + 1] - mean_y
+        baseline_sse += bx * bx + by * by
+    }
+    let holdout_mse = holdout_sse / 80.0
+    let baseline_mse = baseline_sse / 80.0
+    assert (holdout_mse - 1.4711493246427956).abs() < 1e-9
+    assert (baseline_mse - 5.821935187448171).abs() < 1e-9
+    assert holdout_mse < 0.5 * baseline_mse
+    // Majority mapping from clusters to true generator indices stays pure on holdout.
+    let mapping: Vec<u64> = [0, 0, 0]
+    for c in 0..3 {
+        let counts: Vec<u64> = [0, 0, 0]
+        for i in 0..160 {
+            if m.labels[i] == c {
+                let truth = i % 3
+                counts[truth] += 1
+            }
+        }
+        let best: u64 = 0
+        for t in 1..3 {
+            if counts[t] > counts[best] { best = t }
+        }
+        mapping[c] = best
+    }
+    let correct: u64 = 0
+    for i in 0..80 {
+        let truth = (160 + i) % 3
+        if mapping[assigned[i]] == truth { correct += 1 }
+    }
+    assert correct == 80
+}

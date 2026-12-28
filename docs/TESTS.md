@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 38 | `blood test ml tests/integration --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 16 | `blood test ml tests/integration --tag comprehensive` | all pass |
-| Integration (`integration`) | 4 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 58 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 58 of 58 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 44 | `blood test ml tests/integration --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 21 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Integration (`integration`) | 5 | `blood test ml tests/integration --tag integration` | all pass |
+| Total | 70 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 70 of 70 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -118,6 +118,30 @@ Integration test file: `tests/integration/k_nearest_neighbors_pipeline_tests.blo
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | KN-I1 | `k-NN pipeline: train/test split and accuracy across k` | integration | On 300 deterministic overlapping points split 200 train / 100 queries: accuracy `0.90` (`k = 1`), `0.91` (`k = 3`), `0.91` (`k = 5`), accuracy above `0.85` for `k = 5`, 51 predicted positives, and agreement between `predict_all` and `predict` on the first query. |
+
+## k-Means clustering (`KM`)
+
+Unit and comprehensive test file: `ml/k_means_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| KM-U1 | `Lloyd with given centroids matches a hand-computed clustering` | unit | On four 2D points with initial centroids `(0,0)` and `(4,4)`, `fit_kmeans_from` returns centroids `(0,0.5)` and `(4,4.5)`, labels `[0,0,1,1]`, counts `[2,2]`, inertia `1.0`, 2 iterations and history `[1.0, 1.0]` (tolerance `1e-12`). |
+| KM-U2 | `k=1 recovers the global mean and total squared deviation` | unit | On 1D points `[0,2,4]`, `k = 1` returns centroid `2.0`, labels `[0,0,0]`, inertia `8.0`, 2 iterations and history `[8.0, 8.0]`. |
+| KM-U3 | `nearest-centroid ties go to the lower index and assign_kmeans agrees` | unit | On points `[0,4,2]` with initial centroids `[0,4]`, the tie point joins cluster 0: final centroids `[1,4]`, labels `[0,1,0]`, counts `[2,1]`, inertia `2.0`; `assign_kmeans` on `[0.9,2.5,3.1]` gives `[0,0,1]` (2.5 is a tie). |
+| KM-U4 | `empty clusters are refilled deterministically from the farthest sample` | unit | On points `[0,2,2]` with initial centroids `[0,5]`, cluster 1 is emptied then refilled from the farthest tie at the lower index; final centroids `[0,2]`, labels `[0,1,1]`, counts `[1,2]`, inertia `0.0`, 3 iterations and history `[2.0,0.0,0.0]`. |
+| KM-U5 | `fit_kmeans refuses invalid input with explicit error variants` | unit | `fit_kmeans` returns `Empty` on empty data, `BadDims` for `dims = 0` or a length not divisible by `dims`, `BadK` for `k = 0` or `k > n`, `BadOption` for `max_iter = 0`, `NotFinite` for a NaN feature, and `Overflow` for `±1e308` coordinates whose distance overflows. |
+| KM-U6 | `fit_kmeans_from and assign_kmeans refuse invalid input` | unit | `fit_kmeans_from` returns `BadCentroids` for empty or wrong-length centroid blocks, `BadOption` for zero iterations, `NotFinite` for an infinite centroid and `BadK` when there are more centroids than points; `assign_kmeans` returns `BadCentroids` for an inconsistent model, `Empty` on empty data, `BadDims` on a partial row and `NotFinite` for a NaN row. |
+| KM-C1 | `seeded fit recovers three well-separated blobs deterministically` | comprehensive | On 120 deterministic 2D points (40 around each of `(0,0)`, `(10,0)`, `(0,10)`), `fit_kmeans(..., 2, 3, 50, 42)` gives counts `[40,40,40]`, 2 iterations, inertia `79.19782520594266` (tolerance `1e-9`), centroids within `0.1` of the true centers, and a repeated call returns bit-identical centroids, labels, inertia, and history. |
+| KM-C2 | `Lloyd from given centroids is invariant to sample order` | comprehensive | Reversing the 1D points `[0,0.5,1,10,10.5,11]` with given centroids `[0,10]` produces the same centroids `[0.5,10.5]`, counts, iteration count (2), and inertia `1.0` within `1e-12`; labels are reversed accordingly. |
+| KM-C3 | `all-equal points converge with zero inertia and no empty cluster division` | comprehensive | Ten copies of `(2,3)` with `k = 3`, seed 7 and 10 iterations converge to three identical centroids `(2,3)`, positive counts summing to 10, inertia `0.0`, 2 iterations and history `[0.0,0.0]`. |
+| KM-C4 | `k equal to the sample count gives one point per centroid and zero inertia` | comprehensive | Six distinct 2D points with `k = 6` and seed 5 give counts `[1,1,1,1,1,1]`, inertia `0.0`, 2 iterations, and every centroid equals an input row. |
+| KM-C5 | `inertia history is non-increasing and ends at the final objective` | comprehensive | On 90 overlapping deterministic points with `k = 3`, seed 11 and 50 iterations, `iterations > 2`, `history.len() == iterations`, consecutive inertias never increase (tolerance `1e-9`), the last history entry equals `inertia` within `1e-12`, inertia is positive, all counts are positive and sum to 90. |
+
+Integration test file: `tests/integration/k_means_pipeline_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| KM-I1 | `k-means pipeline: fit, assign holdout and score against a baseline` | integration | On 240 deterministic 2D points around `(0,0)`, `(3,0)`, `(0,3)` with spread 1.4, split 160 train / 80 holdout: `fit_kmeans(train, 2, 3, 50, 19)` returns 7 iterations, counts `[54,53,53]`, inertia `204.66586068287424` (tolerance `1e-9`); holdout assignment gives mean squared distance `1.4711493246427956` versus `5.821935187448171` for the single-centroid baseline (tolerance `1e-9`), below `0.5 * baseline`, and all 80 holdout points map to their generator cluster. |
 
 ## How to register a new test
 

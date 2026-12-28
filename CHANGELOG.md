@@ -2,6 +2,16 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- `ml/k_means.blood`: Lloyd's k-means on row-major `f64` samples with `dims` features, seeded k-means++ initialization (`std.rand.seeded`), supplied-centroid fitting (`fit_kmeans_from`), nearest-centroid assignment (`assign_kmeans`), deterministic distance ties and empty-cluster recovery, inertia history, and explicit `KMeansError` failures.
+- 12 new registered tests (6 unit, 5 comprehensive, 1 integration), bringing the suite to 70 tests: hand-computed Lloyd steps, ties, empty-cluster recovery, invalid inputs, seeded blob recovery, order invariance, all-equal and `k = n` edge cases, non-increasing inertia, and a train/holdout pipeline test.
+- Four-language benchmark for k-means (Blood, C, Python, NumPy) with exact parity over 14 fields and all 36 inertia history points, three matplotlib plots, and Report 5 (`docs/results/k-means.md`).
+- k-means `--history` mode collected by `scripts/prepare_chart_data.py`, rendered by `charts/main.blood` (`k_means_history.png`, `runtime_k_means.png`), and included in the cross-algorithm summary chart.
+- `scripts/plot_k_means.py`; `scripts/compare.py`, build scripts, and CI updated for the fifth benchmark.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added

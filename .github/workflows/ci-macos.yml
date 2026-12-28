@@ -53,5 +53,7 @@ jobs:
           python scripts/plot_logistic_regression.py
           python scripts/compare.py k_nearest_neighbors --runs 3
           python scripts/plot_k_nearest_neighbors.py
+          python scripts/compare.py k_means --runs 3
+          python scripts/plot_k_means.py
           python scripts/prepare_chart_data.py
           blood run charts.main

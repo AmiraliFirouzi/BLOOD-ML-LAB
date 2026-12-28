@@ -35,8 +35,9 @@ Machine (2026-12-28, fresh 5-run session): Intel Core i7-1065G7 (4 cores / 8 thr
 | 2 | Descriptive statistics and regression metrics (8 quantities, 1,024,000 points) | 84.5 ms (1.16x) | 72.6 ms (1.00x) | 74.4 ms (1.02x) | 1688.7 ms (23.25x) | 8 fields within `2.2e-16` | [Report 2](docs/results/descriptive-statistics.md) |
 | 3 | Binary logistic regression (2 features, 20k points x 100 epochs) | 33.4 ms (1.26x) | 26.4 ms (1.00x) | 105.4 ms (3.99x) | 978.1 ms (37.01x) | 5 fields within `4.4e-16` | [Report 3](docs/results/logistic-regression.md) |
 | 4 | k-nearest neighbours (2,400 train / 600 queries, k = 5) | 125.1 ms (1.15x) | 207.3 ms (1.91x) | 108.5 ms (1.00x) | 835.8 ms (7.71x) | `accuracy`, `predicted_true` identical | [Report 4](docs/results/k-nearest-neighbors.md) |
+| 5 | k-means clustering (12,000 points, k = 6, 36 Lloyd iterations) | 14.2 ms (2.81x) | 5.1 ms (1.00x) | 251.6 ms (49.64x) | 2027.7 ms (400.00x) | 14 fields and 36 history values identical | [Report 5](docs/results/k-means.md) |
 
-Run-to-run variance is a few percent, and individual outliers occur (see the runtime-distribution figures in each report): in an earlier session of Report 1 on the same machine Blood and C were 29.4 ms vs 29.7 ms and in another 34.7 ms vs 32.0 ms. Slowdowns are relative to the fastest median in each row. In row 1 Blood and C are level (1% apart), while NumPy pays per-epoch dispatch overhead and is 10.5x slower and pure Python 75x slower. In row 2 C (72.6 ms), NumPy (74.4 ms, 1.02x) and Blood (84.5 ms, 1.16x) are all near native speed, while pure Python is 23x slower. In row 3 C is fastest (26.4 ms), Blood follows at 1.26x (33.4 ms), NumPy at 3.99x (105.4 ms), and pure Python at 37x (978.1 ms). In row 4 NumPy is fastest (108.5 ms), Blood follows at 1.15x (125.1 ms), the C baseline is 1.91x (207.3 ms) because its qsort comparator is called through a function pointer, and pure Python is 7.7x slower (835.8 ms). Treat small differences as noise, not a ranking.
+Run-to-run variance is a few percent, and individual outliers occur (see the runtime-distribution figures in each report): in an earlier session of Report 1 on the same machine Blood and C were 29.4 ms vs 29.7 ms and in another 34.7 ms vs 32.0 ms. Slowdowns are relative to the fastest median in each row. In row 1 Blood and C are level (1% apart), while NumPy pays per-epoch dispatch overhead and is 10.5x slower and pure Python 75x slower. In row 2 C (72.6 ms), NumPy (74.4 ms, 1.02x) and Blood (84.5 ms, 1.16x) are all near native speed, while pure Python is 23x slower. In row 3 C is fastest (26.4 ms), Blood follows at 1.26x (33.4 ms), NumPy at 3.99x (105.4 ms), and pure Python at 37x (978.1 ms). In row 4 NumPy is fastest (108.5 ms), Blood follows at 1.15x (125.1 ms), the C baseline is 1.91x (207.3 ms) because its qsort comparator is called through a function pointer, and pure Python is 7.7x slower (835.8 ms). In row 5 C is fastest (5.1 ms), Blood follows at 2.81x (14.2 ms), NumPy at 49.64x (251.6 ms) because the exact-parity baseline keeps sequential Python loops for seeding and inertia, and pure Python at 400x (2027.7 ms). Treat small differences as noise, not a ranking.
 
 ![MSE per epoch for batch gradient descent](docs/results/figures/linear_regression_loss.png)
 
@@ -46,10 +47,10 @@ Cross-algorithm summary: median time of each implementation divided by the faste
 
 ## Verification at a glance
 
-- **58 Blood tests**: 38 `@tag("unit")`, 16 `@tag("comprehensive")`, and 4 `@tag("integration")` (noisy train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
-- All 58 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
-- Cross-language parity: every reported output field agrees across Blood, C, Python, and NumPy within `1e-12` (the largest observed spread is `4.4e-16`). Per-epoch training histories agree too: the largest absolute spread is `1.02e-14` for linear regression (relative spread at most `1.33e-12` while the loss approaches `1e-20`) and `1.11e-16` for logistic regression; the k-NN sweep (`k = 1..29`) is exact at every `k`.
-- **22 figures**: 12 matplotlib figures from the `plot_<name>.py` scripts and 10 hemocharts figures rendered in Blood by the `charts` package from `scripts/prepare_chart_data.py` data.
+- **70 Blood tests**: 44 `@tag("unit")`, 21 `@tag("comprehensive")`, and 5 `@tag("integration")` (noisy train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
+- All 70 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
+- Cross-language parity: every reported output field agrees across Blood, C, Python, and NumPy within `1e-12` (the largest observed spread is `4.4e-16`). Per-epoch training histories agree too: the largest absolute spread is `1.02e-14` for linear regression (relative spread at most `1.33e-12` while the loss approaches `1e-20`) and `1.11e-16` for logistic regression; the k-NN sweep (`k = 1..29`) is exact at every `k`; k-means produces bit-identical centroids, inertia, and all 36 iteration values.
+- **27 figures**: 15 matplotlib figures from the five `plot_<name>.py` scripts and 12 hemocharts figures rendered in Blood by the `charts` package from `scripts/prepare_chart_data.py` data.
 - CI workflow in `.github/workflows/ci.yml`: Linux is blocking and Windows (experimental Blood support) runs with `continue-on-error`; macOS checks live in `.github/workflows/ci-macos.yml` (weekly and manual) because GitHub's arm64 macOS runners can be unavailable for long periods. CI fetches the pinned Blood packages (`blood pkg fetch`) and regenerates all figures, including the hemocharts ones.
 
 ## Repository layout
@@ -94,6 +95,8 @@ python scripts\compare.py logistic_regression --runs 5
 python scripts\plot_logistic_regression.py
 python scripts\compare.py k_nearest_neighbors --runs 5
 python scripts\plot_k_nearest_neighbors.py
+python scripts\compare.py k_means --runs 5
+python scripts\plot_k_means.py
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```
@@ -112,6 +115,8 @@ python scripts/compare.py logistic_regression --runs 5
 python scripts/plot_logistic_regression.py
 python scripts/compare.py k_nearest_neighbors --runs 5
 python scripts/plot_k_nearest_neighbors.py
+python scripts/compare.py k_means --runs 5
+python scripts/plot_k_means.py
 python scripts/prepare_chart_data.py
 blood run charts.main
 ```
@@ -128,6 +133,7 @@ blood run charts.main
 - [docs/results/descriptive-statistics.md](docs/results/descriptive-statistics.md) — Report 2: descriptive statistics and regression metrics
 - [docs/results/logistic-regression.md](docs/results/logistic-regression.md) — Report 3: binary logistic regression with gradient descent
 - [docs/results/k-nearest-neighbors.md](docs/results/k-nearest-neighbors.md) — Report 4: k-nearest-neighbours classification
+- [docs/results/k-means.md](docs/results/k-means.md) ? Report 5: k-means clustering with Lloyd's algorithm and seeded k-means++
 - [CONTRIBUTING.md](CONTRIBUTING.md) — how to add an algorithm or report an issue
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community expectations
 - [CHANGELOG.md](CHANGELOG.md) — version history

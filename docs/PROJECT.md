@@ -30,7 +30,7 @@ What this project is not:
 | Toolchains | Outside the repository: Blood in `%LOCALAPPDATA%\Programs\Blood` (Windows) or `~/.local/blood` (Linux/macOS); LLVM in `%LOCALAPPDATA%\blood-lab\llvm` or `BLOOD_LLVM_BIN` |
 | Plots | Data, fit, and contour figures by Python matplotlib scripts (`plot_<name>.py`, versions pinned in `requirements.txt`); cross-language histories, parity, sweeps, runtime distributions, and the cross-algorithm summary by the Blood `charts` package with hemocharts; output in `docs/results/figures/` |
 | Charts dependency | `hemocharts` 0.1.0 (MIT) and `hemocharts.svg` pinned by commit `82cee462831bbc43eb2f7b8a2c2420613a3d2427` in `package.lock`; fetched with `blood pkg fetch` |
-| Untimed data modes | Every benchmark implementation supports `--history` (linear and logistic regression: `epoch,loss` for epochs 0..E) or `--sweep` (k-NN: `k,accuracy,predicted_true` for odd k = 1..29); default timed output is unchanged |
+| Untimed data modes | Every benchmark implementation supports `--history` (linear and logistic regression: `epoch,loss` for epochs 0..E; k-means: `iteration,inertia` for iterations 1..T) or `--sweep` (k-NN: `k,accuracy,predicted_true` for odd k = 1..29); default timed output is unchanged |
 | License | MIT (see `LICENSE`) |
 | Repository | Public: <https://github.com/AmiraliFirouzi/BLOOD-ML-LAB> |
 
@@ -133,7 +133,7 @@ An algorithm is done when all of the following exist:
 3. `blood check`, `blood test ml tests/integration` (native and VM), and `blood lint` are clean.
 4. A Blood benchmark in `benchmarks/blood/<name>/` that times only the computation and prints one `key=value` line containing `fit_ns`. Iterative algorithms also support an untimed `--history` mode, and parameter-sweep algorithms an untimed `--sweep` mode, in every implementation.
 5. Baseline implementations in `benchmarks/python/` and `benchmarks/c/` (and later other languages) with the same dataset, hyperparameters, and update rule, including the same untimed modes.
-6. A run of `scripts/build-benchmarks.*`, `python scripts/compare.py <name> --runs 5`, `python scripts/plot_<name>.py`, and, with comparison JSONs for all four benchmarks present, `python scripts/prepare_chart_data.py` and `blood run charts.main`; the table and figures are recorded in `docs/results/<name>.md` with date, machine, and tool versions.
+6. A run of `scripts/build-benchmarks.*`, `python scripts/compare.py <name> --runs 5`, `python scripts/plot_<name>.py`, and, with comparison JSONs for all benchmarks in the quick start present, `python scripts/prepare_chart_data.py` and `blood run charts.main`; the table and figures are recorded in `docs/results/<name>.md` with date, machine, and tool versions.
 7. Any surprising language behaviour or API break is recorded in a dated `docs/notes/` file.
 
 ## 7. Benchmark methodology
@@ -203,3 +203,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-28 | Step 3 complete: binary logistic regression (`ml/logistic_regression.blood`) with a finite-difference gradient check, 14 new tests, a four-language benchmark with parity over five fields, and Report 3. Version 0.3.0. |
 | 2026-12-28 | Step 4 complete: k-nearest neighbours (`ml/k_nearest_neighbors.blood`) with deterministic tie rules, 13 new tests, a four-language benchmark, and Report 4. Version 0.4.0. |
 | 2026-12-28 | Step 4 supplement: cross-language cost histories (`--history`), k-NN sweep (`--sweep`), per-epoch parity checks, raw timing samples, run-to-run distribution charts, and a cross-algorithm summary chart; `charts` Blood package renders hemocharts 0.1.0 figures (pinned in `package.lock`) alongside matplotlib; `linear_batch_gradient` added to `ml/linear_regression.blood`. Version 0.5.0, 58 tests. |
+| 2026-12-28 | Step 5 complete: k-means clustering (`ml/k_means.blood`) with Lloyd iterations, seeded k-means++ via `std.rand.seeded`, deterministic ties and empty-cluster recovery, 12 new tests, a four-language benchmark with exact parity over 14 fields and 36 inertia history points, Report 5, and k-means integrated into the hemocharts history/summary pipeline. Version 0.6.0, 70 tests. |

@@ -1,0 +1,307 @@
+/// Tests for `ml/k_means.blood`: hand-computed Lloyd steps, ties, empty-cluster recovery,
+/// seeded k-means++, error variants, and deterministic properties.
+namespace ml
+
+fn km_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+fn km_all_approx(xs: [f64], ys: [f64], tol: f64) -> bool {
+    if xs.len() != ys.len() { return false }
+    for i in 0..xs.len() {
+        if !km_approx(xs[i], ys[i], tol) { return false }
+    }
+    true
+}
+
+/// True when `fit_kmeans(data, dims, k, max_iter, seed)` fails with `want`.
+fn fit_fails(data: [f64], dims: u64, k: u64, max_iter: u64, seed: u64, want: KMeansError) -> bool {
+    try {
+        let _ = fit_kmeans(data, dims, k, max_iter, seed)?
+        false
+    } catch {
+        KMeansError.Empty => want == KMeansError.Empty,
+        KMeansError.BadDims => want == KMeansError.BadDims,
+        KMeansError.BadK => want == KMeansError.BadK,
+        KMeansError.BadOption => want == KMeansError.BadOption,
+        KMeansError.BadCentroids => want == KMeansError.BadCentroids,
+        KMeansError.NotFinite => want == KMeansError.NotFinite,
+        KMeansError.Overflow => want == KMeansError.Overflow,
+    }
+}
+
+/// True when `fit_kmeans_from(data, dims, centroids, max_iter)` fails with `want`.
+fn from_fails(data: [f64], dims: u64, centroids: [f64], max_iter: u64, want: KMeansError) -> bool {
+    try {
+        let _ = fit_kmeans_from(data, dims, centroids, max_iter)?
+        false
+    } catch {
+        KMeansError.Empty => want == KMeansError.Empty,
+        KMeansError.BadDims => want == KMeansError.BadDims,
+        KMeansError.BadK => want == KMeansError.BadK,
+        KMeansError.BadOption => want == KMeansError.BadOption,
+        KMeansError.BadCentroids => want == KMeansError.BadCentroids,
+        KMeansError.NotFinite => want == KMeansError.NotFinite,
+        KMeansError.Overflow => want == KMeansError.Overflow,
+    }
+}
+
+/// True when `assign_kmeans(m, data)` fails with `want`.
+fn assign_fails(m: KMeans, data: [f64], want: KMeansError) -> bool {
+    try {
+        let _ = assign_kmeans(m, data)?
+        false
+    } catch {
+        KMeansError.Empty => want == KMeansError.Empty,
+        KMeansError.BadDims => want == KMeansError.BadDims,
+        KMeansError.BadK => want == KMeansError.BadK,
+        KMeansError.BadOption => want == KMeansError.BadOption,
+        KMeansError.BadCentroids => want == KMeansError.BadCentroids,
+        KMeansError.NotFinite => want == KMeansError.NotFinite,
+        KMeansError.Overflow => want == KMeansError.Overflow,
+    }
+}
+
+/// 120 deterministic 2D points around (0,0), (10,0), (0,10), 40 per cluster, within +/-1.
+fn blob_data(n: u64) -> Vec<f64> {
+    let data = Vec.new<f64>()
+    for i in 0..n {
+        let c = i % 3
+        let cx: f64 = if c == 0 { 0.0 } else if c == 1 { 10.0 } else { 0.0 }
+        let cy: f64 = if c == 2 { 10.0 } else { 0.0 }
+        let u = ((i * 2654435761 + 1013904223) % 4294967296).to_f64() / 4294967296.0
+        let v = (((i + 1) * 2246822519) % 4294967296).to_f64() / 4294967296.0
+        data.push(cx + (2.0 * u - 1.0))
+        data.push(cy + (2.0 * v - 1.0))
+    }
+    data
+}
+
+/// 90 deterministic 2D points around (0,0), (2,0), (0,2) with spread 1.5 (overlapping blobs).
+fn overlap_data(n: u64) -> Vec<f64> {
+    let data = Vec.new<f64>()
+    for i in 0..n {
+        let c = i % 3
+        let cx: f64 = if c == 1 { 2.0 } else { 0.0 }
+        let cy: f64 = if c == 2 { 2.0 } else { 0.0 }
+        let h0 = (i * 2654435761 + 1013904223) % 4294967296
+        let h1 = h0 ^ (h0 / 65536)
+        let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+        let u = (h2 ^ (h2 / 8192)).to_f64() / 4294967296.0
+        let g0 = ((i + 7) * 2246822519 + 1013904223) % 4294967296
+        let g1 = g0 ^ (g0 / 65536)
+        let g2 = (g1 * 1597334677 + 3812015801) % 4294967296
+        let v = (g2 ^ (g2 / 8192)).to_f64() / 4294967296.0
+        data.push(cx + 1.5 * (2.0 * u - 1.0))
+        data.push(cy + 1.5 * (2.0 * v - 1.0))
+    }
+    data
+}
+
+@tag("unit")
+test "Lloyd with given centroids matches a hand-computed clustering" {
+    let data: Vec<f64> = [0.0, 0.0, 0.0, 1.0, 4.0, 4.0, 4.0, 5.0]
+    let initial: Vec<f64> = [0.0, 0.0, 4.0, 4.0]
+    let m = fit_kmeans_from(data, 2, initial, 10)?
+    assert m.k == 2 && m.dims == 2
+    assert km_all_approx(m.centroids, [0.0, 0.5, 4.0, 4.5], 1e-12)
+    assert m.labels == [0, 0, 1, 1]
+    assert m.counts == [2, 2]
+    assert km_approx(m.inertia, 1.0, 1e-12)
+    assert m.iterations == 2
+    assert km_all_approx(m.history, [1.0, 1.0], 1e-12)
+}
+
+@tag("unit")
+test "k=1 recovers the global mean and total squared deviation" {
+    let data: Vec<f64> = [0.0, 2.0, 4.0]
+    let m = fit_kmeans(data, 1, 1, 20, 3)?
+    assert km_all_approx(m.centroids, [2.0], 1e-12)
+    assert m.labels == [0, 0, 0]
+    assert m.counts == [3]
+    assert km_approx(m.inertia, 8.0, 1e-12)
+    assert m.iterations == 2
+    assert km_all_approx(m.history, [8.0, 8.0], 1e-12)
+}
+
+@tag("unit")
+test "nearest-centroid ties go to the lower index and assign_kmeans agrees" {
+    let data: Vec<f64> = [0.0, 4.0, 2.0]
+    let initial: Vec<f64> = [0.0, 4.0]
+    let m = fit_kmeans_from(data, 1, initial, 10)?
+    assert km_all_approx(m.centroids, [1.0, 4.0], 1e-12)
+    assert m.labels == [0, 1, 0]
+    assert m.counts == [2, 1]
+    assert km_approx(m.inertia, 2.0, 1e-12)
+    assert m.iterations == 2
+    let new_data: Vec<f64> = [0.9, 2.5, 3.1]
+    let assigned = assign_kmeans(m, new_data)?
+    assert assigned == [0, 0, 1]
+}
+
+@tag("unit")
+test "empty clusters are refilled deterministically from the farthest sample" {
+    let data: Vec<f64> = [0.0, 2.0, 2.0]
+    let initial: Vec<f64> = [0.0, 5.0]
+    let m = fit_kmeans_from(data, 1, initial, 10)?
+    assert km_all_approx(m.centroids, [0.0, 2.0], 1e-12)
+    assert m.labels == [0, 1, 1]
+    assert m.counts == [1, 2]
+    assert km_approx(m.inertia, 0.0, 1e-12)
+    assert m.iterations == 3
+    assert km_all_approx(m.history, [2.0, 0.0, 0.0], 1e-12)
+}
+
+@tag("unit")
+test "fit_kmeans refuses invalid input with explicit error variants" {
+    let empty: Vec<f64> = []
+    assert fit_fails(empty, 2, 1, 10, 1, KMeansError.Empty)
+    let one: Vec<f64> = [1.0]
+    let three: Vec<f64> = [1.0, 2.0, 3.0]
+    let four: Vec<f64> = [0.0, 0.0, 1.0, 1.0]
+    assert fit_fails(one, 0, 1, 10, 1, KMeansError.BadDims)
+    assert fit_fails(three, 2, 1, 10, 1, KMeansError.BadDims)
+    assert fit_fails(four, 2, 0, 10, 1, KMeansError.BadK)
+    assert fit_fails(four, 2, 3, 10, 1, KMeansError.BadK)
+    assert fit_fails(four, 2, 2, 0, 1, KMeansError.BadOption)
+    let nan_data: Vec<f64> = [0.0, std.f64.NAN]
+    assert fit_fails(nan_data, 1, 1, 10, 1, KMeansError.NotFinite)
+    let huge: Vec<f64> = [1e308, 0.0, -1e308, 0.0]
+    assert fit_fails(huge, 2, 1, 10, 1, KMeansError.Overflow)
+}
+
+@tag("unit")
+test "fit_kmeans_from and assign_kmeans refuse invalid input" {
+    let data: Vec<f64> = [0.0, 1.0, 4.0, 5.0]
+    let empty: Vec<f64> = []
+    let too_short: Vec<f64> = [0.0, 0.0, 1.0]
+    let bad_value: Vec<f64> = [0.0, std.f64.INFINITY]
+    assert from_fails(data, 2, empty, 10, KMeansError.BadCentroids)
+    assert from_fails(data, 2, too_short, 10, KMeansError.BadCentroids)
+    assert from_fails(data, 2, [0.0, 0.0, 1.0, 1.0], 0, KMeansError.BadOption)
+    assert from_fails(data, 2, bad_value, 10, KMeansError.NotFinite)
+    let three_centroids: Vec<f64> = [0.0, 0.0, 1.0, 1.0, 2.0, 2.0]
+    assert from_fails(data, 2, three_centroids, 10, KMeansError.BadK)
+    let m = fit_kmeans_from(data, 2, [0.0, 0.0, 4.0, 4.0], 10)?
+    let bad_model = KMeans {
+        k: 2,
+        dims: 1,
+        centroids: [0.0],
+        labels: Vec.new<u64>(),
+        counts: Vec.new<u64>(),
+        inertia: 0.0,
+        iterations: 0,
+        history: Vec.new<f64>(),
+    }
+    assert assign_fails(bad_model, data, KMeansError.BadCentroids)
+    assert assign_fails(m, empty, KMeansError.Empty)
+    let bad_rows: Vec<f64> = [0.0, 1.0, 2.0]
+    assert assign_fails(m, bad_rows, KMeansError.BadDims)
+    let nan_row: Vec<f64> = [std.f64.NAN, 0.0]
+    assert assign_fails(m, nan_row, KMeansError.NotFinite)
+}
+
+@tag("comprehensive")
+test "seeded fit recovers three well-separated blobs deterministically" {
+    let data = blob_data(120)
+    let m = fit_kmeans(data, 2, 3, 50, 42)?
+    assert m.k == 3 && m.dims == 2
+    assert m.counts == [40, 40, 40]
+    assert m.iterations == 2
+    assert km_approx(m.inertia, 79.19782520594266, 1e-9)
+    assert km_all_approx(m.centroids, [10.01818, -0.051375, 0.004248, 10.044883, -0.017888, -0.047633], 1e-5)
+    // Every centroid is within distance 1 of a different true center.
+    let true_centers: Vec<f64> = [0.0, 0.0, 10.0, 0.0, 0.0, 10.0]
+    for c in 0..3 {
+        let best: f64 = 1e9
+        for t in 0..3 {
+            let dx = m.centroids[c * 2] - true_centers[t * 2]
+            let dy = m.centroids[c * 2 + 1] - true_centers[t * 2 + 1]
+            let d = dx * dx + dy * dy
+            if d < best { best = d }
+        }
+        assert best < 0.01
+    }
+    let again = fit_kmeans(data, 2, 3, 50, 42)?
+    assert km_all_approx(again.centroids, m.centroids, 0.0)
+    assert again.labels == m.labels
+    assert again.inertia == m.inertia
+    assert km_all_approx(again.history, m.history, 0.0)
+}
+
+@tag("comprehensive")
+test "Lloyd from given centroids is invariant to sample order" {
+    let data: Vec<f64> = [0.0, 0.5, 1.0, 10.0, 10.5, 11.0]
+    let reversed: Vec<f64> = [11.0, 10.5, 10.0, 1.0, 0.5, 0.0]
+    let init: Vec<f64> = [0.0, 10.0]
+    let a = fit_kmeans_from(data, 1, init, 20)?
+    let b = fit_kmeans_from(reversed, 1, init, 20)?
+    assert km_all_approx(a.centroids, b.centroids, 1e-12)
+    assert km_approx(a.inertia, b.inertia, 1e-12)
+    assert a.counts == b.counts
+    assert a.iterations == b.iterations
+    assert km_all_approx(a.centroids, [0.5, 10.5], 1e-12)
+    assert km_approx(a.inertia, 1.0, 1e-12)
+    for i in 0..a.labels.len() {
+        assert a.labels[i] == b.labels[a.labels.len() - 1 - i]
+    }
+}
+
+@tag("comprehensive")
+test "all-equal points converge with zero inertia and no empty cluster division" {
+    let data = Vec.new<f64>()
+    for _ in 0..10 {
+        data.push(2.0)
+        data.push(3.0)
+    }
+    let m = fit_kmeans(data, 2, 3, 10, 7)?
+    assert m.centroids.len() == 6
+    for c in 0..3 {
+        assert km_approx(m.centroids[c * 2], 2.0, 1e-12)
+        assert km_approx(m.centroids[c * 2 + 1], 3.0, 1e-12)
+        assert m.counts[c] >= 1
+    }
+    let total = m.counts[0] + m.counts[1] + m.counts[2]
+    assert total == 10
+    assert m.inertia == 0.0
+    assert m.iterations == 2
+    assert km_all_approx(m.history, [0.0, 0.0], 0.0)
+}
+
+@tag("comprehensive")
+test "k equal to the sample count gives one point per centroid and zero inertia" {
+    let data: Vec<f64> = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 4.0, 4.0, 4.0, 5.0, 5.0, 4.0]
+    let m = fit_kmeans(data, 2, 6, 20, 5)?
+    assert m.counts == [1, 1, 1, 1, 1, 1]
+    assert m.inertia == 0.0
+    assert m.iterations == 2
+    for c in 0..6 {
+        // Each centroid equals some input row.
+        let matched = false
+        for i in 0..6 {
+            if km_approx(m.centroids[c * 2], data[i * 2], 1e-12) && km_approx(m.centroids[c * 2 + 1], data[i * 2 + 1], 1e-12) {
+                matched = true
+            }
+        }
+        assert matched
+    }
+}
+
+@tag("comprehensive")
+test "inertia history is non-increasing and ends at the final objective" {
+    let data = overlap_data(90)
+    let m = fit_kmeans(data, 2, 3, 50, 11)?
+    assert m.iterations > 2
+    assert m.history.len() == m.iterations
+    for i in 1..m.history.len() {
+        assert m.history[i] <= m.history[i - 1] + 1e-9
+    }
+    assert km_approx(m.history[m.history.len() - 1], m.inertia, 1e-12)
+    assert m.inertia > 0.0
+    let sum = 0
+    for c in 0..3 {
+        assert m.counts[c] > 0
+        sum += m.counts[c]
+    }
+    assert sum == 90
+}

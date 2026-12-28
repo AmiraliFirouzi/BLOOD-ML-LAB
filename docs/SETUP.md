@@ -88,10 +88,10 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 - `blood --version` must print `blood 0.0.25`.
 - `blood check` must print `ok: check`.
 - `blood pkg fetch` must report two verified dependencies.
-- `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 58 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).
+- `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 70 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).
 - `blood lint` must report 0 findings.
-- The four Python plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, and `plot_k_nearest_neighbors.py`) must write twelve PNG files into `docs/results/figures/`.
-- After `python scripts/prepare_chart_data.py`, `blood run charts.main` must write ten more PNG files into `docs/results/figures/` (two histories, two parity charts, one k sweep, four runtime distributions, one summary), for 22 PNGs in total.
+- The five Python plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, `plot_k_nearest_neighbors.py`, and `plot_k_means.py`) must write fifteen PNG files into `docs/results/figures/`.
+- After `python scripts/prepare_chart_data.py`, `blood run charts.main` must write twelve more PNG files into `docs/results/figures/` (three histories, two parity charts, one k sweep, five runtime distributions, one summary), for 27 PNGs in total.
 
 ## Troubleshooting
 
@@ -104,5 +104,5 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 | `tar.exe: Can't initialize filter; unable to run program "xz"` | Windows `tar` has no xz helper | Use 7-Zip or the Python decompression method above |
 | `ModuleNotFoundError: numpy` or `matplotlib` | Python dependencies missing | `pip install -r requirements.txt` |
 | `package.lock: hemocharts ... missing or invalid package provenance receipt` | Blood packages were never fetched on this machine | `blood pkg fetch` |
-| `prepare_chart_data.py`: `missing .../compare_<name>.json` | `compare.py` was not run for all four benchmarks | Run `compare.py` for linear_regression, descriptive_stats, logistic_regression, and k_nearest_neighbors first |
+| `prepare_chart_data.py`: `missing .../compare_<name>.json` | `compare.py` was not run for all five benchmarks | Run `compare.py` for linear_regression, descriptive_stats, logistic_regression, k_nearest_neighbors, and k_means first |
 | `charts.main` fails reading `results/tmp/chart_data/...` | Chart inputs were not prepared | Run `python scripts/prepare_chart_data.py` before `blood run charts.main` |

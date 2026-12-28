@@ -9,7 +9,8 @@
 ///   logistic_regression_history.png     cross-entropy per epoch for all four (log y)
 ///   logistic_regression_history_parity.png max relative spread x 1e16 per epoch
 ///   k_nearest_neighbors_k_sweep.png     holdout accuracy for odd k = 1..29, four implementations
-///   runtime_<benchmark>.png             box plots of timed samples / median (four benchmarks)
+///   k_means_history.png                 inertia per Lloyd iteration for all four implementations
+///   runtime_<benchmark>.png             box plots of timed samples / median (five benchmarks)
 ///   benchmark_summary.png               grouped bars of median slowdown per benchmark (log y)
 ///
 /// Language order everywhere: Blood, C, NumPy, Python. Series colors are fixed so every
@@ -87,7 +88,8 @@ fn style_curve(mut s: hemocharts.Series, i: u64) {
     }
 }
 
-fn render_history(prefix: str, y_label: str, log10: bool) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+/// mode 0: logarithmic y axis; mode 1: linear y axis of log10(value); mode 2: linear y axis.
+fn render_history(prefix: str, y_label: str, x_label: str, x_start: f64, mode: u64) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let series = Vec.new<hemocharts.Series>()
     let points: u64 = 0
     for i in 0..4 {
@@ -95,7 +97,7 @@ fn render_history(prefix: str, y_label: str, log10: bool) needs { std.sys.Fs } f
         let ys = read_numbers(path)?
         points = ys.len()
         let plotted = Vec.new<f64>()
-        if log10 {
+        if mode == 1 {
             for v in ys {
                 plotted.push(std.f64.log10(v))
             }
@@ -108,14 +110,14 @@ fn render_history(prefix: str, y_label: str, log10: bool) needs { std.sys.Fs } f
         style_curve(mut s, i)
         series.push(s)
     }
-    let y_axis = if log10 {
-        hemocharts.Axis { kind: .Linear, label: y_label.clone() }
-    } else {
+    let y_axis = if mode == 0 {
         hemocharts.Axis { kind: .Log, label: y_label.clone() }
+    } else {
+        hemocharts.Axis { kind: .Linear, label: y_label.clone() }
     }
     let chart = hemocharts.Chart {
         series,
-        x: hemocharts.Axis { min: .Some(0.0), max: .Some((points - 1).to_f64()), label: "epoch" },
+        x: hemocharts.Axis { min: .Some(x_start), max: .Some(x_start + (points - 1).to_f64()), label: x_label.clone() },
         y: y_axis,
         options: hemocharts.Options { width: WIDTH, height: HEIGHT },
         index_hits: false,
@@ -221,7 +223,7 @@ fn render_summary() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         series,
         x: hemocharts.Axis {
             kind: .Category,
-            categories: ["Linear", "Statistics", "Logistic", "k-NN"],
+            categories: ["Linear", "Statistics", "Logistic", "k-NN", "k-means"],
             label: "benchmark",
         },
         y: hemocharts.Axis { kind: .Log, label: "median time / fastest median (log)" },
@@ -233,12 +235,13 @@ fn render_summary() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
 
 pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     std.sys.Fs.make_dir_all(FIGURES)?
-    render_history("linear_regression", "log10(mean squared error)", true)?
+    render_history("linear_regression", "log10(mean squared error)", "epoch", 0.0, 1)?
     render_parity("linear_regression", "max relative difference x 10^12")?
-    render_history("logistic_regression", "average cross-entropy (log)", false)?
+    render_history("logistic_regression", "average cross-entropy (log)", "epoch", 0.0, 0)?
     render_parity("logistic_regression", "max relative difference x 10^16")?
+    render_history("k_means", "inertia (sum of squared distances)", "iteration", 1.0, 2)?
     render_k_sweep()?
-    for name in ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors"] {
+    for name in ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means"] {
         render_runtime(name)?
     }
     render_summary()?

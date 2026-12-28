@@ -1,0 +1,351 @@
+/// k-means clustering (Lloyd's algorithm) on row-major feature vectors.
+///
+/// The data are `n` samples of `dims` features stored row-major:
+/// `values[i * dims + j]` is feature `j` of sample `i`. The objective is the
+/// within-cluster sum of squares (inertia):
+///
+///   J(C, mu) = sum_i || x_i - mu_{label(i)} ||^2,
+///
+/// where each sample is assigned to its nearest centroid (squared Euclidean
+/// distance, ties to the lower centroid index) and each centroid is the mean of
+/// its samples. Lloyd's two steps are alternated until the labels no longer
+/// change or `max_iter` iterations have run:
+///
+///   1. assign every sample to the nearest current centroid;
+///   2. replace each centroid by the mean of its assigned samples.
+///
+/// An empty cluster is refilled deterministically: it takes the sample that is
+/// farthest from its current centroid among samples whose cluster still has more
+/// than one member (ties keep the lower sample index). Each empty cluster is
+/// handled in ascending cluster order, and centroids are recomputed from the
+/// final assignment, so no division by zero occurs.
+///
+/// Initial centroids for `fit_kmeans` use k-means++ seeding (Arthur and
+/// Vassilvitskii 2007) driven by `std.rand.seeded(seed)`; the same seed always
+/// produces the same result. `fit_kmeans_from` starts from supplied centroids.
+///
+/// References: S. P. Lloyd, "Least squares quantization in PCM," IEEE
+/// Transactions on Information Theory 28(2), 1982, pp. 129-137, DOI:
+/// 10.1109/TIT.1982.1056489; J. MacQueen, "Some methods for classification and
+/// analysis of multivariate observations," Proceedings of the Fifth Berkeley
+/// Symposium on Mathematical Statistics and Probability, Vol. 1, 1967,
+/// pp. 281-297; D. Arthur and S. Vassilvitskii, "k-means++: The advantages of
+/// careful seeding," SODA 2007, pp. 1027-1035; T. Hastie, R. Tibshirani, and
+/// J. Friedman, The Elements of Statistical Learning, 2nd ed., Springer 2009,
+/// Sections 13.2.1 and 14.3.6, DOI: 10.1007/978-0-387-84858-7.
+namespace ml
+
+/// Reasons k-means cannot fit or assign.
+@derive(Copy, Eq, Show)
+pub enum KMeansError {
+    /// The data slice has no samples.
+    Empty
+    /// `dims == 0` or the data length is not a multiple of `dims`.
+    BadDims
+    /// `k == 0` or `k` is larger than the number of samples.
+    BadK
+    /// `max_iter == 0`.
+    BadOption
+    /// Supplied centroids are empty or their length is not `k * dims`.
+    BadCentroids
+    /// A feature, centroid, distance, or objective is NaN or infinite.
+    NotFinite
+    /// A centroid, distance, or inertia left the finite f64 range.
+    Overflow
+}
+
+/// A fitted k-means clustering.
+@derive(Show)
+pub struct KMeans {
+    /// Number of clusters requested.
+    pub k: u64
+    /// Number of features per sample.
+    pub dims: u64
+    /// Row-major centroids (`k * dims` values): centroid `c` starts at `c * dims`.
+    pub centroids: Vec<f64>
+    /// Cluster index of each training sample, in input order.
+    pub labels: Vec<u64>
+    /// Number of training samples assigned to each cluster (all positive).
+    pub counts: Vec<u64>
+    /// Within-cluster sum of squares at the final centroids and labels.
+    pub inertia: f64
+    /// Number of Lloyd iterations performed (1 to `max_iter`).
+    pub iterations: u64
+    /// Inertia after each iteration (length `iterations`), non-increasing.
+    pub history: Vec<f64>
+}
+
+/// Validate the data shape and finiteness; returns the number of samples.
+priv fn check_data(data: [f64], dims: u64) -> u64 fails { KMeansError } {
+    if data.len() == 0 { fail .Empty }
+    if dims == 0 || data.len() % dims != 0 { fail .BadDims }
+    for v in data {
+        if !std.f64.is_finite(v) { fail .NotFinite }
+    }
+    data.len() / dims
+}
+
+/// Squared Euclidean distance between two row-major rows.
+priv fn row_squared_distance(a: [f64], ai: u64, b: [f64], bi: u64, dims: u64) -> f64 fails { KMeansError } {
+    let d: f64 = 0.0
+    for j in 0..dims {
+        let diff = a[ai * dims + j] - b[bi * dims + j]
+        d += diff * diff
+    }
+    if !std.f64.is_finite(d) { fail .Overflow }
+    d
+}
+
+/// k-means++ initial centroids using `std.rand.seeded(seed)`.
+priv fn kmeans_plus_plus(data: [f64], dims: u64, rows: u64, k: u64, seed: u64) -> Vec<f64> fails { KMeansError } {
+    let rng = std.rand.seeded(seed)
+    let centroids = Vec.new<f64>()
+    let chosen = Vec.new<bool>()
+    for i in 0..rows {
+        chosen.push(false)
+    }
+    let first = rng.below(rows)
+    chosen[first] = true
+    for j in 0..dims {
+        centroids.push(data[first * dims + j])
+    }
+    let placed: u64 = 1
+    while placed < k {
+        let nearest = Vec.new<f64>()
+        let total: f64 = 0.0
+        for i in 0..rows {
+            let best = row_squared_distance(data, i, centroids, 0, dims)?
+            for c in 1..placed {
+                let d = row_squared_distance(data, i, centroids, c, dims)?
+                if d < best { best = d }
+            }
+            nearest.push(best)
+            total += best
+        }
+        if !std.f64.is_finite(total) { fail .Overflow }
+        let pick: u64 = rows
+        if total > 0.0 {
+            let rem = rng.unit() * total
+            for i in 0..rows {
+                if rem < nearest[i] {
+                    pick = i
+                    break
+                }
+                rem -= nearest[i]
+            }
+            if pick == rows {
+                // Rounding can leave a tiny residual above the last positive weight.
+                for i in 0..rows {
+                    if nearest[i] > 0.0 { pick = i }
+                }
+            }
+        }
+        if pick == rows {
+            // All remaining squared distances are zero: take the first unused index.
+            for i in 0..rows {
+                if !chosen[i] {
+                    pick = i
+                    break
+                }
+            }
+        }
+        if pick == rows { fail .BadOption }
+        chosen[pick] = true
+        for j in 0..dims {
+            centroids.push(data[pick * dims + j])
+        }
+        placed += 1
+    }
+    centroids
+}
+
+/// Check that a model's centroid block is usable for `assign_kmeans`.
+priv fn check_model(m: KMeans) fails { KMeansError } {
+    if m.k == 0 || m.dims == 0 || m.centroids.len() == 0 { fail .BadCentroids }
+    if m.centroids.len() % m.dims != 0 || m.centroids.len() / m.dims != m.k { fail .BadCentroids }
+    for v in m.centroids {
+        if !std.f64.is_finite(v) { fail .NotFinite }
+    }
+}
+
+/// Shared Lloyd iteration from owned initial centroids.
+priv fn lloyd(data: [f64], dims: u64, rows: u64, initial: [f64], max_iter: u64) -> KMeans fails { KMeansError } {
+    let k = initial.len() / dims
+    let centroids = Vec.new<f64>()
+    for v in initial {
+        centroids.push(v)
+    }
+    let labels = Vec.new<u64>()
+    for _ in 0..rows {
+        labels.push(0)
+    }
+    let counts = Vec.new<u64>()
+    for _ in 0..k {
+        counts.push(0)
+    }
+    let history = Vec.new<f64>()
+    let has_prev = false
+    let iterations: u64 = 0
+    let final_inertia: f64 = 0.0
+    let new_labels = Vec.new<u64>()
+    let distances = Vec.new<f64>()
+    for _ in 0..rows {
+        new_labels.push(0)
+        distances.push(0.0)
+    }
+    let new_counts = Vec.new<u64>()
+    let out_counts = Vec.new<u64>()
+    for _ in 0..k {
+        new_counts.push(0)
+        out_counts.push(0)
+    }
+    let sums = Vec.new<f64>()
+    let new_centroids = Vec.new<f64>()
+    for _ in 0..(k * dims) {
+        sums.push(0.0)
+        new_centroids.push(0.0)
+    }
+
+    for iter in 1..=(max_iter) {
+        for i in 0..rows {
+            let best: u64 = 0
+            let best_d = row_squared_distance(data, i, centroids, 0, dims)?
+            for c in 1..k {
+                let d = row_squared_distance(data, i, centroids, c, dims)?
+                if d < best_d {
+                    best_d = d
+                    best = c
+                }
+            }
+            new_labels[i] = best
+            distances[i] = best_d
+        }
+
+        for c in 0..k {
+            new_counts[c] = 0
+        }
+        for i in 0..rows {
+            new_counts[new_labels[i]] += 1
+        }
+        // Refill empty clusters deterministically from over-full clusters.
+        for e in 0..k {
+            if new_counts[e] == 0 {
+                let pick: u64 = rows
+                let pick_d: f64 = 0.0
+                for i in 0..rows {
+                    if new_counts[new_labels[i]] > 1 {
+                        if pick == rows || distances[i] > pick_d {
+                            pick = i
+                            pick_d = distances[i]
+                        }
+                    }
+                }
+                if pick == rows { fail .BadOption }
+                let old = new_labels[pick]
+                new_counts[old] -= 1
+                new_labels[pick] = e
+                new_counts[e] = 1
+            }
+        }
+
+        for idx in 0..(k * dims) {
+            sums[idx] = 0.0
+        }
+        for c in 0..k {
+            out_counts[c] = 0
+        }
+        for i in 0..rows {
+            let lab = new_labels[i]
+            out_counts[lab] += 1
+            for j in 0..dims {
+                sums[lab * dims + j] += data[i * dims + j]
+            }
+        }
+        for c in 0..k {
+            let cnt = out_counts[c]
+            if cnt == 0 { fail .BadOption }
+            let cntf = cnt.to_f64()
+            for j in 0..dims {
+                let mean = sums[c * dims + j] / cntf
+                if !std.f64.is_finite(mean) { fail .Overflow }
+                new_centroids[c * dims + j] = mean
+            }
+        }
+
+        let inertia_sum: f64 = 0.0
+        for i in 0..rows {
+            let lab = new_labels[i]
+            let d = row_squared_distance(data, i, new_centroids, lab, dims)?
+            inertia_sum += d
+        }
+        if !std.f64.is_finite(inertia_sum) { fail .Overflow }
+        history.push(inertia_sum)
+
+        let same = has_prev
+        if has_prev {
+            for i in 0..rows {
+                if new_labels[i] != labels[i] {
+                    same = false
+                }
+            }
+        }
+        for i in 0..rows {
+            labels[i] = new_labels[i]
+        }
+        for idx in 0..(k * dims) {
+            centroids[idx] = new_centroids[idx]
+        }
+        for c in 0..k {
+            counts[c] = out_counts[c]
+        }
+        iterations = iter
+        final_inertia = inertia_sum
+        if same && has_prev { break }
+        has_prev = true
+    }
+
+    KMeans { k, dims, centroids, labels, counts, inertia: final_inertia, iterations, history }
+}
+
+/// Fit k clusters with Lloyd's algorithm from k-means++ centroids seeded by `seed`.
+pub fn fit_kmeans(data: [f64], dims: u64, k: u64, max_iter: u64, seed: u64) -> KMeans fails { KMeansError } {
+    let rows = check_data(data, dims)?
+    if k == 0 || k > rows { fail .BadK }
+    if max_iter == 0 { fail .BadOption }
+    let initial = kmeans_plus_plus(data, dims, rows, k, seed)?
+    lloyd(data, dims, rows, initial, max_iter)?
+}
+
+/// Fit k clusters with Lloyd's algorithm starting from supplied row-major centroids.
+/// Every centroid value must be finite; `initial_centroids.len()` must be `k * dims`.
+pub fn fit_kmeans_from(data: [f64], dims: u64, initial_centroids: [f64], max_iter: u64) -> KMeans fails { KMeansError } {
+    let rows = check_data(data, dims)?
+    if max_iter == 0 { fail .BadOption }
+    if initial_centroids.len() == 0 || initial_centroids.len() % dims != 0 { fail .BadCentroids }
+    let k = initial_centroids.len() / dims
+    if k == 0 || k > rows { fail .BadK }
+    for v in initial_centroids {
+        if !std.f64.is_finite(v) { fail .NotFinite }
+    }
+    lloyd(data, dims, rows, initial_centroids, max_iter)?
+}
+
+/// Assign each row of `data` to its nearest centroid of `m` (ties to the lower index).
+pub fn assign_kmeans(m: KMeans, data: [f64]) -> Vec<u64> fails { KMeansError } {
+    check_model(m)?
+    let rows = check_data(data, m.dims)?
+    let out = Vec.new<u64>()
+    for i in 0..rows {
+        let best: u64 = 0
+        let best_d = row_squared_distance(data, i, m.centroids, 0, m.dims)?
+        for c in 1..m.k {
+            let d = row_squared_distance(data, i, m.centroids, c, m.dims)?
+            if d < best_d {
+                best_d = d
+                best = c
+            }
+        }
+        out.push(best)
+    }
+    out
+}

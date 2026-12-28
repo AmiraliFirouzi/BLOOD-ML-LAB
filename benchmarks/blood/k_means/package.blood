@@ -1,0 +1,9 @@
+/// Benchmark: k-means clustering (Lloyd with seeded k-means++ initialization).
+Package {
+    name: "bench.k_means"
+    version: "0.1.0"
+    entry: "bench.k_means.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio, .Env]
+    test_caps: []
+}

@@ -23,7 +23,7 @@ data-visualization package written in Blood, as the renderer for these compariso
   `blood pkg fetch` with an empty `BLOOD_PKG_CACHE` succeeds (two verified dependencies), and
   every later command works. CI runs `blood pkg fetch` before `blood check`, and the docs list it
   as the first command after checkout.
-- **Dependency tests leak into bare `blood test`.** hemocharts core keeps 10 inline tests (`hemocharts.core ...`, `hemocharts.heatmap ...`, etc.) in its source, so bare `blood test` / `blood test --list` reported 68 tests (58 project + 10 dependency). All project commands therefore scope the run: `blood test ml tests/integration` (and with `--engine vm`, `--tag`, or `--list`) reports exactly the 58 registered tests.
+- **Dependency tests leak into bare `blood test`.** hemocharts core keeps 10 inline tests (`hemocharts.core ...`, `hemocharts.heatmap ...`, etc.) in its source, so bare `blood test` / `blood test --list` reported 68 tests (58 project + 10 dependency). All project commands therefore scope the run: `blood test ml tests/integration` (and with `--engine vm`, `--tag`, or `--list`) reports exactly that step's 58 registered tests (the suite is 70 tests as of Step 5).
 - **What worked well.**
   - `Chart.render(theme)` returns a laid-out `Frame`; `hemocharts.svg.png(frame)` returns
     `Vec<u8>` PNG bytes (written with `std.sys.Fs.write`), and `hemocharts.svg.svg_named`
