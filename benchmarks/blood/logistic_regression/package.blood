@@ -1,0 +1,9 @@
+/// Benchmark: binary logistic regression (two features) trained with full-batch gradient descent.
+Package {
+    name: "bench.logistic_regression"
+    version: "0.1.0"
+    entry: "bench.logistic_regression.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio]
+    test_caps: []
+}

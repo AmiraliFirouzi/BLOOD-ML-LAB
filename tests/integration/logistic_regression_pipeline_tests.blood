@@ -1,0 +1,48 @@
+/// Integration test for binary logistic regression: train/test split on 300 deterministic
+/// overlapping points, full-batch gradient descent on the training slice, and scoring on the
+/// held-out slice with `log_loss` and `accuracy`.
+namespace tests.integration
+
+fn near_lg_pipeline(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// 300 deterministic overlapping points: label = (i is even); features use two multiplicative
+/// hashes as uniform values so the noise pattern is repeatable in every language.
+fn classification_dataset() -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(300)
+    for i in 0..300 {
+        let label = i % 2 == 0
+        let h1 = (i * 2654435761) % 4294967296
+        let h2 = ((i + 1) * 2246822519) % 4294967296
+        let u1 = h1.to_f64() / 4294967296.0
+        let u2 = h2.to_f64() / 4294967296.0
+        let c: f64 = if label { 0.75 } else { -0.75 }
+        pts.push(ml.Sample { x1: c + (2.0 * u1 - 1.0), x2: c + (2.0 * u2 - 1.0), label })
+    }
+    pts
+}
+
+@tag("integration")
+test "logistic pipeline: fit, threshold and score on the held-out slice" {
+    let data = classification_dataset()
+    let train = data.slice(0, 200)
+    let holdout = data.slice(200, 300)
+
+    let zero = ml.LogisticRegression { w1: 0.0, w2: 0.0, b: 0.0 }
+    assert near_lg_pipeline(zero.log_loss(train)?, 0.6931471805599453, 1e-12)
+
+    let model = ml.fit_logistic_gradient_descent(train, 100, 0.5)?
+    assert near_lg_pipeline(model.w1, 2.564074731145848, 1e-9)
+    assert near_lg_pipeline(model.w2, 2.7183001793905857, 1e-9)
+    assert near_lg_pipeline(model.b, 0.06718638617350453, 1e-9)
+
+    assert near_lg_pipeline(model.log_loss(train)?, 0.0858045475666086, 1e-9)
+    assert near_lg_pipeline(model.accuracy(train)?, 0.975, 1e-12)
+    assert near_lg_pipeline(model.log_loss(holdout)?, 0.1202953970557777, 1e-9)
+    assert near_lg_pipeline(model.accuracy(holdout)?, 0.96, 1e-12)
+
+    let gap = model.log_loss(holdout)? - model.log_loss(train)?
+    assert gap > 0.0 && gap < 0.05
+    assert model.accuracy(holdout)? > 0.9
+}

@@ -5,13 +5,13 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p results/tmp
 
-for name in linear_regression descriptive_stats; do
+for name in linear_regression descriptive_stats logistic_regression; do
     blood build "bench.${name}.main" --release -o "results/tmp/${name}_blood"
 done
 
-for name in linear_regression descriptive_stats; do
+for name in linear_regression descriptive_stats logistic_regression; do
     # -lm: the descriptive-statistics baseline uses sqrt and fabs from libm on POSIX systems.
     clang -O3 -o "results/tmp/${name}_c" "benchmarks/c/${name}.c" -lm
 done
 
-echo "Built results/tmp/{linear_regression,descriptive_stats}_{blood,c}"
+echo "Built results/tmp/{linear_regression,descriptive_stats,logistic_regression}_{blood,c}"

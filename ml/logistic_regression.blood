@@ -1,0 +1,161 @@
+/// Binary logistic regression with two features and full-batch gradient descent.
+///
+/// Model: p(y = 1 | x) = sigmoid(w1*x1 + w2*x2 + b), with sigmoid(z) = 1 / (1 + exp(-z)).
+/// Loss: average binary cross-entropy
+///   L = -(1/n) * sum( y_i * ln(p_i) + (1 - y_i) * ln(1 - p_i) ),
+/// evaluated in the numerically stable form y_i * softplus(-z_i) + (1 - y_i) * softplus(z_i),
+/// where softplus(z) = ln(1 + exp(z)) = max(z, 0) + ln(1 + exp(-|z|)).
+/// Gradient of the average loss:
+///   dL/dw1 = (1/n) * sum( (p_i - y_i) * x1_i )
+///   dL/dw2 = (1/n) * sum( (p_i - y_i) * x2_i )
+///   dL/db  = (1/n) * sum( (p_i - y_i) )
+///
+/// References: T. Hastie, R. Tibshirani, J. Friedman, The Elements of Statistical Learning,
+/// 2nd ed., Springer 2009, Section 4.4; C. M. Bishop, Pattern Recognition and Machine
+/// Learning, Springer 2006, Section 4.3.
+namespace ml
+
+/// One training example: two features and a binary label.
+@derive(Copy, Show)
+pub struct Sample { pub x1: f64, pub x2: f64, pub label: bool }
+
+/// Parameters of a binary logistic-regression model.
+@derive(Copy, Show)
+pub struct LogisticRegression { pub w1: f64, pub w2: f64, pub b: f64 }
+
+/// Gradient of the average cross-entropy loss with respect to the model parameters.
+@derive(Copy, Show)
+pub struct Gradient { pub w1: f64, pub w2: f64, pub b: f64 }
+
+/// Reasons logistic regression cannot compute a value.
+@derive(Copy, Eq, Show)
+pub enum LogisticError {
+    /// The training or evaluation slice is empty.
+    Empty
+    /// `epochs == 0` or `lr` is not a positive finite number.
+    BadOption
+    /// An input or intermediate value is NaN or infinite.
+    NotFinite
+}
+
+/// Numerically stable logistic sigmoid: 1 / (1 + exp(-z)).
+/// The branch on the sign of z keeps exp from overflowing for large |z|.
+pub fn sigmoid(z: f64) -> f64 fails { LogisticError } {
+    if !std.f64.is_finite(z) { fail .NotFinite }
+    if z >= 0.0 {
+        1.0 / (1.0 + std.f64.exp(-z))
+    } else {
+        let e = std.f64.exp(z)
+        e / (1.0 + e)
+    }
+}
+
+/// softplus(z) = ln(1 + exp(z)), evaluated stably as max(z, 0) + ln(1 + exp(-|z|)).
+priv fn softplus(z: f64) -> f64 {
+    let m = std.f64.max(z, 0.0)
+    m + std.f64.ln(1.0 + std.f64.exp(-std.f64.abs(z)))
+}
+
+/// Linear score z = w1*x1 + w2*x2 + b.
+priv fn score(m: LogisticRegression, s: Sample) -> f64 {
+    m.w1 * s.x1 + m.w2 * s.x2 + m.b
+}
+
+/// Probability of the positive class: sigmoid(w1*x1 + w2*x2 + b).
+pub fn LogisticRegression.probability(m: LogisticRegression, s: Sample) -> f64 fails { LogisticError } {
+    sigmoid(score(m, s))?
+}
+
+/// Predicted class with threshold 0.5: true when the probability is at least 0.5.
+pub fn LogisticRegression.predict(m: LogisticRegression, s: Sample) -> bool fails { LogisticError } {
+    m.probability(s)? >= 0.5
+}
+
+/// Gradient of the average cross-entropy loss over `data`:
+///   w1 = (1/n) sum (p_i - y_i) x1_i,  w2 = (1/n) sum (p_i - y_i) x2_i,  b = (1/n) sum (p_i - y_i).
+/// Sums use compensated (Kahan) summation.
+pub fn batch_gradient(m: LogisticRegression, data: [Sample]) -> Gradient fails { LogisticError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let gw1: f64 = 0.0
+    let c1: f64 = 0.0
+    let gw2: f64 = 0.0
+    let c2: f64 = 0.0
+    let gb: f64 = 0.0
+    let cb: f64 = 0.0
+    for s in data {
+        let p = m.probability(s)?
+        let y: f64 = if s.label { 1.0 } else { 0.0 }
+        let err = p - y
+        let term1 = err * s.x1 - c1
+        let t1 = gw1 + term1
+        c1 = (t1 - gw1) - term1
+        gw1 = t1
+        let term2 = err * s.x2 - c2
+        let t2 = gw2 + term2
+        c2 = (t2 - gw2) - term2
+        gw2 = t2
+        let termb = err - cb
+        let tb = gb + termb
+        cb = (tb - gb) - termb
+        gb = tb
+    }
+    let nf = n.to_f64()
+    let g = Gradient { w1: gw1 / nf, w2: gw2 / nf, b: gb / nf }
+    if !std.f64.is_finite(g.w1) || !std.f64.is_finite(g.w2) || !std.f64.is_finite(g.b) { fail .NotFinite }
+    g
+}
+
+/// Full-batch gradient descent on the average cross-entropy loss.
+/// Starts from w1 = w2 = b = 0; one epoch is one pass:
+///   params <- params - lr * batch_gradient(params, data).
+pub fn fit_logistic_gradient_descent(data: [Sample], epochs: u64, lr: f64) -> LogisticRegression fails { LogisticError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    if epochs == 0 || !(lr > 0.0) || !std.f64.is_finite(lr) { fail .BadOption }
+    loop (epoch: u64 = 0, w1: f64 = 0.0, w2: f64 = 0.0, b: f64 = 0.0) {
+        let current = LogisticRegression { w1, w2, b }
+        if epoch == epochs {
+            if !std.f64.is_finite(w1) || !std.f64.is_finite(w2) || !std.f64.is_finite(b) { fail .NotFinite }
+            break current
+        }
+        let g = batch_gradient(current, data)?
+        let next_w1 = w1 - lr * g.w1
+        let next_w2 = w2 - lr * g.w2
+        let next_b = b - lr * g.b
+        if !std.f64.is_finite(next_w1) || !std.f64.is_finite(next_w2) || !std.f64.is_finite(next_b) { fail .NotFinite }
+        continue(epoch + 1, next_w1, next_w2, next_b)
+    }
+}
+
+/// Average binary cross-entropy of `m` over `data`, evaluated stably as
+/// y * softplus(-z) + (1 - y) * softplus(z) with z = w1*x1 + w2*x2 + b.
+pub fn LogisticRegression.log_loss(m: LogisticRegression, data: [Sample]) -> f64 fails { LogisticError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let total: f64 = 0.0
+    let c: f64 = 0.0
+    for s in data {
+        let z = score(m, s)
+        if !std.f64.is_finite(z) { fail .NotFinite }
+        let li = if s.label { softplus(-z) } else { softplus(z) }
+        let term = li - c
+        let t = total + term
+        c = (t - total) - term
+        total = t
+    }
+    let value = total / n.to_f64()
+    if !std.f64.is_finite(value) { fail .NotFinite }
+    value
+}
+
+/// Fraction of samples in `data` whose label equals the threshold-0.5 prediction.
+pub fn LogisticRegression.accuracy(m: LogisticRegression, data: [Sample]) -> f64 fails { LogisticError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let correct: u64 = 0
+    for s in data {
+        if m.predict(s)? == s.label { correct += 1 }
+    }
+    correct.to_f64() / n.to_f64()
+}

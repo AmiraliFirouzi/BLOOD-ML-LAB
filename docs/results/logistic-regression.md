@@ -1,0 +1,189 @@
+# Report 3: Binary Logistic Regression with Full-Batch Gradient Descent
+
+**Date:** 2026-12-28 · **Algorithm:** binary logistic regression with two features · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+
+## 1. Problem
+
+The third algorithm is binary classification with a linear decision boundary. Each example has two features `(x1, x2)` and a boolean label `y`. The model estimates the probability of the positive class and predicts that class when the probability reaches 0.5. The parameters are learned by full-batch gradient descent on the average binary cross-entropy loss.
+
+## 2. Mathematics
+
+**Model.** With parameter vector `θ = (w1, w2, b)` and score `z = w1·x1 + w2·x2 + b`:
+
+$$ p(y = 1 \mid x) = \sigma(z) = \frac{1}{1 + e^{-z}} $$
+
+The decision rule is `predict(x) = true` when `p ≥ 0.5`, which is equivalent to `z ≥ 0` because `σ` is strictly increasing and `σ(0) = 0.5`.
+
+**Loss.** Average binary cross-entropy over `n` samples:
+
+$$ L(\theta) = -\frac{1}{n} \sum_{i=1}^{n} \left[ y_i \ln p_i + (1 - y_i) \ln(1 - p_i) \right] $$
+
+where `y_i ∈ {0, 1}` and `p_i = σ(z_i)`.
+
+**Gradient.** Differentiating with `σ'(z) = σ(z)(1 - σ(z))` gives:
+
+$$ \frac{\partial L}{\partial w_1} = \frac{1}{n} \sum_i (p_i - y_i)\, x_{1i}, \qquad \frac{\partial L}{\partial w_2} = \frac{1}{n} \sum_i (p_i - y_i)\, x_{2i}, \qquad \frac{\partial L}{\partial b} = \frac{1}{n} \sum_i (p_i - y_i) $$
+
+**Optimization.** `L` is convex in `θ`: its Hessian is `(1/n) Σ p_i(1 − p_i) [x_i; 1][x_i; 1]ᵀ`, a positive semi-definite matrix. Full-batch gradient descent with a small enough learning rate therefore converges to a global minimum. Unlike linear regression, logistic regression has no closed-form solution, so convergence and the gradient itself are checked by independent means (finite differences and known boundaries).
+
+**Numerical stability.**
+
+- `sigmoid(z)` branches on the sign of `z`: `1 / (1 + e^{−z})` for `z ≥ 0`, and `e^z / (1 + e^z)` for `z < 0`. The exponent argument is never positive, so `exp` cannot overflow (even for `|z| = 1000`).
+- The cross-entropy per sample is evaluated as `y·softplus(−z) + (1−y)·softplus(z)`, where `softplus(z) = max(z, 0) + ln(1 + e^{−|z|})`. This is algebraically identical to `−[y ln σ(z) + (1−y) ln(1−σ(z))]` and avoids `ln(0)` for confident correct predictions.
+- All sums use compensated (Kahan) summation.
+
+## 3. Blood implementation
+
+- Implementation: [`ml/logistic_regression.blood`](../../ml/logistic_regression.blood)
+- Unit and comprehensive tests: [`ml/logistic_regression_tests.blood`](../../ml/logistic_regression_tests.blood)
+- Integration test: [`tests/integration/logistic_regression_pipeline_tests.blood`](../../tests/integration/logistic_regression_pipeline_tests.blood)
+- Blood benchmark: [`benchmarks/blood/logistic_regression/main.blood`](../../benchmarks/blood/logistic_regression/main.blood)
+
+Public API:
+
+```text
+ml.sigmoid(z: f64) -> f64 fails { LogisticError }
+ml.batch_gradient(m: LogisticRegression, data: [Sample]) -> Gradient fails { LogisticError }
+ml.fit_logistic_gradient_descent(data: [Sample], epochs: u64, lr: f64) -> LogisticRegression fails { LogisticError }
+ml.LogisticRegression.probability(m, s: Sample) -> f64 fails { LogisticError }
+ml.LogisticRegression.predict(m, s: Sample) -> bool fails { LogisticError }
+ml.LogisticRegression.log_loss(m, data: [Sample]) -> f64 fails { LogisticError }
+ml.LogisticRegression.accuracy(m, data: [Sample]) -> f64 fails { LogisticError }
+```
+
+Types: `Sample { x1, x2, label: bool }`, `LogisticRegression { w1, w2, b }`, `Gradient { w1, w2, b }`. Errors: `LogisticError.Empty`, `.BadOption`, `.NotFinite`.
+
+Stable sigmoid and the gradient core:
+
+```blood
+pub fn sigmoid(z: f64) -> f64 fails { LogisticError } {
+    if !std.f64.is_finite(z) { fail .NotFinite }
+    if z >= 0.0 {
+        1.0 / (1.0 + std.f64.exp(-z))
+    } else {
+        let e = std.f64.exp(z)
+        e / (1.0 + e)
+    }
+}
+
+for s in data {
+    let p = m.probability(s)?
+    let y: f64 = if s.label { 1.0 } else { 0.0 }
+    let err = p - y
+    // Kahan accumulation of err * s.x1, err * s.x2 and err (compensation terms c1, c2, cb)
+    ...
+}
+```
+
+`fit_logistic_gradient_descent` starts from `w1 = w2 = b = 0` and applies `θ ← θ − lr · batch_gradient(θ)` for each epoch. The name carries the `logistic_` prefix because the `ml` package already has `fit_gradient_descent` for linear regression.
+
+## 4. Verification
+
+The project now has **44 registered tests** ([`docs/TESTS.md`](../TESTS.md)), 14 of them added in this step: 9 unit, 4 comprehensive, and 1 integration.
+
+- **Unit (9):** sigmoid at known values and symmetry `σ(z) + σ(−z) = 1`; stability at `z = ±1000` and refusal of `NaN`/`∞`; hand-computed gradients at the zero model `(−0.25, 0.5, 0)` and at a non-zero model; hand-computed probabilities, log loss (`0.5531960503709317`) and accuracy; the 0.5 tie rule; refusal of empty data, bad options (`epochs = 0`, zero/negative/NaN learning rate) and non-finite inputs or overflowing updates for every function.
+- **Comprehensive (4):**
+  - *Finite-difference gradient check:* the analytic gradient `(0.03872425235684429, −0.04298837394353793, −0.1125449601414538)` agrees with the central difference of `log_loss` at `h = 1e-5` to better than `1e-6` in every component.
+  - *Separable data:* after 300 epochs (lr 0.5) accuracy is `1.0`, loss `0.0025759088843933142`, with `w1 = 2.562839212805907` and `w2 = 2.562530783016317`; the zero-model loss equals `ln 2`.
+  - *XOR ceiling:* on a five-point non-separable XOR set (one corner duplicated), the model reaches only accuracy `0.4` and loss `0.6490719764115097` after 1000 epochs: a single linear boundary cannot represent XOR, and the loss stays above 0.6.
+  - *Constant labels:* with all labels true the model reaches accuracy `1.0` and loss `0.003500933441266875`, and every predicted probability exceeds 0.99 (the bias alone learns the base rate).
+- **Integration (1):** on 300 deterministic overlapping points split 200 train / 100 holdout: after 100 epochs (lr 0.5) the fitted weights are `w1 = 2.564074731145848`, `w2 = 2.7183001793905857`, `b = 0.06718638617350453`; train loss `0.0858045475666086` with accuracy `0.975`; holdout loss `0.1202953970557777` with accuracy `0.96`; the generalization gap is `0.0345`.
+
+All 44 tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+
+## 5. Benchmark protocol
+
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formulas in every language, only the timed region inside the clock, at least five runs, release builds.
+
+- `N = 20,000` samples. For `i = 0 … N−1`: `label = (i is even)`; two multiplicative hashes give uniform values `u1 = ((i · 2654435761) mod 2³²) / 2³²` and `u2 = (((i+1) · 2246822519) mod 2³²) / 2³²`; `x1 = c + (2u1 − 1)` and `x2 = c + (2u2 − 1)`, where `c = +0.75` for the positive class and `−0.75` for the negative class. The classes overlap, so the loss has a finite minimizer.
+- `epochs = 100`, learning rate `0.5`.
+- The timed region is the call to `fit_logistic_gradient_descent` only; dataset construction, final `log_loss` and `accuracy` are outside the clock.
+
+| Item | Value |
+| --- | --- |
+| Date | 2026-12-28 |
+| CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
+| Memory | 15.7 GB |
+| Operating system | Windows 10 (19045) x64 |
+| Blood | 0.0.25 (`#02fef4fd`) |
+| clang | 23.1.7 |
+| Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
+
+## 6. Results
+
+Timing (5 runs per implementation):
+
+| Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown |
+| --- | ---: | ---: | ---: | ---: |
+| Blood 0.0.25 (`--release`) | 30.86 | 31.72 | 31.59 | 1.32x |
+| C (clang 23.1.7, `-O3`) | 23.30 | 23.95 | 24.42 | 1.00x |
+| Python + NumPy | 91.70 | 108.96 | 105.55 | 4.55x |
+| Python (CPython 3.11) | 1007.55 | 1028.89 | 1036.86 | 42.96x |
+
+Output values (all four implementations agree within `4.4e-16`; `scripts/compare.py` enforces `1e-12`):
+
+| Quantity | Value |
+| --- | ---: |
+| `w1` | `2.6130394602148606` |
+| `w2` | `2.6149071173912537` |
+| `b` | `-0.00015336711231395792` |
+| `log_loss` | `0.10032318097221404` |
+| `accuracy` | `0.9688` |
+
+The largest spread is `4.4e-16` in `w1`; `w2`, `log_loss` and `accuracy` are bit-identical and `b` differs by at most `2.1e-18`.
+
+## 7. Figures
+
+Figure 1: the two overlapping classes and the fitted decision boundary `w1·x1 + w2·x2 + b = 0` (training accuracy 0.9688). The stride used for the scatter is odd so both alternating classes are represented.
+
+![Decision boundary](figures/logistic_regression_boundary.png)
+
+Figure 2: average binary cross-entropy before each update over the 100 epochs.
+
+![Training loss per epoch](figures/logistic_regression_loss.png)
+
+Figure 3: median fit time per implementation (logarithmic horizontal axis, from `results/tmp/compare_logistic_regression.json`).
+
+![Median fit time comparison](figures/logistic_regression_timing.png)
+
+## 8. Discussion
+
+- **Blood is 1.32x slower than C here.** The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains. This is the same small gap as Report 2 (1.21x) and larger than Report 1 (about level); C's `-O3` output remains the native ceiling, and Blood is clearly in the same order of magnitude, not orders below.
+- **NumPy is 4.55x slower than C on this workload.** Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate. With a much larger `N` this overhead would amortize; that is a hypothesis for a later experiment, not a claim made here.
+- **Pure Python is 43x slower**, and all four implementations agree to `4.4e-16`, including across NumPy's different summation order.
+- **The three benchmarks tell one story.** Report 1 (many small per-epoch loops) had NumPy far behind; Report 2 (large one-shot reductions) had NumPy level with C; Report 3 (a medium-sized iterative loop with `exp`) puts NumPy between Blood and pure Python. Single micro-benchmarks rank languages differently depending on the workload shape.
+
+## 9. Limitations
+
+- One Windows machine; results do not generalize to other hardware or operating systems.
+- Synthetic overlapping uniform clusters generated from hashes, not a real classification dataset; no feature scaling or regularization is studied.
+- Fixed hyperparameters (`epochs = 100`, `lr = 0.5`) chosen for stable convergence; no learning-rate sweep is reported. Separable data (not the benchmark data) would make the weights grow without bound, as usual for unregularized logistic regression.
+- Five runs without a separate warm-up; run-to-run variance is a few percent.
+- Memory use and binary size are not measured yet.
+
+## 10. Reproducibility
+
+```powershell
+. .\scripts\env.ps1
+blood check
+blood test
+blood test --engine vm
+blood lint
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
+python scripts\compare.py logistic_regression --runs 5
+python scripts\plot_logistic_regression.py
+```
+
+Baseline implementations:
+
+- [`benchmarks/blood/logistic_regression/main.blood`](../../benchmarks/blood/logistic_regression/main.blood)
+- [`benchmarks/python/logistic_regression.py`](../../benchmarks/python/logistic_regression.py)
+- [`benchmarks/python/logistic_regression_numpy.py`](../../benchmarks/python/logistic_regression_numpy.py)
+- [`benchmarks/c/logistic_regression.c`](../../benchmarks/c/logistic_regression.c)
+
+## References
+
+- T. Hastie, R. Tibshirani, and J. Friedman, *The Elements of Statistical Learning*, 2nd ed., Springer, 2009, Section 4.4 (logistic regression and Newton's method).
+- C. M. Bishop, *Pattern Recognition and Machine Learning*, Springer, 2006, Section 4.3 (probabilistic generative and discriminative models).
+- J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer, 2006 (gradient methods).
+- W. Kahan, "Pracniques: Further Remarks on Reducing Truncation Errors," *Communications of the ACM* 8(1), 1965.

@@ -1,0 +1,40 @@
+/// Timed benchmark: binary logistic regression (two features) with full-batch gradient descent.
+/// Dataset: 20,000 deterministic overlapping points. label = (i is even); two multiplicative
+/// hashes give uniform values for features centered at +0.75 (true) or -0.75 (false) with unit
+/// spread: x = c + (2u - 1), c = +0.75 or -0.75.
+/// Only the fit is timed; dataset construction and final scoring are outside the clock.
+/// Output is one `key=value` line that scripts/compare.py parses.
+namespace bench.logistic_regression
+
+const N: u64 = 20000
+const EPOCHS: u64 = 100
+const LR: f64 = 0.5
+
+fn make_data(n: u64) -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(n)
+    for i in 0..n {
+        let label = i % 2 == 0
+        let h1 = (i * 2654435761) % 4294967296
+        let h2 = ((i + 1) * 2246822519) % 4294967296
+        let u1 = h1.to_f64() / 4294967296.0
+        let u2 = h2.to_f64() / 4294967296.0
+        let c: f64 = if label { 0.75 } else { -0.75 }
+        pts.push(ml.Sample {
+            x1: c + (2.0 * u1 - 1.0),
+            x2: c + (2.0 * u2 - 1.0),
+            label,
+        })
+    }
+    pts
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, ml.LogisticError } {
+    let data = make_data(N)
+    let t0 = std.perf.now_ns()
+    let model = ml.fit_logistic_gradient_descent(data, EPOCHS, LR)?
+    let t1 = std.perf.now_ns()
+    let loss = model.log_loss(data)?
+    let accuracy = model.accuracy(data)?
+    let msg = "lang=blood n=$N epochs=$EPOCHS lr=$LR w1=${model.w1} w2=${model.w2} b=${model.b} log_loss=$loss accuracy=$accuracy fit_ns=${t1 - t0}\n"
+    std.sys.Stdio.write_out(msg)?
+}

@@ -8,7 +8,7 @@ $outDir = Join-Path $repoRoot "results\tmp"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 Set-Location $repoRoot
 
-$benchmarks = @("linear_regression", "descriptive_stats")
+$benchmarks = @("linear_regression", "descriptive_stats", "logistic_regression")
 
 foreach ($name in $benchmarks) {
     Write-Host "==> blood build bench.$name.main --release"

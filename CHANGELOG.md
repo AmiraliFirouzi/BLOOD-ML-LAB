@@ -2,6 +2,15 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.3.0] - 2026-12-28
+
+### Added
+
+- `ml/logistic_regression.blood`: binary logistic regression with two features, stable `sigmoid`, stable softplus-based cross-entropy, `batch_gradient`, `fit_logistic_gradient_descent`, `probability`, `predict`, `log_loss`, and `accuracy`; explicit `LogisticError` failures.
+- 14 new registered tests (9 unit, 4 comprehensive, 1 integration), bringing the suite to 44 tests: finite-difference gradient check, separable convergence, XOR ceiling, constant labels, and a held-out train/test pipeline.
+- Four-language benchmark for logistic regression (Blood, C, Python, NumPy) with parity over five output fields, three plots, and Report 3 (`docs/results/logistic-regression.md`).
+- `scripts/plot_logistic_regression.py`; `scripts/compare.py`, build scripts, and CI updated for the third benchmark.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

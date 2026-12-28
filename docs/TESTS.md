@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 20 | `blood test --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 8 | `blood test --tag comprehensive` | all pass |
-| Integration (`integration`) | 2 | `blood test --tag integration` | all pass |
-| Total | 30 | `blood test` and `blood test --engine vm` | 30 of 30 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 29 | `blood test --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 12 | `blood test --tag comprehensive` | all pass |
+| Integration (`integration`) | 3 | `blood test --tag integration` | all pass |
+| Total | 44 | `blood test` and `blood test --engine vm` | 44 of 44 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -66,6 +66,32 @@ Integration test file: `tests/integration/descriptive_stats_pipeline_tests.blood
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | DS-I1 | `fit, predict and score pipeline on the held-out slice` | integration | On 240 deterministic noisy points (`y = -1.5x + 4 + noise`) split 160 train / 80 test: closed-form `w = -1.496166842454782` and `b = 3.9993548576116247` (tolerance `1e-9`), held-out `mse = 0.015309942128952325`, `mae = 0.10689845306457299`, `r2 = 0.969735544450447`; the model's own `mse` equals `ml.mse` within `1e-12`; training target mean `5.211249999999998`, standard deviation `1.387754418616237`, and correlation with features `-0.9959058417334151`. |
+
+## Binary logistic regression (`LG`)
+
+Unit and comprehensive test file: `ml/logistic_regression_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| LG-U1 | `sigmoid matches known values` | unit | `sigmoid(0) = 0.5`, known values at `±1` and `±2` within `1e-15`, and `sigmoid(1.5) + sigmoid(-1.5) = 1`. |
+| LG-U2 | `sigmoid is stable for large inputs and refuses non-finite values` | unit | `sigmoid(±1000)` is exactly `1.0` and `0.0`, `sigmoid(-40)` is positive and below `1e-16`, and `±∞`/`NaN` return `LogisticError.NotFinite`. |
+| LG-U3 | `batch gradient matches hand computation at the zero model` | unit | On two samples with the zero model, the gradient is exactly `(-0.25, 0.5, 0.0)`. |
+| LG-U4 | `batch gradient matches hand computation at a non-zero model` | unit | On four samples with `w1 = 0.5, w2 = -0.25, b = 0.1`, the gradient is `(-0.30757406737828125, -0.10334560527066747, 0.03935354861390661)`. |
+| LG-U5 | `probability, log loss and accuracy match hand computation` | unit | Probabilities `0.6456563062257954`, `0.46257015465625045`, `0.5866175789173301`, threshold predictions, `log_loss = 0.5531960503709317` and `accuracy = 1.0` on four hand-computed samples. |
+| LG-U6 | `the 0.5 threshold classifies a tie as positive` | unit | A zero model on `(0, 0)` gives probability exactly `0.5`, predicts true, and scores 1.0 / 0.0 against true / false labels. |
+| LG-U7 | `empty data is refused` | unit | `batch_gradient`, fit, `log_loss` and `accuracy` return `LogisticError.Empty` on empty input. |
+| LG-U8 | `logistic bad options are refused` | unit | Fit returns `LogisticError.BadOption` for `epochs = 0`, zero rate, negative rate and `NaN` rate. |
+| LG-U9 | `logistic non-finite inputs or results are refused` | unit | `NaN` samples, overflowing scores and overflowing updates return `LogisticError.NotFinite` instead of a value. |
+| LG-C1 | `batch gradient matches central finite differences of log loss` | comprehensive | On 12 deterministic samples the analytic gradient matches the central difference `(L(θ+h) − L(θ−h)) / 2h` with `h = 1e-5` in all three components within `1e-6`; gradient `w1 = 0.03872425235684429` and loss `0.6617269328787071` are pinned to `1e-12`. |
+| LG-C2 | `gradient descent converges on linearly separable data` | comprehensive | On 80 points in two clean clusters, 300 epochs (rate `0.5`) reach accuracy `1.0`, loss `0.0025759088843933142`, `w1 = 2.562839212805907`, `w2 = 2.562530783016317`, `b = 0.005528040892714558` (tolerance `1e-6`); zero-model loss is `ln 2`. |
+| LG-C3 | `gradient descent cannot fit XOR` | comprehensive | On a five-point non-separable XOR set (one corner duplicated), 1000 epochs reach only accuracy `0.4` and loss `0.6490719764115097` (tolerance `1e-6`); the loss stays between `0.6` and `0.7`. |
+| LG-C4 | `constant labels converge to that class` | comprehensive | With ten all-true samples, 500 epochs reach accuracy `1.0`, loss `0.003500933441266875` (tolerance `1e-6`) and every predicted probability exceeds `0.99`. |
+
+Integration test file: `tests/integration/logistic_regression_pipeline_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| LG-I1 | `logistic pipeline: fit, threshold and score on the held-out slice` | integration | On 300 deterministic overlapping points split 200 train / 100 test, after 100 epochs (rate `0.5`): `w1 = 2.564074731145848`, `w2 = 2.7183001793905857`, `b = 0.06718638617350453` (tolerance `1e-9`), train loss `0.0858045475666086` with accuracy `0.975`, holdout loss `0.1202953970557777` with accuracy `0.96`, generalization gap `0.0345` below `0.05`, zero-model train loss `ln 2`, and holdout accuracy above `0.9`. |
 
 ## How to register a new test
 

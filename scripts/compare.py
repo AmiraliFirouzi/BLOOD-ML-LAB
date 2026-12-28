@@ -7,6 +7,7 @@ Usage:
     sh scripts/build-benchmarks.sh
     python scripts/compare.py linear_regression --runs 5
     python scripts/compare.py descriptive_stats --runs 5
+    python scripts/compare.py logistic_regression --runs 5
 
 Every implementation prints one line of `key=value` tokens (at least `fit_ns`). Only the
 timed region inside each program is measured; process startup, dataset construction and
@@ -47,6 +48,16 @@ BENCHMARKS = {
         ],
         "table_fields": ["corr_xy", "mse", "r2"],
         "parity_fields": ["mean_x", "var_x", "std_x", "cov_xy", "corr_xy", "mse", "mae", "r2"],
+    },
+    "logistic_regression": {
+        "implementations": [
+            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/logistic_regression_blood{EXE}")]),
+            ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/logistic_regression_c{EXE}")]),
+            ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/logistic_regression_numpy.py")]),
+            ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/logistic_regression.py")]),
+        ],
+        "table_fields": ["w1", "log_loss", "accuracy"],
+        "parity_fields": ["w1", "w2", "b", "log_loss", "accuracy"],
     },
 }
 

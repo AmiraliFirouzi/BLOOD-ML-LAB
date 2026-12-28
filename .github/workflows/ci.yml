@@ -49,6 +49,8 @@ jobs:
           python scripts/plot_linear_regression.py
           python scripts/compare.py descriptive_stats --runs 3
           python scripts/plot_descriptive_stats.py
+          python scripts/compare.py logistic_regression --runs 3
+          python scripts/plot_logistic_regression.py
 
   windows:
     # Blood 0.x Windows support is experimental (see docs/notes); keep this job visible but non-blocking.

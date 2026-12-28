@@ -1,0 +1,266 @@
+/// Tests for `ml/logistic_regression.blood`: hand-computed sigmoid, gradients, log loss and
+/// accuracy, edge cases, finite-difference gradient check, convergence on separable data,
+/// the XOR ceiling, and constant-label behaviour.
+namespace ml
+
+fn near_lg(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// Result of a scalar call as an optional failure, for compact error assertions.
+fn lg_error(r: Result<f64, LogisticError>) -> Option<LogisticError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Result of a gradient call as an optional failure.
+fn lg_grad_error(r: Result<Gradient, LogisticError>) -> Option<LogisticError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Result of a fit call as an optional failure.
+fn lg_model_error(r: Result<LogisticRegression, LogisticError>) -> Option<LogisticError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+fn zero_model() -> LogisticRegression {
+    LogisticRegression { w1: 0.0, w2: 0.0, b: 0.0 }
+}
+
+fn two_samples() -> Vec<Sample> {
+    let v: Vec<Sample> = [
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 0.0, x2: 2.0, label: false },
+    ]
+    v
+}
+
+fn four_samples() -> Vec<Sample> {
+    let v: Vec<Sample> = [
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 0.0, x2: 1.0, label: false },
+        Sample { x1: 1.0, x2: 1.0, label: true },
+        Sample { x1: -1.0, x2: -1.0, label: false },
+    ]
+    v
+}
+
+/// 12 deterministic points for the finite-difference gradient check.
+fn finite_diff_data() -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(12)
+    for i in 0..12 {
+        let x1 = ((i % 4).to_f64() - 1.5) * 0.8
+        let x2 = (((i * 3) % 5).to_f64() - 2.0) * 0.6
+        let label = i % 3 != 0
+        pts.push(Sample { x1, x2, label })
+    }
+    pts
+}
+
+/// 80 points in two clusters around (1.2, 1.2) and (-1.2, -1.2): linearly separable.
+fn separable_data() -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(80)
+    for i in 0..80 {
+        let label = i % 2 == 0
+        let base: f64 = if label { 1.2 } else { -1.2 }
+        let dx1 = ((i * 7) % 5).to_f64() * 0.1 - 0.2
+        let dx2 = ((i * 11) % 5).to_f64() * 0.1 - 0.2
+        pts.push(Sample { x1: base + dx1, x2: base + dx2, label })
+    }
+    pts
+}
+
+/// Five points that are not linearly separable (XOR with one duplicated corner).
+fn xor_data() -> Vec<Sample> {
+    let v: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 1.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 1.0, label: false },
+        Sample { x1: 0.0, x2: 0.0, label: false },
+    ]
+    v
+}
+
+/// Ten points whose label is always true.
+fn constant_true_data() -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(10)
+    for i in 0..10 {
+        let x1 = 0.2 + (i % 5).to_f64() * 0.1
+        let x2 = -0.3 + ((i * 3) % 4).to_f64() * 0.1
+        pts.push(Sample { x1, x2, label: true })
+    }
+    pts
+}
+
+@tag("unit")
+test "sigmoid matches known values" {
+    assert sigmoid(0.0)? == 0.5
+    assert near_lg(sigmoid(1.0)?, 0.7310585786300049, 1e-15)
+    assert near_lg(sigmoid(-1.0)?, 0.2689414213699951, 1e-15)
+    assert near_lg(sigmoid(2.0)?, 0.8807970779778823, 1e-15)
+    assert near_lg(sigmoid(-2.0)?, 0.11920292202211755, 1e-15)
+    assert near_lg(sigmoid(1.5)? + sigmoid(-1.5)?, 1.0, 1e-15)
+}
+
+@tag("unit")
+test "sigmoid is stable for large inputs and refuses non-finite values" {
+    assert sigmoid(1000.0)? == 1.0
+    assert sigmoid(-1000.0)? == 0.0
+    assert sigmoid(40.0)? == 1.0
+    assert near_lg(sigmoid(20.0)?, 1.0, 1e-8)
+    assert sigmoid(-40.0)? > 0.0 && sigmoid(-40.0)? < 1e-16
+    assert lg_error(try sigmoid(std.f64.INFINITY)) == .Some(LogisticError.NotFinite)
+    assert lg_error(try sigmoid(std.f64.NAN)) == .Some(LogisticError.NotFinite)
+}
+
+@tag("unit")
+test "batch gradient matches hand computation at the zero model" {
+    let g = batch_gradient(zero_model(), two_samples())?
+    assert near_lg(g.w1, -0.25, 1e-15)
+    assert near_lg(g.w2, 0.5, 1e-15)
+    assert g.b == 0.0
+}
+
+@tag("unit")
+test "batch gradient matches hand computation at a non-zero model" {
+    let m = LogisticRegression { w1: 0.5, w2: -0.25, b: 0.1 }
+    let g = batch_gradient(m, four_samples())?
+    assert near_lg(g.w1, -0.30757406737828125, 1e-15)
+    assert near_lg(g.w2, -0.10334560527066747, 1e-15)
+    assert near_lg(g.b, 0.03935354861390661, 1e-15)
+}
+
+@tag("unit")
+test "probability, log loss and accuracy match hand computation" {
+    let m = LogisticRegression { w1: 0.5, w2: -0.25, b: 0.1 }
+    let data = four_samples()
+    assert near_lg(m.probability(data[0])?, 0.6456563062257954, 1e-15)
+    assert near_lg(m.probability(data[1])?, 0.46257015465625045, 1e-15)
+    assert near_lg(m.probability(data[2])?, 0.5866175789173301, 1e-15)
+    assert near_lg(m.probability(data[3])?, 0.46257015465625045, 1e-15)
+    assert m.predict(data[0])? && !m.predict(data[1])?
+    assert near_lg(m.log_loss(data)?, 0.5531960503709317, 1e-15)
+    assert m.accuracy(data)? == 1.0
+}
+
+@tag("unit")
+test "the 0.5 threshold classifies a tie as positive" {
+    let s_true: Vec<Sample> = [Sample { x1: 0.0, x2: 0.0, label: true }]
+    let s_false: Vec<Sample> = [Sample { x1: 0.0, x2: 0.0, label: false }]
+    assert zero_model().probability(s_true[0])? == 0.5
+    assert zero_model().predict(s_true[0])?
+    assert zero_model().accuracy(s_true)? == 1.0
+    assert zero_model().accuracy(s_false)? == 0.0
+}
+
+@tag("unit")
+test "empty data is refused" {
+    let empty: Vec<Sample> = []
+    let zero = zero_model()
+    assert lg_grad_error(try batch_gradient(zero, empty)) == .Some(LogisticError.Empty)
+    assert lg_model_error(try fit_logistic_gradient_descent(empty, 10, 0.1)) == .Some(LogisticError.Empty)
+    assert lg_error(try zero.log_loss(empty)) == .Some(LogisticError.Empty)
+    assert lg_error(try zero.accuracy(empty)) == .Some(LogisticError.Empty)
+}
+
+@tag("unit")
+test "logistic bad options are refused" {
+    let data = two_samples()
+    assert lg_model_error(try fit_logistic_gradient_descent(data, 0, 0.1)) == .Some(LogisticError.BadOption)
+    assert lg_model_error(try fit_logistic_gradient_descent(data, 10, 0.0)) == .Some(LogisticError.BadOption)
+    assert lg_model_error(try fit_logistic_gradient_descent(data, 10, -0.1)) == .Some(LogisticError.BadOption)
+    assert lg_model_error(try fit_logistic_gradient_descent(data, 10, std.f64.NAN)) == .Some(LogisticError.BadOption)
+}
+
+@tag("unit")
+test "logistic non-finite inputs or results are refused" {
+    let zero = zero_model()
+    let nan_sample: Vec<Sample> = [Sample { x1: std.f64.NAN, x2: 0.0, label: true }]
+    let huge_sample: Vec<Sample> = [Sample { x1: 1e308, x2: 0.0, label: true }]
+    let big_model = LogisticRegression { w1: 10.0, w2: 0.0, b: 0.0 }
+    assert lg_error(try zero.probability(nan_sample[0])) == .Some(LogisticError.NotFinite)
+    assert lg_grad_error(try batch_gradient(zero, nan_sample)) == .Some(LogisticError.NotFinite)
+    assert lg_error(try zero.log_loss(nan_sample)) == .Some(LogisticError.NotFinite)
+    assert lg_error(try zero.accuracy(nan_sample)) == .Some(LogisticError.NotFinite)
+    assert lg_error(try big_model.probability(huge_sample[0])) == .Some(LogisticError.NotFinite)
+    assert lg_error(try big_model.log_loss(huge_sample)) == .Some(LogisticError.NotFinite)
+    let wide_data: Vec<Sample> = [Sample { x1: 1e308, x2: 0.0, label: false }]
+    assert lg_model_error(try fit_logistic_gradient_descent(wide_data, 2, 1e308)) == .Some(LogisticError.NotFinite)
+}
+
+@tag("comprehensive")
+test "batch gradient matches central finite differences of log loss" {
+    let data = finite_diff_data()
+    let m = LogisticRegression { w1: 0.3, w2: -0.7, b: 0.2 }
+    let g = batch_gradient(m, data)?
+    let h = 1e-5
+
+    let m_w1_plus = LogisticRegression { w1: m.w1 + h, ..m }
+    let m_w1_minus = LogisticRegression { w1: m.w1 - h, ..m }
+    let numeric_w1 = (m_w1_plus.log_loss(data)? - m_w1_minus.log_loss(data)?) / (2.0 * h)
+
+    let m_w2_plus = LogisticRegression { w2: m.w2 + h, ..m }
+    let m_w2_minus = LogisticRegression { w2: m.w2 - h, ..m }
+    let numeric_w2 = (m_w2_plus.log_loss(data)? - m_w2_minus.log_loss(data)?) / (2.0 * h)
+
+    let m_b_plus = LogisticRegression { b: m.b + h, ..m }
+    let m_b_minus = LogisticRegression { b: m.b - h, ..m }
+    let numeric_b = (m_b_plus.log_loss(data)? - m_b_minus.log_loss(data)?) / (2.0 * h)
+
+    assert near_lg(g.w1, numeric_w1, 1e-6)
+    assert near_lg(g.w2, numeric_w2, 1e-6)
+    assert near_lg(g.b, numeric_b, 1e-6)
+    assert near_lg(g.w1, 0.03872425235684429, 1e-12)
+    assert near_lg(m.log_loss(data)?, 0.6617269328787071, 1e-12)
+}
+
+@tag("comprehensive")
+test "gradient descent converges on linearly separable data" {
+    let data = separable_data()
+    let fitted = fit_logistic_gradient_descent(data, 300, 0.5)?
+    assert fitted.accuracy(data)? == 1.0
+    assert near_lg(fitted.w1, 2.562839212805907, 1e-6)
+    assert near_lg(fitted.w2, 2.562530783016317, 1e-6)
+    assert near_lg(fitted.b, 0.005528040892714558, 1e-6)
+    let loss = fitted.log_loss(data)?
+    assert near_lg(loss, 0.0025759088843933142, 1e-6)
+    assert loss < 0.005
+    let start_loss = zero_model().log_loss(data)?
+    assert near_lg(start_loss, 0.6931471805599453, 1e-12)
+    assert loss < start_loss
+}
+
+@tag("comprehensive")
+test "gradient descent cannot fit XOR" {
+    let data = xor_data()
+    let m = fit_logistic_gradient_descent(data, 1000, 0.5)?
+    let loss = m.log_loss(data)?
+    let acc = m.accuracy(data)?
+    // A single linear boundary cannot separate XOR: loss stays near ln 2 and accuracy near chance.
+    assert loss > 0.6 && loss < 0.7
+    assert acc <= 0.6
+    assert near_lg(loss, 0.6490719764115097, 1e-6)
+    assert near_lg(acc, 0.4, 1e-12)
+}
+
+@tag("comprehensive")
+test "constant labels converge to that class" {
+    let data = constant_true_data()
+    let m = fit_logistic_gradient_descent(data, 500, 0.5)?
+    assert m.accuracy(data)? == 1.0
+    let loss = m.log_loss(data)?
+    assert loss < 0.01
+    assert near_lg(loss, 0.003500933441266875, 1e-6)
+    for s in data {
+        assert m.probability(s)? > 0.99
+    }
+}
