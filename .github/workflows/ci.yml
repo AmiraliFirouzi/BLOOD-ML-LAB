@@ -12,7 +12,7 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install clang and lld
         run: |
           sudo apt-get update
@@ -21,12 +21,13 @@ jobs:
       - name: Install Blood
         run: |
           set -eu
-          mkdir -p "$HOME/.local/blood"
+          archive="blood-${BLOOD_VERSION}-linux-x86_64.tar.gz"
           base="https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}"
-          curl -fsSL "$base/blood-${BLOOD_VERSION}-linux-x86_64.tar.gz" -o /tmp/blood.tar.gz
+          mkdir -p "$HOME/.local/blood"
+          curl -fsSL "$base/$archive" -o "/tmp/$archive"
           curl -fsSL "$base/SHA256SUMS.txt" -o /tmp/SHA256SUMS.txt
-          (cd /tmp && grep "  blood-${BLOOD_VERSION}-linux-x86_64.tar.gz\$" SHA256SUMS.txt | sha256sum -c -)
-          tar -xzf /tmp/blood.tar.gz -C "$HOME/.local/blood"
+          (cd /tmp && grep "  $archive\$" SHA256SUMS.txt | sha256sum -c -)
+          tar -xzf "/tmp/$archive" -C "$HOME/.local/blood"
           echo "$HOME/.local/blood" >> "$GITHUB_PATH"
       - name: Check, test, lint
         run: |
@@ -37,7 +38,7 @@ jobs:
           blood lint
       - name: Build benchmark binaries (Blood + C)
         run: sh scripts/build-benchmarks.sh
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Install Python dependencies
@@ -50,16 +51,17 @@ jobs:
   macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Blood
         run: |
           set -eu
-          mkdir -p "$HOME/.local/blood"
+          archive="blood-${BLOOD_VERSION}-macos-arm64.tar.gz"
           base="https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}"
-          curl -fsSL "$base/blood-${BLOOD_VERSION}-macos-arm64.tar.gz" -o /tmp/blood.tar.gz
+          mkdir -p "$HOME/.local/blood"
+          curl -fsSL "$base/$archive" -o "/tmp/$archive"
           curl -fsSL "$base/SHA256SUMS.txt" -o /tmp/SHA256SUMS.txt
-          (cd /tmp && grep "  blood-${BLOOD_VERSION}-macos-arm64.tar.gz\$" SHA256SUMS.txt | shasum -a 256 -c -)
-          tar -xzf /tmp/blood.tar.gz -C "$HOME/.local/blood"
+          (cd /tmp && grep "  $archive\$" SHA256SUMS.txt | shasum -a 256 -c -)
+          tar -xzf "/tmp/$archive" -C "$HOME/.local/blood"
           echo "$HOME/.local/blood" >> "$GITHUB_PATH"
       - name: Check, test, lint
         run: |
@@ -70,7 +72,7 @@ jobs:
           blood lint
       - name: Build benchmark binaries (Blood + C)
         run: sh scripts/build-benchmarks.sh
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Install Python dependencies
@@ -85,7 +87,7 @@ jobs:
     runs-on: windows-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install LLVM if missing
         shell: pwsh
         run: |
@@ -97,11 +99,12 @@ jobs:
         run: |
           $tmp = Join-Path $env:RUNNER_TEMP "blood-setup"
           New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          $archive = "blood-$env:BLOOD_VERSION-windows-x86_64.zip"
           $base = "https://github.com/anomalyco/blood/releases/download/v$env:BLOOD_VERSION"
           Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile "$tmp\install.ps1"
-          Invoke-WebRequest -Uri "$base/blood-$env:BLOOD_VERSION-windows-x86_64.zip" -OutFile "$tmp\blood.zip"
+          Invoke-WebRequest -Uri "$base/$archive" -OutFile "$tmp\$archive"
           Invoke-WebRequest -Uri "$base/SHA256SUMS.txt" -OutFile "$tmp\SHA256SUMS.txt"
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$tmp\install.ps1" -ArchivePath "$tmp\blood.zip" -ChecksumsPath "$tmp\SHA256SUMS.txt" -SkipDoctor
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$tmp\install.ps1" -ArchivePath "$tmp\$archive" -ChecksumsPath "$tmp\SHA256SUMS.txt" -SkipDoctor
           "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Check, test, lint, benchmark
         shell: powershell
