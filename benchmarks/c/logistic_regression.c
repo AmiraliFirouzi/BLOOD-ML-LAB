@@ -2,6 +2,8 @@
  * Same dataset, formulas, evaluation order and Kahan summation as
  * benchmarks/blood/logistic_regression/main.blood. Only the fit is timed.
  * Portable C11: timespec_get works on Windows (UCRT), Linux and macOS.
+ * Default mode prints one key=value line. `--history` prints `epoch,log_loss`
+ * for epochs 0..100 (loss before each update, then the final loss), not timed.
  *
  * Build:
  *   clang -O3 -o results/tmp/logistic_regression_c benchmarks/c/logistic_regression.c -lm
@@ -10,6 +12,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 typedef struct {
@@ -111,7 +114,24 @@ static double accuracy(const Model *m, const Sample *data, size_t n) {
     return (double)correct / (double)n;
 }
 
-int main(void) {
+static void print_history(const Sample *data, size_t n, int epochs, double lr) {
+    Model m;
+    m.w1 = 0.0;
+    m.w2 = 0.0;
+    m.b = 0.0;
+    for (int epoch = 0; epoch <= epochs; epoch++) {
+        printf("%d,%.17g\n", epoch, log_loss(&m, data, n));
+        if (epoch == epochs) {
+            break;
+        }
+        Model g = batch_gradient(&m, data, n);
+        m.w1 -= lr * g.w1;
+        m.w2 -= lr * g.w2;
+        m.b -= lr * g.b;
+    }
+}
+
+int main(int argc, char **argv) {
     const size_t n = 20000;
     const int epochs = 100;
     const double lr = 0.5;
@@ -129,6 +149,12 @@ int main(void) {
         data[i].x1 = c + (2.0 * u1 - 1.0);
         data[i].x2 = c + (2.0 * u2 - 1.0);
         data[i].label = label;
+    }
+
+    if (argc > 1 && strcmp(argv[1], "--history") == 0) {
+        print_history(data, n, epochs, lr);
+        free(data);
+        return 0;
     }
 
     unsigned long long t0 = now_ns();

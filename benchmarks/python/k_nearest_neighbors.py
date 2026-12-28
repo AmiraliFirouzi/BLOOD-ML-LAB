@@ -3,8 +3,10 @@
 Same dataset, squared Euclidean distances, full sort, tie rules and k = 5 as
 benchmarks/blood/k_nearest_neighbors/main.blood. Only the 600 query predictions are timed.
 Run: python benchmarks/python/k_nearest_neighbors.py
+      python benchmarks/python/k_nearest_neighbors.py --sweep
 """
 
+import sys
 import time
 
 N_TRAIN = 2400
@@ -52,9 +54,21 @@ def predict(train, query, k):
     return neighbors[0][2]
 
 
+def print_sweep(train, queries):
+    for k in range(1, 30, 2):
+        preds = [predict(train, q, k) for q in queries]
+        correct = sum(1 for p, q in zip(preds, queries) if p == q[2])
+        accuracy = correct / len(queries)
+        predicted_true = sum(1 for p in preds if p)
+        print(f"{k},{accuracy!r},{predicted_true}")
+
+
 def main():
     train = make_data(0, N_TRAIN)
     queries = make_data(N_TRAIN, N_QUERY)
+    if len(sys.argv) > 1 and sys.argv[1] == "--sweep":
+        print_sweep(train, queries)
+        return
 
     t0 = time.perf_counter_ns()
     preds = [predict(train, q, K) for q in queries]

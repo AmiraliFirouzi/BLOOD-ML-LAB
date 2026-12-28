@@ -73,7 +73,7 @@ The training set is validated once per `predict_all` / `accuracy` call; each que
 
 ## 4. Verification
 
-The project now has **57 registered tests** ([`docs/TESTS.md`](../TESTS.md)), 13 of them added in this step: 8 unit, 4 comprehensive, and 1 integration.
+This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the project now has **58 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (8):** squared and Euclidean distance on the 3-4-5 triangle; `k = 1` returns the nearest label and breaks equal distances by lower training index; majority vote for `k = 3` and `k = 5` plus the nearest-label rule for an even-k 2–2 tie; hand-computed accuracy (`2/3` for `k = 1` and `k = 3`) and `predict_all` output on three queries; `k` equal to the training size reduces to the global majority label; refusal of empty training/query input; refusal of `k = 0` and `k > n`; refusal of NaN coordinates and overflowing distances (`±1e308`).
 - **Comprehensive (4):**
@@ -83,7 +83,7 @@ The project now has **57 registered tests** ([`docs/TESTS.md`](../TESTS.md)), 13
   - *Reference holdout accuracies:* on the 300-point deterministic dataset split 200 train / 100 queries, accuracy is `0.90` (`k = 1`), `0.91` (`k = 3`), `0.91` (`k = 5`), `0.89` (`k = 7`), `0.89` (`k = 9`), and `k = 5` predicts 51 positives (all checked to `1e-12`).
 - **Integration (1):** builds the 300-point dataset, splits it 200/100, checks the holdout accuracies for `k = 1, 3, 5`, confirms `accuracy > 0.85`, the positive count `51`, and that `predict_all` agrees with `predict` on the first query.
 
-All 57 tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 58 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -110,17 +110,19 @@ Timing (5 runs per implementation):
 
 | Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown |
 | --- | ---: | ---: | ---: | ---: |
-| Blood 0.0.25 (`--release`) | 125.73 | 132.26 | 134.64 | 1.26x |
-| C (clang 23.1.7, `-O3`) | 183.66 | 188.53 | 196.85 | 1.79x |
-| Python + NumPy | 96.93 | 105.15 | 104.53 | 1.00x |
-| Python (CPython 3.11) | 786.54 | 840.75 | 851.38 | 8.00x |
+| Blood 0.0.25 (`--release`) | 119.99 | 125.14 | 123.95 | 1.15x |
+| C (clang 23.1.7, `-O3`) | 205.59 | 207.34 | 208.59 | 1.91x |
+| Python + NumPy | 104.02 | 108.46 | 127.87 | 1.00x |
+| Python (CPython 3.11) | 790.67 | 835.78 | 828.66 | 7.71x |
 
 Output values (identical in all four implementations; the parity gate in `scripts/compare.py` allows `1e-12` and the observed spread is exactly `0`):
 
-| Quantity | Value |
-| --- | ---: |
-| `accuracy` | `0.8666666666666667` |
-| `predicted_true` | `284` |
+| Quantity | Value | Max spread across implementations |
+| --- | ---: | ---: |
+| `accuracy` | `0.8666666666666667` | `0` |
+| `predicted_true` | `284` | `0` |
+
+The extended `--sweep` check (odd `k = 1..29`, 15 values) also agrees exactly across all four implementations in both `accuracy` and `predicted_true`.
 
 ## 7. Figures
 
@@ -136,13 +138,23 @@ Figure 3: median prediction time per implementation (logarithmic horizontal axis
 
 ![Median prediction time comparison](figures/k_nearest_neighbors_timing.png)
 
+Figure 4: holdout accuracy for every odd `k` from 1 to 29, one curve per implementation (`--sweep` mode, 600 queries), rendered in Blood with hemocharts. All four implementations produce the same value at every `k` (maximum spread exactly `0`); the accuracy ranges from `0.8600` at `k = 9` to `0.8867` at `k = 29`, staying close to the analytical Bayes accuracy `≈ 0.892`.
+
+![Accuracy for each implementation across k](figures/k_nearest_neighbors_k_sweep.png)
+
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples stay within `0.959x-1.017x` its median, C's within `0.992x-1.008x`, pure Python's within `0.946x-1.024x`, while NumPy's spread from `0.959x` to `1.645x` around `108.46 ms` (box `0.986x-1.305x`), showing that its per-query overhead varies most across runs.
+
+![Run-to-run timing distribution](figures/runtime_k_nearest_neighbors.png)
+
+Figures 1-3 and 5 are drawn by `scripts/plot_k_nearest_neighbors.py` with matplotlib 3.11.2; Figure 4 is rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart is in the [README](../../README.md).
+
 ## 8. Discussion
 
-- **NumPy is fastest here (105 ms).** Each query needs a vector of 2,400 squared distances and an `argsort`; both run inside NumPy's C loops, and the per-query Python overhead (600 iterations) is small compared with the `O(n log n)` sorting work. Blood is close behind at 132 ms (1.26x).
-- **Blood is faster than the C baseline (132 ms vs 189 ms) in this experiment.** The C baseline sorts with the standard-library `qsort`, which calls a comparison function through a pointer for every comparison; Blood's generic `sort_by` is specialized per element type by the compiler. This measures the baseline implementations, not an inherent C limitation: a C baseline with an inlined sort or a partial selection of the `k` smallest distances would be faster. A fairer C baseline is a natural follow-up experiment.
-- **Pure Python is 8x slower** because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
-- **The empirical accuracy agrees with theory.** The Bayes accuracy of the overlapping uniform squares is `≈ 0.892`; the `k = 5` holdout accuracy `0.8667` on 600 queries is within about 0.025 of it, and the accuracy-versus-`k` curve stays in `[0.860, 0.877]`.
-- **Across the four reports**, Blood and C remain within a small factor of each other on every workload, while NumPy ranges from 14.7x slower than C (Report 1) to level with C (Report 2) to 4.55x slower (Report 3) to fastest overall (Report 4). The workload shape, not the language label, decides the ranking.
+- **NumPy is fastest here (108.46 ms).** Each query needs a vector of 2,400 squared distances and an `argsort`; both run inside NumPy's C loops, and the per-query Python overhead (600 iterations) is small compared with the `O(n log n)` sorting work. Blood is close behind at 125.14 ms (1.15x). NumPy's run-to-run spread is also the widest in this session (`0.96x-1.65x` its median, Figure 5), so its median advantage over Blood is smaller than that dispersion.
+- **Blood is faster than the C baseline (125 ms vs 207 ms) in this experiment.** The C baseline sorts with the standard-library `qsort`, which calls a comparison function through a pointer for every comparison; Blood's generic `sort_by` is specialized per element type by the compiler. This measures the baseline implementations, not an inherent C limitation: a C baseline with an inlined sort or a partial selection of the `k` smallest distances would be faster. A fairer C baseline is a natural follow-up experiment.
+- **Pure Python is 7.71x slower than NumPy** (835.78 ms) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
+- **The empirical accuracy agrees with theory.** The Bayes accuracy of the overlapping uniform squares is `≈ 0.892`; the `k = 5` holdout accuracy `0.8667` on 600 queries is within about 0.025 of it, the original accuracy-versus-`k` curve stays in `[0.860, 0.877]`, and the extended sweep over odd `k = 1..29` stays in `[0.8600, 0.8867]`. All four implementations agree exactly at every `k` (Figure 4).
+- **Across the four reports**, Blood and C remain within a small factor of each other on every workload, while NumPy ranges from 10.5x slower than Blood (Report 1) to level with C (Report 2) to 3.99x slower than C (Report 3) to fastest overall (Report 4). The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes the four benchmarks in one chart.
 
 ## 9. Limitations
 
@@ -151,7 +163,8 @@ Figure 3: median prediction time per implementation (logarithmic horizontal axis
 - Brute-force full sort per query (`O(n log n)` per query); spatial indexes (kd-trees, ball trees) and partial selection are not studied here.
 - Only two features and two classes; k-NN degrades in high dimensions (Hastie et al. 2009, Section 2.5), which this benchmark does not explore.
 - The C baseline pays for `qsort`'s function-pointer comparator; see the discussion above.
-- Five runs without a separate warm-up; run-to-run variance is a few percent.
+- Five runs without a separate warm-up; run-to-run variance is a few percent for Blood, C, and pure Python, and was larger for NumPy in this session (Figure 5).
+- History and sweep runs are single untimed runs; they check parity and the accuracy curve, not speed.
 - Memory use and binary size are not measured yet.
 
 ## 10. Reproducibility
@@ -159,12 +172,16 @@ Figure 3: median prediction time per implementation (logarithmic horizontal axis
 ```powershell
 . .\scripts\env.ps1
 blood check
-blood test
-blood test --engine vm
+blood test ml tests/integration
+blood test ml tests/integration --engine vm
 blood lint
+blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py k_nearest_neighbors --runs 5
 python scripts\plot_k_nearest_neighbors.py
+# after compare.py has been run for all four benchmarks (see README quick start):
+python scripts\prepare_chart_data.py
+blood run charts.main
 ```
 
 Baseline implementations:

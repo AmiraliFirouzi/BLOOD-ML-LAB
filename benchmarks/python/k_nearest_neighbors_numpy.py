@@ -4,8 +4,10 @@ Same dataset, squared Euclidean distances, stable argsort (ties by lower index),
 and k = 5 as benchmarks/blood/k_nearest_neighbors/main.blood. Only the 600 query
 predictions are timed.
 Run: python benchmarks/python/k_nearest_neighbors_numpy.py
+      python benchmarks/python/k_nearest_neighbors_numpy.py --sweep
 """
 
+import sys
 import time
 
 import numpy as np
@@ -34,24 +36,37 @@ def make_data(start, n):
     return x1, x2, label
 
 
-def main():
-    tx1, tx2, ty = make_data(0, N_TRAIN)
-    qx1, qx2, qy = make_data(N_TRAIN, N_QUERY)
-    preds = np.empty(N_QUERY, dtype=bool)
-
-    t0 = time.perf_counter_ns()
-    for i in range(N_QUERY):
+def predict_all(tx1, tx2, ty, qx1, qx2, k):
+    preds = np.empty(len(qx1), dtype=bool)
+    for i in range(len(qx1)):
         d = (tx1 - qx1[i]) ** 2 + (tx2 - qx2[i]) ** 2
-        order = np.argsort(d, kind="stable")[:K]
+        order = np.argsort(d, kind="stable")[:k]
         votes = ty[order]
         votes_true = int(votes.sum())
-        votes_false = K - votes_true
+        votes_false = k - votes_true
         if votes_true > votes_false:
             preds[i] = True
         elif votes_false > votes_true:
             preds[i] = False
         else:
             preds[i] = bool(votes[0])
+    return preds
+
+
+def main():
+    tx1, tx2, ty = make_data(0, N_TRAIN)
+    qx1, qx2, qy = make_data(N_TRAIN, N_QUERY)
+
+    if len(sys.argv) > 1 and sys.argv[1] == "--sweep":
+        for k in range(1, 30, 2):
+            preds = predict_all(tx1, tx2, ty, qx1, qx2, k)
+            accuracy = float(np.mean(preds == qy))
+            predicted_true = int(preds.sum())
+            print(f"{k},{accuracy!r},{predicted_true}")
+        return
+
+    t0 = time.perf_counter_ns()
+    preds = predict_all(tx1, tx2, ty, qx1, qx2, K)
     t1 = time.perf_counter_ns()
 
     accuracy = float(np.mean(preds == qy))

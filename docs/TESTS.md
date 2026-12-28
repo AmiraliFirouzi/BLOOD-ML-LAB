@@ -2,16 +2,16 @@
 
 Last updated: 2026-12-28, Blood 0.0.25
 
-This is the official registry of project tests. Every new test must be registered here, and its name must exactly match the output of `blood test --list`. There are three levels: `unit`, `comprehensive`, and `integration`. Full rules are in Section 5 of [PROJECT.md](PROJECT.md).
+This is the official registry of project tests. Every new test must be registered here, and its name must exactly match the output of `blood test ml tests/integration --list`. There are three levels: `unit`, `comprehensive`, and `integration`. Full rules are in Section 5 of [PROJECT.md](PROJECT.md).
 
 ## Status summary
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 37 | `blood test --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 16 | `blood test --tag comprehensive` | all pass |
-| Integration (`integration`) | 4 | `blood test --tag integration` | all pass |
-| Total | 57 | `blood test` and `blood test --engine vm` | 57 of 57 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 38 | `blood test ml tests/integration --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 16 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Integration (`integration`) | 4 | `blood test ml tests/integration --tag integration` | all pass |
+| Total | 58 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 58 of 58 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -25,6 +25,7 @@ Unit and comprehensive test file: `ml/linear_regression_tests.blood`
 | LR-U4 | `empty data is refused by both fitters` | unit | Both fitters return `FitError.Empty` for empty data. |
 | LR-U5 | `bad options are refused` | unit | Gradient descent returns `FitError.BadOption` for `epochs = 0`, zero rate, negative rate, and `NaN` rate. |
 | LR-U6 | `overflowing descent is reported, not returned` | unit | With rate `1e308` and 10 epochs, `FitError.Overflow` is returned instead of an invalid model. |
+| LR-U7 | `linear batch gradient matches hand computation and refuses invalid input` | unit | `linear_batch_gradient` on five points gives `(-14, -5)` at the zero model, `(-11.5, -4.25)` at `w = 0.5, b = -0.25`, and `(0, 0)` on the exact fit (tolerance `1e-12`); empty data returns `FitError.Empty` and a `NaN` feature returns `FitError.Overflow`. |
 | LR-C1 | `gradient descent converges to the closed form on clean data` | comprehensive | Gradient descent (2000 epochs, rate `0.05`) on clean data matches the closed form and reaches `w = 2`, `b = 1` within `1e-6`. |
 | LR-C2 | `gradient descent converges to the closed form on noisy data` | comprehensive | On four noisy points (5000 epochs, rate `0.05`) it matches the closed-form `w = 0.8`, `b = 1.5` within `1e-6`. |
 | LR-C3 | `constant x is degenerate for the closed form but predictable by descent` | comprehensive | For constant `x`, the closed form returns `FitError.Degenerate`, while gradient descent predicts the mean of `y` (tolerance `1e-6`). |
@@ -123,5 +124,5 @@ Integration test file: `tests/integration/k_nearest_neighbors_pipeline_tests.blo
 1. Write the test in the `*_tests.blood` file of the algorithm (or in `tests/integration/` for integration) and tag it above the `test` block: `@tag("unit")`, `@tag("comprehensive")`, or `@tag("integration")`.
 2. Choose the next ID with the algorithm prefix (for example `DS-U15`).
 3. Add its row with the exact test name to the table in this document.
-4. Run `blood test --list` and confirm the test name appears in the list.
-5. Run `blood test`, `blood test --engine vm`, and `blood lint`, and update the status in this document.
+4. Run `blood test ml tests/integration --list` and confirm the test name appears in the list.
+5. Run `blood test ml tests/integration`, `blood test ml tests/integration --engine vm`, and `blood lint`, and update the status in this document.

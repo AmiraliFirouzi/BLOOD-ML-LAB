@@ -40,22 +40,23 @@ If all `x` values are equal, the denominator is zero and the slope is not identi
 - Integration test: [`tests/integration/linear_regression_pipeline_tests.blood`](../../tests/integration/linear_regression_pipeline_tests.blood)
 - Blood benchmark: [`benchmarks/blood/linear_regression/main.blood`](../../benchmarks/blood/linear_regression/main.blood)
 
-The gradient-descent core:
+The averaged gradient is a public function; `fit_gradient_descent` starts from `w = b = 0` and applies `w - lr?g.w`, `b - lr?g.b` once per epoch:
 
 ```blood
-loop (epoch: u64 = 0, w: f64 = 0.0, b: f64 = 0.0) {
-    if epoch == epochs {
-        if !std.f64.is_finite(w) || !std.f64.is_finite(b) { fail .Overflow }
-        break LinearRegression { w, b }
-    }
+pub fn linear_batch_gradient(m: LinearRegression, data: [Point]) -> LinearGradient fails { FitError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
     let gw: f64 = 0.0
     let gb: f64 = 0.0
     for p in data {
-        let err = w * p.x + b - p.y
+        let err = m.w * p.x + m.b - p.y
         gw += err * p.x
         gb += err
     }
-    continue(epoch + 1, w - lr * gw / nf, b - lr * gb / nf)
+    let nf = n.to_f64()
+    let g = LinearGradient { w: gw / nf, b: gb / nf }
+    if !std.f64.is_finite(g.w) || !std.f64.is_finite(g.b) { fail .Overflow }
+    g
 }
 ```
 
@@ -63,13 +64,13 @@ Failures are modelled by a local enum: `Empty` for empty data, `BadOption` for z
 
 ## 4. Verification
 
-Ten tests are registered in [`docs/TESTS.md`](../TESTS.md):
+Eleven tests are registered for this algorithm in [`docs/TESTS.md`](../TESTS.md) (7 unit, 3 comprehensive, 1 integration):
 
-- **Unit (6 tests):** exact recovery of `y = 2x + 1` with the closed form; agreement with hand-computed least squares (`w = 0.8`, `b = 1.5`); `mse` on a perfect fit and on the zero model; `Empty` on empty data; `BadOption` for invalid options; `Overflow` for a rate of `1e308`.
+- **Unit (7 tests):** exact recovery of `y = 2x + 1` with the closed form; agreement with hand-computed least squares (`w = 0.8`, `b = 1.5`); `mse` on a perfect fit and on the zero model; `linear_batch_gradient` on five points gives `(-14, -5)` at the zero model, `(-11.5, -4.25)` at `w = 0.5, b = -0.25`, and `(0, 0)` on the exact fit, while empty data returns `Empty` and a `NaN` feature returns `Overflow`; `Empty` on empty data; `BadOption` for invalid options; `Overflow` for a rate of `1e308`.
 - **Comprehensive (3 tests):** convergence of gradient descent to the closed form on clean and noisy data with tolerance `1e-6`; constant `x` is `Degenerate` for the closed form while gradient descent still predicts the mean of `y`.
 - **Integration (1 test):** full pipeline on 200 deterministic noisy points: 140/60 train/test split, fit with both methods on the training slice, agreement within `1e-6`, and evaluation on the test slice. Train `mse = 0.008978236324531342`, test `mse = 0.009142985041602781`; the generalization gap is about `0.000165`, below `0.001`.
 
-All 10 tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
+All 58 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -95,14 +96,14 @@ The problem is identical in every language:
 
 | Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown | `w` | `b` | `mse` |
 | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| Blood 0.0.25 (`--release`) | 33.66 | 34.69 | 34.97 | 1.1x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| C (clang 23.1.7, `-O3`) | 29.19 | 32.02 | 32.45 | 1.0x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| Python + NumPy | 391.42 | 471.18 | 469.12 | 14.7x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| Python (CPython 3.11) | 2276.37 | 2315.33 | 2341.52 | 72.3x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| Blood 0.0.25 (`--release`) | 24.11 | 25.32 | 25.18 | 1.00x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| C (clang 23.1.7, `-O3`) | 25.02 | 25.58 | 25.87 | 1.01x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| Python + NumPy | 249.91 | 266.65 | 295.96 | 10.53x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| Python (CPython 3.11) | 1849.28 | 1904.50 | 1894.62 | 75.22x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
 
-**Run-to-run variance.** In the previous run on the same machine, the median was 29.44 ms for Blood and 29.74 ms for C (level within noise). In this run C was about 8% ahead. The correct reading is that Blood's native code is in the same performance class as C `-O3`, not that one is precisely a few percent faster.
+**Run-to-run variance.** This table is one fresh 5-run session on the same machine; earlier sessions recorded 32.02 ms (C) vs 34.69 ms (Blood) and 29.44 vs 29.74 ms. Across the three sessions Blood and C stay within a few percent of each other, so the correct reading is that Blood's native code is in the same performance class as C `-O3`, not that one is precisely faster. The raw samples are plotted in Figure 6.
 
-Numerical parity holds: every implementation produced the same `w`, `b`, and `mse` (checked to within `1e-12` by `scripts/compare.py`), which means the floating-point evaluation order and rounding are identical.
+Numerical parity holds: every implementation produced the same `w`, `b`, and `mse` (checked to within `1e-12` by `scripts/compare.py`), and the final values are bit-identical across all four languages. At every intermediate epoch the histories agree within `1.02e-14` absolute (Figure 5); Blood, C, and pure Python are bit-identical at all 201 points, while NumPy's vectorized reductions differ only at rounding level.
 
 ## 7. Figures
 
@@ -118,11 +119,26 @@ Figure 3: median fit time across the four implementations (logarithmic horizonta
 
 ![Median fit time comparison](figures/linear_regression_timing.png)
 
+Figure 4: mean-squared-error history of each implementation on a `log10` vertical axis, rendered in Blood with hemocharts from the benchmark `--history` mode (epochs 0?200, loss before each update and after the last). The four curves coincide. Hemocharts' logarithmic tick labels are unreliable below `1e-8`, so the vertical axis plots `log10(MSE)` on a linear scale.
+
+![Per-language MSE history](figures/linear_regression_history.png)
+
+Figure 5: maximum relative difference across the four implementations at each epoch, scaled by `10^12` (linear vertical axis, `0` means all four values are identical). The largest spread is `1.02e-14` absolute at epoch 0 (`2.85e-15` relative); the peak plotted value `1.33e-12` occurs at epoch 123 when the loss is already `4.4e-20`, and after epoch 131 all four values are identical (epochs 132-200).
+
+![Per-epoch parity of the four implementations](figures/linear_regression_history_parity.png)
+
+Figure 6: run-to-run timing distribution for this benchmark. Each timed sample is divided by that implementation's median, so all four groups share one dispersion scale (`1.0` = median). NumPy's samples spread from `0.94x` to `1.37x` its median (box `0.99x?1.25x`), wider than the other languages in this session.
+
+![Run-to-run timing distribution](figures/runtime_linear_regression.png)
+
+Figures 1?3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplotlib 3.11.2; Figures 4?5 are rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart is in the [README](../../README.md).
+
 ## 8. Discussion
 
-- **Blood performs at C level on this loop.** The first run had the two medians level (29.4 ms vs 29.7 ms); the second run put C about 8% ahead (32.0 ms vs 34.7 ms). That spread is within run-to-run noise on this machine. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`.
-- **Numerical parity is exact.** The same `w`, `b`, and `mse` across all four implementations shows identical floating-point operation order and rounding.
-- **The gap to Python is large, but not a general claim.** NumPy carries overhead for small operations and a 200-step Python loop, and pure Python interprets every point. On larger vectorized workloads NumPy and BLAS close the gap; later steps will measure that fairly.
+- **Blood performs at C level on this loop.** In this session Blood and C are level (25.32 ms vs 25.58 ms, 1.0% apart); two earlier sessions recorded 29.4 vs 29.7 ms and 34.7 vs 32.0 ms. That spread is run-to-run noise on this machine. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`.
+- **Numerical parity is exact at the final point and holds per epoch.** The same `w`, `b`, and `mse` bits appear in all four implementations. The new per-epoch histories show Blood, C, and pure Python agree bit-for-bit at all 201 points; NumPy differs only through pairwise summation (at most `1.02e-14` absolute, and at most `1.33e-12` relative as the loss approaches `1e-20`). The curves on a `log10` scale are indistinguishable (Figure 4).
+- **The gap to Python is large, but not a general claim.** NumPy is 10.5x slower than Blood here because of per-epoch dispatch overhead at `N = 100k`, and pure Python is 75.2x slower because it interprets every point. On larger vectorized workloads NumPy and BLAS close the gap; later steps will measure that fairly.
+- **Run-to-run dispersion is visible.** NumPy's five timed samples ranged from 250 to 366 ms around a 267 ms median (Figure 6), while Blood and C stayed within about 4% of their medians. With five runs, small ordering differences between languages are noise; the order-of-magnitude contrast is the robust result.
 - **Speed is not the only metric.** Build time, executable size, memory, and developer ergonomics will be added in later reports.
 
 ## 9. Limitations
@@ -131,7 +147,8 @@ Figure 3: median fit time across the four implementations (logarithmic horizonta
 - One dataset size and one algorithm on noiseless data. This is a micro-benchmark, not a general evaluation of the language.
 - Single-threaded, no parallelization.
 - Memory use and binary size are not measured yet.
-- Five runs without a separate warm-up; session-to-session variation is a few percent and does not support precise ranking claims.
+- Five runs without a separate warm-up; session-to-session variation is a few percent (up to about 37% across NumPy's individual runs here) and does not support precise ranking claims.
+- History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.
 - The integration test uses a deterministic noisy dataset, but none of this replaces evaluation on a real dataset.
 
 ## 10. Reproducibility
@@ -139,12 +156,16 @@ Figure 3: median fit time across the four implementations (logarithmic horizonta
 ```powershell
 . .\scripts\env.ps1
 blood check
-blood test
-blood test --engine vm
+blood test ml tests/integration
+blood test ml tests/integration --engine vm
 blood lint
+blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py linear_regression --runs 5
 python scripts\plot_linear_regression.py
+# after compare.py has been run for all four benchmarks (see README quick start):
+python scripts\prepare_chart_data.py
+blood run charts.main
 ```
 
 Baseline implementations:

@@ -3,8 +3,10 @@
 Same dataset, update rule and hyperparameters as
 benchmarks/blood/linear_regression/main.blood. Only the fit loop is timed.
 Run: python benchmarks/python/linear_regression.py
+      python benchmarks/python/linear_regression.py --history
 """
 
+import sys
 import time
 
 N = 100_000
@@ -29,8 +31,8 @@ def fit_gradient_descent(xs, ys, epochs, lr):
             err = w * x + b - y
             gw += err * x
             gb += err
-        w -= lr * gw / n
-        b -= lr * gb / n
+        w -= lr * (gw / n)
+        b -= lr * (gb / n)
     return w, b
 
 
@@ -42,8 +44,29 @@ def mse(xs, ys, w, b):
     return total / len(xs)
 
 
+def print_history(xs, ys, epochs, lr):
+    n = len(xs)
+    w = 0.0
+    b = 0.0
+    for epoch in range(epochs + 1):
+        print(f"{epoch},{mse(xs, ys, w, b)!r}")
+        if epoch == epochs:
+            break
+        gw = 0.0
+        gb = 0.0
+        for x, y in zip(xs, ys):
+            err = w * x + b - y
+            gw += err * x
+            gb += err
+        w -= lr * (gw / n)
+        b -= lr * (gb / n)
+
+
 def main():
     xs, ys = make_data(N)
+    if len(sys.argv) > 1 and sys.argv[1] == "--history":
+        print_history(xs, ys, EPOCHS, LR)
+        return
     t0 = time.perf_counter_ns()
     w, b = fit_gradient_descent(xs, ys, EPOCHS, LR)
     t1 = time.perf_counter_ns()

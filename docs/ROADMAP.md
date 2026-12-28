@@ -22,8 +22,8 @@ Each step is one algorithm implemented from scratch in `ml/`, with tests, a Bloo
 
 For every algorithm, besides runtime, record the following so the picture is complete:
 
-- Runtime: minimum, median, and mean over several runs (computation region only).
-- Numerical parity of outputs with an explicit tolerance.
+- Runtime: minimum, median, and mean over several runs (computation region only), plus the raw per-run samples as a normalized distribution chart.
+- Numerical parity of outputs with an explicit tolerance, checked at the final output and (for iterative or sweep algorithms) at every epoch or parameter value.
 - Lines of algorithm code per language (excluding tests and comments).
 - Build time and executable size for Blood and C.
 - Peak memory (added in later steps).

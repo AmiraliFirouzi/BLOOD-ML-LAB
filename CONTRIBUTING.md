@@ -15,23 +15,27 @@ An algorithm is accepted when it meets the full definition of done in [docs/PROJ
 1. `ml/<name>.blood` with a short mathematical description and `///` docs on public items.
 2. `ml/<name>_tests.blood` with unit (`@tag("unit")`) and comprehensive (`@tag("comprehensive")`) tests.
 3. `tests/integration/<name>_pipeline_tests.blood` with an end-to-end test (`@tag("integration")`) including a train/test split.
-4. Every test registered in `docs/TESTS.md` with an ID, its exact name from `blood test --list`, level, and guarantee.
+4. Every test registered in `docs/TESTS.md` with an ID, its exact name from `blood test ml tests/integration --list`, level, and guarantee.
 5. `benchmarks/blood/<name>/` (`package.blood` with name `bench.<name>`, `main.blood` printing one `key=value` line with `fit_ns`).
 6. Baselines in `benchmarks/python/` and `benchmarks/c/` sharing the dataset, hyperparameters, and update rule; only the fit is timed.
-7. `scripts/plot_<name>.py` generating the figures in `docs/results/figures/`.
+7. `scripts/plot_<name>.py` for the matplotlib figures, plus the untimed `--history` / `--sweep` modes when they apply (checked by `scripts/prepare_chart_data.py` and rendered by the `charts` package with hemocharts).
 8. `docs/results/<name>.md` report with problem, mathematics, code, tests, protocol, results, figures, discussion, limitations, and reproduction commands; update the status in `docs/ROADMAP.md`.
 
 Before opening a pull request, run:
 
 ```powershell
 . .\scripts\env.ps1
+blood pkg fetch
 blood check
-blood test
-blood test --engine vm
+blood test ml tests/integration
+blood test ml tests/integration --engine vm
 blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py <name> --runs 5
 python scripts\plot_<name>.py
+# after compare.py has been run for every benchmark in the README quick start:
+python scripts\prepare_chart_data.py
+blood run charts.main
 ```
 
 ## Reporting issues

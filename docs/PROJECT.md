@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.2, 2026-12-28
+Version 0.3, 2026-12-28
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -28,15 +28,18 @@ What this project is not:
 | Comparison languages (first stage) | Blood, C (clang), Python, Python + NumPy |
 | Datasets | Deterministic and reproducible; generated in code when a formula is enough |
 | Toolchains | Outside the repository: Blood in `%LOCALAPPDATA%\Programs\Blood` (Windows) or `~/.local/blood` (Linux/macOS); LLVM in `%LOCALAPPDATA%\blood-lab\llvm` or `BLOOD_LLVM_BIN` |
-| Plots | Python with versions pinned in `requirements.txt`; output in `docs/results/figures/` |
+| Plots | Data, fit, and contour figures by Python matplotlib scripts (`plot_<name>.py`, versions pinned in `requirements.txt`); cross-language histories, parity, sweeps, runtime distributions, and the cross-algorithm summary by the Blood `charts` package with hemocharts; output in `docs/results/figures/` |
+| Charts dependency | `hemocharts` 0.1.0 (MIT) and `hemocharts.svg` pinned by commit `82cee462831bbc43eb2f7b8a2c2420613a3d2427` in `package.lock`; fetched with `blood pkg fetch` |
+| Untimed data modes | Every benchmark implementation supports `--history` (linear and logistic regression: `epoch,loss` for epochs 0..E) or `--sweep` (k-NN: `k,accuracy,predicted_true` for odd k = 1..29); default timed output is unchanged |
 | License | MIT (see `LICENSE`) |
 | Repository | Public: <https://github.com/AmiraliFirouzi/BLOOD-ML-LAB> |
 
 ## 3. Repository layout
 
 ```text
-workspace.blood          Blood workspace; members: ml, benchmarks/blood/*, tests/integration
-requirements.txt         pinned versions of numpy and matplotlib
+workspace.blood          Blood workspace; members: ml, benchmarks/blood/*, charts, tests/integration
+package.lock             pinned Blood dependency lock (hemocharts and hemocharts.svg)
+requirements.txt         pinned versions of numpy and matplotlib (Python plot scripts and baselines)
 LICENSE                  MIT license
 CONTRIBUTING.md          how to contribute or reproduce a result
 CODE_OF_CONDUCT.md       community expectations
@@ -54,9 +57,12 @@ tests/integration/
 benchmarks/
   blood/<name>/          package `bench.<name>`, depends on `ml` via .Path
     package.blood
-    main.blood           prints one key=value line containing fit_ns
-  python/                pure-Python and NumPy baselines
-  c/                     portable C11 baselines
+    main.blood           prints one key=value line containing fit_ns; optional untimed --history/--sweep
+  python/                pure-Python and NumPy baselines (same untimed modes)
+  c/                     portable C11 baselines (same untimed modes)
+charts/
+  package.blood          package `charts`: hemocharts + hemocharts.svg dependencies, caps [.Fs]
+  main.blood             renders the hemocharts PNGs from results/tmp/chart_data/
 scripts/
   env.ps1                loads Blood + LLVM + vcvars64 environment in PowerShell (Windows)
   env.sh                 loads PATH in Linux/macOS shells
@@ -64,8 +70,9 @@ scripts/
   blood.cmd              Windows wrapper for blood-run.ps1
   build-benchmarks.ps1   builds all benchmark binaries into results/tmp/ (Windows)
   build-benchmarks.sh    same on Linux and macOS
-  compare.py             runs each implementation N times, prints a Markdown table, checks numerical parity, saves JSON
-  plot_<name>.py         builds the report figures from the same data and algorithm
+  compare.py             runs each implementation N times, prints a Markdown table, checks numerical parity, saves JSON with raw samples
+  prepare_chart_data.py  collects histories and k sweep, validates parity, writes results/tmp/chart_data/ and chart_checks.json
+  plot_<name>.py         builds the matplotlib report figures from the same data and algorithm
 docs/
   PROJECT.md             this document
   ROADMAP.md             algorithm ladder and comparison plan
@@ -75,9 +82,9 @@ docs/
   results/<name>.md      result report for each algorithm
   results/figures/       report figures (PNG)
 assets/                  repository banner
-.github/workflows/ci.yml CI on Linux, macOS, and Windows
+.github/workflows/ci.yml CI on Linux and Windows (macOS in ci-macos.yml)
 datasets/                only if a dataset cannot reasonably be generated in code
-results/tmp/             build and run outputs (gitignored)
+results/tmp/             build and run outputs, chart inputs (gitignored)
 ```
 
 Layout rules:
@@ -86,7 +93,8 @@ Layout rules:
 - Tests for an algorithm stay in `*_tests.blood` next to it; integration tests live in `tests/integration/`.
 - No binaries, build outputs, local toolchains, or `results/tmp` files are committed.
 - Toolchains (LLVM, compiler, reference checkouts) stay outside the repository so the root remains clean.
-- Root files are limited to: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `CITATION.cff`, `AGENTS.md`, `requirements.txt`, `workspace.blood`, `.gitignore`, `.gitattributes`, `.editorconfig`.
+- Root files are limited to: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, `CITATION.cff`, `AGENTS.md`, `requirements.txt`, `workspace.blood`, `package.lock`, `.gitignore`, `.gitattributes`, `.editorconfig`.
+- `charts/` holds the Blood chart renderer; hemocharts is consumed as a pinned dependency in `package.lock`, never copied into the repository.
 
 ## 4. Blood coding rules
 
@@ -110,10 +118,10 @@ There are three test levels, kept in `ml/` or `tests/integration/`:
 
 Registration and maintenance rules:
 
-- Every test must be registered in `docs/TESTS.md` with an ID (for example `LR-U1` for linear regression, unit), its exact name as printed by `blood test --list`, its level, file, what it guarantees, and its status.
+- Every test must be registered in `docs/TESTS.md` with an ID (for example `LR-U1` for linear regression, unit), its exact name as printed by `blood test ml tests/integration --list`, its level, file, what it guarantees, and its status.
 - Adding a test without registering it in `docs/TESTS.md` is not allowed; removing or renaming a test must update the registry too.
 - Tests must be deterministic, offline, independent of the real clock, and free of unseeded randomness.
-- Verification commands: `blood test` (native), `blood test --engine vm` (VM engine), `blood test --tag integration` (integration only), and `blood test --list` (names).
+- Verification commands: `blood test ml tests/integration` (native), `blood test ml tests/integration --engine vm` (VM engine), `blood test ml tests/integration --tag integration` (integration only), and `blood test ml tests/integration --list` (names). Because the workspace `charts` member depends on hemocharts, whose source carries 10 inline tests under the `hemocharts.*` prefix, the project targets are named explicitly; bare `blood test` also runs those dependency tests and is not the project count.
 - A "comprehensive" claim without edge-case coverage documented in `docs/TESTS.md` is not accepted.
 
 ## 6. Definition of done for an algorithm
@@ -122,10 +130,10 @@ An algorithm is done when all of the following exist:
 
 1. `ml/<name>.blood` with a short mathematical description at the top of the file and `///` docs on public items.
 2. Unit and comprehensive tests in `ml/<name>_tests.blood` and an integration test in `tests/integration/`, all tagged appropriately and registered in `docs/TESTS.md`.
-3. `blood check`, `blood test` (native and VM), and `blood lint` are clean.
-4. A Blood benchmark in `benchmarks/blood/<name>/` that times only the computation and prints one `key=value` line containing `fit_ns`.
-5. Baseline implementations in `benchmarks/python/` and `benchmarks/c/` (and later other languages) with the same dataset, hyperparameters, and update rule.
-6. A run of `scripts/build-benchmarks.*`, `python scripts/compare.py <name> --runs 5`, and `python scripts/plot_<name>.py`; the table and figures are recorded in `docs/results/<name>.md` with date, machine, and tool versions.
+3. `blood check`, `blood test ml tests/integration` (native and VM), and `blood lint` are clean.
+4. A Blood benchmark in `benchmarks/blood/<name>/` that times only the computation and prints one `key=value` line containing `fit_ns`. Iterative algorithms also support an untimed `--history` mode, and parameter-sweep algorithms an untimed `--sweep` mode, in every implementation.
+5. Baseline implementations in `benchmarks/python/` and `benchmarks/c/` (and later other languages) with the same dataset, hyperparameters, and update rule, including the same untimed modes.
+6. A run of `scripts/build-benchmarks.*`, `python scripts/compare.py <name> --runs 5`, `python scripts/plot_<name>.py`, and, with comparison JSONs for all four benchmarks present, `python scripts/prepare_chart_data.py` and `blood run charts.main`; the table and figures are recorded in `docs/results/<name>.md` with date, machine, and tool versions.
 7. Any surprising language behaviour or API break is recorded in a dated `docs/notes/` file.
 
 ## 7. Benchmark methodology
@@ -135,16 +143,20 @@ An algorithm is done when all of the following exist:
 - **Release builds.** `blood build ... --release` for Blood, `clang -O3` for C, single-threaded, no parallelization.
 - **Number of runs.** At least 5 runs per implementation; report minimum, median, and mean. A single run is not a result, and a few-percent difference between runs or sessions is noise, not proof of superiority.
 - **Numerical parity.** Output parameters (`w`, `b`, `mse`, ...) are compared across languages with a tolerance of `1e-12`. If parity fails, the timing number is meaningless.
+- **Cross-language histories.** For iterative training, every implementation prints the loss at epochs 0..E (before each update and after the last) in an untimed `--history` run. `scripts/prepare_chart_data.py` checks parity at every epoch, not only the final value, and records the largest absolute and relative spreads.
+- **Parameter sweeps.** Algorithms with a discrete hyperparameter (for example k in k-NN) provide an untimed `--sweep` run that prints `k,metric,...`; all implementations must agree at every point.
+- **Every timed sample is kept.** `scripts/compare.py` writes each run's `samples_ms` to its JSON so the runtime-distribution figures are built from the raw samples, not only summary statistics.
 - **Honest reporting.** Every result is published with reproduction commands, date, and machine; benchmark limitations (single machine, clean data, single thread, no memory measurement) are stated in the report.
 - **Baseline languages.** C is always present as the native-speed ceiling, pure Python as the simple reference, and NumPy as the conventional data-science reference. Comparing against pure Python alone is misleading.
 
 ## 8. Figures
 
-- Every result report includes at least one figure: fit or prediction on the data, a loss or accuracy curve over training, and a timing chart when a comparison exists.
-- Figures are generated by `scripts/plot_<name>.py` from the same data and algorithm and stored in `docs/results/figures/` as `<name>_<subject>.png`.
-- Each figure appears in the report with a short caption explaining what it shows.
+- Every result report includes at least one figure: fit or prediction on the data, a loss or accuracy curve over training, and a timing chart when a comparison exists. For iterative algorithms it also includes a per-language cost-history chart and a per-epoch parity chart; for sweeps, a per-language sweep chart; and every report includes a run-to-run timing distribution chart. A cross-algorithm summary chart lives in the README.
+- Algorithm and data figures are generated by `scripts/plot_<name>.py` with matplotlib from the same data and algorithm. Cross-language and summary figures are rendered in Blood by the `charts` package with hemocharts from `results/tmp/chart_data/` written by `scripts/prepare_chart_data.py`. Both write PNGs to `docs/results/figures/` as `<name>_<subject>.png`.
+- Each figure appears in the report with a short caption explaining what it shows and which script rendered it.
 - Figure labels stay in English.
-- Python dependencies are pinned to exact versions in `requirements.txt` (`numpy`, `matplotlib`).
+- Python dependencies are pinned to exact versions in `requirements.txt` (`numpy`, `matplotlib`). The Blood chart dependency `hemocharts` 0.1.0 (MIT) is pinned by commit in `package.lock`; it is fetched with `blood pkg fetch` before the first Blood command after checkout.
+- Hemocharts limitations are respected in the layout: it has no chart title or subplot grid, its logarithmic tick labels are unreliable far below `1e-8` (so the linear-regression history plots `log10(MSE)` on a linear axis), and contour maps stay in matplotlib.
 
 ## 9. Documentation standards
 
@@ -161,8 +173,8 @@ An algorithm is done when all of the following exist:
 - No personal absolute paths appear in code or scripts; `env.ps1` and `env.sh` discover Blood and LLVM through `BLOOD_LLVM_BIN`, `LOCALAPPDATA`, `PATH`, or conventional locations.
 - Algorithm code in `ml/` is OS-independent: only `std`, no `std.sys`, no FFI. C baselines are standard C11 (`timespec_get`) and compile on Windows, Linux, and macOS.
 - Blood code itself is OS-independent, but the compiler is better supported on macOS (15+ on Apple Silicon) and Linux (x86-64-v3 or arm64); Windows is experimental in 0.x. CI therefore makes Linux blocking and runs Windows (experimental) with `continue-on-error`; macOS checks run in a separate weekly and manual workflow because GitHub's arm64 macOS hosted runners can be unavailable for long periods.
-- CI runs `blood check`, native and VM tests, `blood lint` and benchmark builds: `.github/workflows/ci.yml` covers Linux on push and pull requests plus Windows (experimental, `continue-on-error`), and `.github/workflows/ci-macos.yml` covers macOS weekly and on demand.
-- Commands are the same on every OS: `source scripts/env.sh` (Linux/macOS) or `. .\scripts\env.ps1` (Windows), then `blood check`, `blood test`, `blood test --engine vm`, `blood lint`, `sh scripts/build-benchmarks.sh` or `powershell -File scripts\build-benchmarks.ps1`, `python scripts/compare.py ...`, `python scripts/plot_<name>.py`.
+- CI runs `blood pkg fetch`, `blood check`, native and VM tests, `blood lint`, and benchmark builds: `.github/workflows/ci.yml` covers Linux on push and pull requests plus Windows (experimental, `continue-on-error`), and `.github/workflows/ci-macos.yml` covers macOS weekly and on demand. The Linux and macOS jobs also run every `compare.py`, the matplotlib plot scripts, `prepare_chart_data.py`, and `blood run charts.main`.
+- Commands are the same on every OS: `source scripts/env.sh` (Linux/macOS) or `. .\scripts\env.ps1` (Windows), then `blood pkg fetch`, `blood check`, `blood test ml tests/integration`, `blood test ml tests/integration --engine vm`, `blood lint`, `sh scripts/build-benchmarks.sh` or `powershell -File scripts\build-benchmarks.ps1`, `python scripts/compare.py ...`, `python scripts/plot_<name>.py`, `python scripts/prepare_chart_data.py`, `blood run charts.main`.
 
 ## 11. Blood version pinning and API changes
 
@@ -190,3 +202,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-28 | Step 2 complete: descriptive statistics (`ml/stats.blood`) and regression metrics (`ml/metrics.blood`), 20 new tests, a four-language benchmark with parity over eight fields, and Report 2. Version 0.2.0. |
 | 2026-12-28 | Step 3 complete: binary logistic regression (`ml/logistic_regression.blood`) with a finite-difference gradient check, 14 new tests, a four-language benchmark with parity over five fields, and Report 3. Version 0.3.0. |
 | 2026-12-28 | Step 4 complete: k-nearest neighbours (`ml/k_nearest_neighbors.blood`) with deterministic tie rules, 13 new tests, a four-language benchmark, and Report 4. Version 0.4.0. |
+| 2026-12-28 | Step 4 supplement: cross-language cost histories (`--history`), k-NN sweep (`--sweep`), per-epoch parity checks, raw timing samples, run-to-run distribution charts, and a cross-algorithm summary chart; `charts` Blood package renders hemocharts 0.1.0 figures (pinned in `package.lock`) alongside matplotlib; `linear_batch_gradient` added to `ml/linear_regression.blood`. Version 0.5.0, 58 tests. |

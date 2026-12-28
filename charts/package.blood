@@ -1,0 +1,13 @@
+/// `charts`: report figures rendered in Blood with hemocharts from results/tmp/chart_data/.
+/// hemocharts is pinned by commit in package.lock (MIT license, github.com/fcaravaca/hemocharts).
+Package {
+    name: "charts"
+    version: "0.1.0"
+    entry: "charts.main"
+    deps: [
+        Dep { name: "hemocharts", source: .Git { url: "https://github.com/fcaravaca/hemocharts.git", rev: "82cee462831bbc43eb2f7b8a2c2420613a3d2427", path: "packages/core" } },
+        Dep { name: "hemocharts.svg", source: .Git { url: "https://github.com/fcaravaca/hemocharts.git", rev: "82cee462831bbc43eb2f7b8a2c2420613a3d2427", path: "packages/svg" } },
+    ]
+    caps: [.Fs]
+    test_caps: []
+}

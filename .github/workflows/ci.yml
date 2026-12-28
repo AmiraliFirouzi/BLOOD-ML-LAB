@@ -29,12 +29,14 @@ jobs:
           (cd /tmp && grep "  $archive\$" SHA256SUMS.txt | sha256sum -c -)
           tar -xzf "/tmp/$archive" -C "$HOME/.local/blood"
           echo "$HOME/.local/blood" >> "$GITHUB_PATH"
+      - name: Fetch Blood packages
+        run: blood pkg fetch
       - name: Check, test, lint
         run: |
           blood --version
           blood check
-          blood test
-          blood test --engine vm
+          blood test ml tests/integration
+          blood test ml tests/integration --engine vm
           blood lint
       - name: Build benchmark binaries (Blood + C)
         run: sh scripts/build-benchmarks.sh
@@ -53,6 +55,8 @@ jobs:
           python scripts/plot_logistic_regression.py
           python scripts/compare.py k_nearest_neighbors --runs 3
           python scripts/plot_k_nearest_neighbors.py
+          python scripts/prepare_chart_data.py
+          blood run charts.main
 
   windows:
     # Blood 0.x Windows support is experimental (see docs/notes); keep this job visible but non-blocking.
@@ -83,8 +87,9 @@ jobs:
         run: |
           . .\scripts\env.ps1
           blood --version
+          blood pkg fetch
           blood check
-          blood test
-          blood test --engine vm
+          blood test ml tests/integration
+          blood test ml tests/integration --engine vm
           blood lint
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1

@@ -1,0 +1,245 @@
+/// Renders the comparison charts in Blood with hemocharts (PNG via hemocharts.svg).
+///
+/// Input directory: results/tmp/chart_data/ (written by scripts/prepare_chart_data.py).
+/// Output directory: docs/results/figures/.
+///
+/// Figures produced:
+///   linear_regression_history.png       log10(MSE) per epoch for all four implementations
+///   linear_regression_history_parity.png max relative spread x 1e12 per epoch
+///   logistic_regression_history.png     cross-entropy per epoch for all four (log y)
+///   logistic_regression_history_parity.png max relative spread x 1e16 per epoch
+///   k_nearest_neighbors_k_sweep.png     holdout accuracy for odd k = 1..29, four implementations
+///   runtime_<benchmark>.png             box plots of timed samples / median (four benchmarks)
+///   benchmark_summary.png               grouped bars of median slowdown per benchmark (log y)
+///
+/// Language order everywhere: Blood, C, NumPy, Python. Series colors are fixed so every
+/// figure uses the same color per language: Blood #c1121f, C #1f77b4, NumPy #2a9d8f,
+/// Python #e9a23b (on the hemocharts blood_paper theme).
+namespace charts
+
+const CHART_DATA: str = "results/tmp/chart_data"
+const FIGURES: str = "docs/results/figures"
+const WIDTH: u64 = 820
+const HEIGHT: u64 = 440
+
+const COLOR_BLOOD: str = "#c1121f"
+const COLOR_C: str = "#1f77b4"
+const COLOR_NUMPY: str = "#2a9d8f"
+const COLOR_PYTHON: str = "#e9a23b"
+const COLOR_PARITY: str = "#4a4a4a"
+
+fn serial_theme() -> hemocharts.Theme {
+    let t = hemocharts.Theme.blood_paper()
+    t.palette = [COLOR_BLOOD, COLOR_C, COLOR_NUMPY, COLOR_PYTHON]
+    t.font_size = 11.0
+    t
+}
+
+fn lang_file(i: u64) -> str {
+    if i == 0 { "blood" } else if i == 1 { "c" } else if i == 2 { "numpy" } else { "python" }
+}
+
+fn lang_name(i: u64) -> str {
+    if i == 0 { "Blood" } else if i == 1 { "C" } else if i == 2 { "NumPy" } else { "Python" }
+}
+
+fn lang_color(i: u64) -> str {
+    if i == 0 { COLOR_BLOOD } else if i == 1 { COLOR_C } else if i == 2 { COLOR_NUMPY } else { COLOR_PYTHON }
+}
+
+fn read_numbers(path: str) -> Vec<f64> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text(path)?
+    let out = Vec.new<f64>()
+    for line in text.lines() {
+        let s = line.trim()
+        if !s.is_empty() {
+            out.push(std.num.parse_f64(s)?)
+        }
+    }
+    out
+}
+
+fn write_png(path: str, frame: hemocharts.Frame) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes = hemocharts.svg.png(frame)
+    std.sys.Fs.write(path, bytes)?
+}
+
+/// Style the i-th language curve: Blood solid and thicker (base layer), the other three
+/// dashed/dotted/long-dashed on top so every color stays visible when the curves coincide.
+fn style_curve(mut s: hemocharts.Series, i: u64) {
+    s.markers = false
+    if i == 0 {
+        s.color = COLOR_BLOOD
+        s.stroke_style = .Solid
+        s.stroke_width = 3.0
+    } else if i == 1 {
+        s.color = COLOR_C
+        s.stroke_style = .Dashed
+        s.stroke_width = 2.2
+    } else if i == 2 {
+        s.color = COLOR_NUMPY
+        s.stroke_style = .Dotted
+        s.stroke_width = 2.2
+    } else {
+        s.color = COLOR_PYTHON
+        s.stroke_style = .LongDash
+        s.stroke_width = 2.2
+    }
+}
+
+fn render_history(prefix: str, y_label: str, log10: bool) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let series = Vec.new<hemocharts.Series>()
+    let points: u64 = 0
+    for i in 0..4 {
+        let path = "$CHART_DATA/${prefix}_history_${lang_file(i)}.txt"
+        let ys = read_numbers(path)?
+        points = ys.len()
+        let plotted = Vec.new<f64>()
+        if log10 {
+            for v in ys {
+                plotted.push(std.f64.log10(v))
+            }
+        } else {
+            for v in ys {
+                plotted.push(v)
+            }
+        }
+        let s = hemocharts.Series.line(lang_name(i), plotted)
+        style_curve(mut s, i)
+        series.push(s)
+    }
+    let y_axis = if log10 {
+        hemocharts.Axis { kind: .Linear, label: y_label.clone() }
+    } else {
+        hemocharts.Axis { kind: .Log, label: y_label.clone() }
+    }
+    let chart = hemocharts.Chart {
+        series,
+        x: hemocharts.Axis { min: .Some(0.0), max: .Some((points - 1).to_f64()), label: "epoch" },
+        y: y_axis,
+        options: hemocharts.Options { width: WIDTH, height: HEIGHT },
+        index_hits: false,
+    }
+    write_png("$FIGURES/${prefix}_history.png", chart.render(serial_theme()))?
+}
+
+fn render_parity(prefix: str, y_label: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let ys = read_numbers("$CHART_DATA/${prefix}_parity.txt")?
+    let s = hemocharts.Series.line("max relative difference across languages", ys)
+    s.color = COLOR_PARITY
+    s.markers = false
+    s.stroke_style = .Solid
+    s.stroke_width = 2.2
+    let chart = hemocharts.Chart {
+        series: [s],
+        x: hemocharts.Axis { min: .Some(0.0), max: .Some((ys.len() - 1).to_f64()), label: "epoch" },
+        y: hemocharts.Axis { label: y_label.clone() },
+        options: hemocharts.Options { width: WIDTH, height: 400 },
+        index_hits: false,
+    }
+    write_png("$FIGURES/${prefix}_history_parity.png", chart.render(serial_theme()))?
+}
+
+fn read_k_sweep(path: str) -> Vec<hemocharts.Point> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text(path)?
+    let pts = Vec.new<hemocharts.Point>()
+    for line in text.lines() {
+        let s = line.trim()
+        if s.is_empty() { continue }
+        let parts = s.split(",")
+        if parts.len() < 2 { fail std.Malformed { at: 0 } }
+        pts.push(hemocharts.Point {
+            x: std.num.parse_f64(parts[0].trim())?,
+            y: std.num.parse_f64(parts[1].trim())?,
+        })
+    }
+    pts
+}
+
+fn render_k_sweep() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let series = Vec.new<hemocharts.Series>()
+    for i in 0..4 {
+        let pts = read_k_sweep("$CHART_DATA/k_sweep_${lang_file(i)}.txt")?
+        let s = hemocharts.Series {
+            name: lang_name(i),
+            kind: .Line,
+            points: pts,
+            color: lang_color(i),
+        }
+        style_curve(mut s, i)
+        series.push(s)
+    }
+    let chart = hemocharts.Chart {
+        series,
+        x: hemocharts.Axis { min: .Some(1.0), max: .Some(29.0), tick_target: 8, label: "k (number of neighbours)" },
+        y: hemocharts.Axis { label: "holdout accuracy (600 queries)" },
+        options: hemocharts.Options { width: WIDTH, height: HEIGHT },
+        index_hits: false,
+    }
+    write_png("$FIGURES/k_nearest_neighbors_k_sweep.png", chart.render(serial_theme()))?
+}
+
+fn render_runtime(name: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text("$CHART_DATA/runtime_${name}.txt")?
+    let groups = Vec.new<hemocharts.BoxGroup>()
+    for line in text.lines() {
+        let s = line.trim()
+        if s.is_empty() { continue }
+        let parts = s.split(",")
+        if parts.len() < 6 { fail std.Malformed { at: 0 } }
+        let outliers = Vec.new<f64>()
+        for j in 6..parts.len() {
+            outliers.push(std.num.parse_f64(parts[j].trim())?)
+        }
+        groups.push(hemocharts.BoxGroup {
+            label: parts[0].trim()
+            min: std.num.parse_f64(parts[1].trim())?
+            q1: std.num.parse_f64(parts[2].trim())?
+            median: std.num.parse_f64(parts[3].trim())?
+            q3: std.num.parse_f64(parts[4].trim())?
+            max: std.num.parse_f64(parts[5].trim())?
+            outliers,
+        })
+    }
+    let frame = hemocharts.boxplot(
+        groups,
+        hemocharts.Options { width: WIDTH, height: 420 },
+        serial_theme(),
+    )
+    write_png("$FIGURES/runtime_${name}.png", frame)?
+}
+
+fn render_summary() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let series = Vec.new<hemocharts.Series>()
+    for i in 0..4 {
+        let ys = read_numbers("$CHART_DATA/summary_${lang_file(i)}.txt")?
+        let s = hemocharts.Series.bar(lang_name(i), ys)
+        s.color = lang_color(i)
+        series.push(s)
+    }
+    let chart = hemocharts.Chart {
+        series,
+        x: hemocharts.Axis {
+            kind: .Category,
+            categories: ["Linear", "Statistics", "Logistic", "k-NN"],
+            label: "benchmark",
+        },
+        y: hemocharts.Axis { kind: .Log, label: "median time / fastest median (log)" },
+        options: hemocharts.Options { width: WIDTH, height: HEIGHT },
+        index_hits: false,
+    }
+    write_png("$FIGURES/benchmark_summary.png", chart.render(serial_theme()))?
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.make_dir_all(FIGURES)?
+    render_history("linear_regression", "log10(mean squared error)", true)?
+    render_parity("linear_regression", "max relative difference x 10^12")?
+    render_history("logistic_regression", "average cross-entropy (log)", false)?
+    render_parity("logistic_regression", "max relative difference x 10^16")?
+    render_k_sweep()?
+    for name in ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors"] {
+        render_runtime(name)?
+    }
+    render_summary()?
+}

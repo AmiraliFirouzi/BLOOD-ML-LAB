@@ -2,6 +2,23 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- `ml/linear_regression.blood`: public `linear_batch_gradient` (hand-checked in `LR-U7`); `fit_gradient_descent` now uses it.
+- Untimed `--history` modes in the linear- and logistic-regression benchmarks for Blood, C, Python, and NumPy (`epoch,loss` for epochs 0..E) and an untimed `--sweep` mode for k-NN (`k,accuracy,predicted_true` for odd `k = 1..29`).
+- `scripts/prepare_chart_data.py`: collects per-epoch histories, the k sweep, and timing samples; validates parity at every epoch and k; writes chart input files to `results/tmp/chart_data/` and checks to `results/tmp/chart_checks.json`.
+- Blood package `charts/` rendering ten comparison figures with hemocharts 0.1.0 (MIT, pinned by commit in `package.lock`): per-language cost histories and relative-spread parity charts for linear and logistic regression, the k-NN accuracy sweep, normalized run-to-run box plots for all four benchmarks, and a cross-algorithm slowdown chart.
+- `scripts/compare.py` now stores every timed sample (`samples_ms`) in its JSON output.
+- Supplementary figures, parity tables, and discussion in all four reports; cross-algorithm summary chart in the README; dated note `docs/notes/2026-12-28-hemocharts-and-cross-language-charts.md`.
+
+### Changed
+
+- C and Python linear-regression baselines use the gradient-first update order `lr * (gw / n)` to match Blood and NumPy; final benchmark values are unchanged.
+- Test suite now has 58 tests (added `LR-U7`).
+- CI fetches Blood packages (`blood pkg fetch`) before checks and renders the hemocharts figures after the Python plot scripts; all timing tables, plots, and README numbers are refreshed from one 5-run session.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added
@@ -25,7 +42,7 @@ All notable changes to BLOOD ML LAB are documented here. Format follows Keep a C
 ### Added
 
 - `ml/stats.blood`: mean, population and sample variance, standard deviation, covariance, and Pearson correlation with two-pass variance and compensated (Kahan) summation; explicit `StatsError` failures.
-- `ml/metrics.blood`: MSE, MAE, and R? with explicit `MetricError` failures, including `ConstantTarget` for R? on constant targets.
+- `ml/metrics.blood`: MSE, MAE, and R² with explicit `MetricError` failures, including `ConstantTarget` for R² on constant targets.
 - 20 new registered tests (14 unit, 5 comprehensive, 1 integration), bringing the suite to 30 tests, all passing natively and on `--engine vm`.
 - Four-language benchmark for descriptive statistics and regression metrics (Blood, C, Python, NumPy) with numerical parity over eight output fields, three plots, and Report 2 (`docs/results/descriptive-statistics.md`).
 - Multi-benchmark `scripts/compare.py` registry with per-benchmark parity fields and JSON output; build scripts and CI updated for both benchmarks.

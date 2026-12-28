@@ -1,0 +1,278 @@
+"""Collect cross-language histories, k sweep and timing data, then write chart input files.
+
+Runs the four implementations of linear regression and logistic regression in `--history`
+mode (loss at epochs 0..E, before each update and after the last one), the four k-NN
+implementations in `--sweep` mode (odd k from 1 to 29), and reads the JSON files written by
+`scripts/compare.py` (which must have been run for all four benchmarks first).
+
+Checks numerical parity at every epoch/k and writes:
+
+  results/tmp/chart_data/<name>_history_<lang>.txt  loss per line (epochs 0..E)
+  results/tmp/chart_data/<name>_parity.txt          max relative spread across languages, scaled
+                                                    (linear: x 1e12, logistic: x 1e16)
+  results/tmp/chart_data/k_sweep_<lang>.txt         `k,accuracy` per line
+  results/tmp/chart_data/runtime_<name>.txt         `label,min,q1,median,q3,max[,outliers]`
+                                                    for timed samples divided by the median
+  results/tmp/chart_data/summary_<lang>.txt         four slowdowns (linear, stats, logistic, k-NN)
+  results/tmp/chart_checks.json                     summary of every check
+
+Language order in every file and chart: blood, c, numpy, python. Short labels: Blood, C,
+NumPy, Python. The charts package (`charts/main.blood`, rendered with hemocharts) reads these
+files and writes PNGs into docs/results/figures/.
+
+Usage:
+    python scripts/compare.py linear_regression --runs 5
+    python scripts/compare.py descriptive_stats --runs 5
+    python scripts/compare.py logistic_regression --runs 5
+    python scripts/compare.py k_nearest_neighbors --runs 5
+    python scripts/prepare_chart_data.py
+    blood run charts.main
+"""
+
+import json
+import math
+import os
+import statistics
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TMP = ROOT / "results/tmp"
+CHART_DIR = TMP / "chart_data"
+EXE = ".exe" if os.name == "nt" else ""
+
+LANGS = ["blood", "c", "numpy", "python"]
+SHORT = {"blood": "Blood", "c": "C", "numpy": "NumPy", "python": "Python"}
+BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors"]
+HISTORY = {
+    "linear_regression": {"epochs": 200, "compare_field": "mse", "scale": 1e12},
+    "logistic_regression": {"epochs": 100, "compare_field": "log_loss", "scale": 1e16},
+}
+K_MAX = 29
+
+
+def commands(name):
+    return {
+        "blood": [str(TMP / f"{name}_blood{EXE}")],
+        "c": [str(TMP / f"{name}_c{EXE}")],
+        "numpy": [sys.executable, str(ROOT / "benchmarks/python" / f"{name}_numpy.py")],
+        "python": [sys.executable, str(ROOT / "benchmarks/python" / f"{name}.py")],
+    }
+
+
+def run_lines(cmd, flag):
+    proc = subprocess.run(cmd + [flag], cwd=ROOT, capture_output=True, text=True, check=True)
+    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+
+def lang_from_label(label):
+    if label.startswith("Blood"):
+        return "blood"
+    if label.startswith("C "):
+        return "c"
+    if "NumPy" in label:
+        return "numpy"
+    if label.startswith("Python"):
+        return "python"
+    raise ValueError(f"unrecognised implementation label: {label!r}")
+
+
+def load_compare(name):
+    path = TMP / f"compare_{name}.json"
+    if not path.exists():
+        raise SystemExit(f"missing {path.relative_to(ROOT)}; run scripts/compare.py {name} first")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    by_lang = {}
+    for row in data["results"]:
+        by_lang[lang_from_label(row["label"])] = row
+    if sorted(by_lang) != sorted(LANGS):
+        raise SystemExit(f"{path}: expected implementations {LANGS}, found {sorted(by_lang)}")
+    for lang in LANGS:
+        if "samples_ms" not in by_lang[lang]:
+            raise SystemExit(
+                f"{path.relative_to(ROOT)} has no samples_ms for {lang}; rerun scripts/compare.py {name}"
+            )
+    return data, by_lang
+
+
+def percentile(sorted_values, q):
+    """Linear-interpolation percentile (same definition as numpy.percentile's default)."""
+    n = len(sorted_values)
+    pos = (n - 1) * q
+    lo = int(math.floor(pos))
+    hi = min(lo + 1, n - 1)
+    frac = pos - lo
+    return sorted_values[lo] * (1.0 - frac) + sorted_values[hi] * frac
+
+
+def box_stats(values):
+    s = sorted(values)
+    q1 = percentile(s, 0.25)
+    med = statistics.median(s)
+    q3 = percentile(s, 0.75)
+    iqr = q3 - q1
+    low = q1 - 1.5 * iqr
+    high = q3 + 1.5 * iqr
+    inside = [v for v in s if low <= v <= high]
+    outliers = [v for v in s if v < low or v > high]
+    return min(inside) if inside else s[0], q1, med, q3, max(inside) if inside else s[-1], outliers
+
+
+def collect_history(name):
+    spec = HISTORY[name]
+    epochs = spec["epochs"]
+    histories = {}
+    for lang in LANGS:
+        rows = run_lines(commands(name)[lang], "--history")
+        parsed = []
+        for row in rows:
+            parts = row.split(",")
+            if len(parts) != 2:
+                raise SystemExit(f"{name}/{lang}: bad history row {row!r}")
+            parsed.append((int(parts[0]), float(parts[1])))
+        if [e for e, _ in parsed] != list(range(epochs + 1)):
+            raise SystemExit(f"{name}/{lang}: expected epochs 0..{epochs}, got {len(parsed)} rows")
+        histories[lang] = [loss for _, loss in parsed]
+
+    _, by_lang = load_compare(name)
+    final_reference = float(by_lang["blood"]["values"][spec["compare_field"]])
+    final_spread = max(abs(h[-1] - final_reference) for h in histories.values())
+    if final_spread > 1e-12:
+        raise SystemExit(f"{name}: final history loss differs from benchmark by {final_spread:.3g}")
+
+    spreads = []
+    rel_spreads = []
+    for i in range(epochs + 1):
+        vals = [histories[lang][i] for lang in LANGS]
+        hi = max(vals)
+        lo = min(vals)
+        spread = hi - lo
+        spreads.append(spread)
+        rel_spreads.append(spread / hi if hi > 0.0 else 0.0)
+
+    max_abs = max(spreads)
+    max_abs_epoch = spreads.index(max_abs)
+    max_rel = max(rel_spreads)
+    max_rel_epoch = rel_spreads.index(max_rel)
+    if max_abs > 1e-12:
+        raise SystemExit(f"{name}: history parity failed: max spread {max_abs:.3g} at epoch {max_abs_epoch}")
+
+    for lang in LANGS:
+        lines = "\n".join(repr(v) for v in histories[lang]) + "\n"
+        (CHART_DIR / f"{name}_history_{lang}.txt").write_text(lines, encoding="utf-8")
+    scaled = "\n".join(repr(v * spec["scale"]) for v in rel_spreads) + "\n"
+    (CHART_DIR / f"{name}_parity.txt").write_text(scaled, encoding="utf-8")
+
+    print(
+        f"{name}: {epochs + 1} epochs, max abs spread {max_abs:.3e} (epoch {max_abs_epoch}), "
+        f"max rel spread {max_rel:.3e} (epoch {max_rel_epoch})"
+    )
+    return {
+        "epochs": epochs,
+        "points": epochs + 1,
+        "final_reference": final_reference,
+        "final_spread": final_spread,
+        "final_values": {lang: histories[lang][-1] for lang in LANGS},
+        "first_values": {lang: histories[lang][0] for lang in LANGS},
+        "max_abs_spread": max_abs,
+        "max_abs_spread_epoch": max_abs_epoch,
+        "max_rel_spread": max_rel,
+        "max_rel_spread_epoch": max_rel_epoch,
+        "nonzero_spread_epochs": sum(1 for s in spreads if s > 0.0),
+        "parity_scale": spec["scale"],
+        "parity_metric": "max_relative_spread",
+    }
+
+
+def collect_sweep():
+    name = "k_nearest_neighbors"
+    rows = {}
+    for lang in LANGS:
+        parsed = []
+        for row in run_lines(commands(name)[lang], "--sweep"):
+            parts = row.split(",")
+            if len(parts) != 3:
+                raise SystemExit(f"{name}/{lang}: bad sweep row {row!r}")
+            parsed.append((int(parts[0]), float(parts[1]), int(parts[2])))
+        expected_ks = list(range(1, K_MAX + 1, 2))
+        if [k for k, _, _ in parsed] != expected_ks:
+            raise SystemExit(f"{name}/{lang}: expected k={expected_ks}, got {[k for k, _, _ in parsed]}")
+        rows[lang] = parsed
+
+    max_acc_spread = 0.0
+    for i in range(len(rows["blood"])):
+        accs = [rows[lang][i][1] for lang in LANGS]
+        preds = [rows[lang][i][2] for lang in LANGS]
+        if len(set(preds)) != 1:
+            raise SystemExit(f"{name}: predicted_true differs at k={rows['blood'][i][0]}: {preds}")
+        max_acc_spread = max(max_acc_spread, max(accs) - min(accs))
+    if max_acc_spread > 1e-12:
+        raise SystemExit(f"{name}: accuracy differs across languages by {max_acc_spread:.3g}")
+
+    for lang in LANGS:
+        lines = "\n".join(f"{k},{acc!r}" for k, acc, _ in rows[lang]) + "\n"
+        (CHART_DIR / f"k_sweep_{lang}.txt").write_text(lines, encoding="utf-8")
+
+    ks = [k for k, _, _ in rows["blood"]]
+    accs = [acc for _, acc, _ in rows["blood"]]
+    positives = [pos for _, _, pos in rows["blood"]]
+    print(f"k-NN sweep: k={ks[0]}..{ks[-1]}, accuracy range {min(accs):.4f}..{max(accs):.4f}, spread {max_acc_spread:.3g}")
+    return {
+        "k_values": ks,
+        "accuracies": accs,
+        "predicted_true": positives,
+        "max_accuracy_spread": max_acc_spread,
+        "max_predicted_true_spread": 0,
+    }
+
+
+def collect_timings():
+    summary = {}
+    for name in BENCHMARKS:
+        _, by_lang = load_compare(name)
+        fastest = min(by_lang[lang]["median_ms"] for lang in LANGS)
+        summary[name] = {}
+        lines = []
+        for lang in LANGS:
+            row = by_lang[lang]
+            samples = [float(v) for v in row["samples_ms"]]
+            med = float(row["median_ms"])
+            normalized = [v / med for v in samples]
+            mn, q1, q2, q3, mx, outliers = box_stats(normalized)
+            label_short = SHORT[lang]
+            fields = [label_short] + [repr(v) for v in (mn, q1, q2, q3, mx)] + [repr(v) for v in outliers]
+            lines.append(",".join(fields))
+            summary[name][lang] = {
+                "label": row["label"],
+                "median_ms": med,
+                "slowdown": med / fastest,
+                "samples_ms": samples,
+                "normalized_min": mn,
+                "normalized_q1": q1,
+                "normalized_median": q2,
+                "normalized_q3": q3,
+                "normalized_max": mx,
+                "outliers": outliers,
+            }
+        (CHART_DIR / f"runtime_{name}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    for lang in LANGS:
+        values = [summary[name][lang]["slowdown"] for name in BENCHMARKS]
+        (CHART_DIR / f"summary_{lang}.txt").write_text("\n".join(repr(v) for v in values) + "\n", encoding="utf-8")
+    return summary
+
+
+def main():
+    CHART_DIR.mkdir(parents=True, exist_ok=True)
+    checks = {}
+    for name in HISTORY:
+        checks[f"{name}_history"] = collect_history(name)
+    checks["k_nearest_neighbors_sweep"] = collect_sweep()
+    checks["timings"] = collect_timings()
+    (TMP / "chart_checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote chart data to {CHART_DIR.relative_to(ROOT)} and checks to results/tmp/chart_checks.json")
+
+
+if __name__ == "__main__":
+    main()

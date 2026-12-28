@@ -3,7 +3,9 @@
 /// hashes give uniform values for features centered at +0.75 (true) or -0.75 (false) with unit
 /// spread: x = c + (2u - 1), c = +0.75 or -0.75.
 /// Only the fit is timed; dataset construction and final scoring are outside the clock.
-/// Output is one `key=value` line that scripts/compare.py parses.
+/// Default mode prints one `key=value` line that scripts/compare.py parses.
+/// `--history` prints `epoch,loss` for epochs 0..100 (average cross-entropy before each update,
+/// then the final loss) for scripts/prepare_chart_data.py; it is not timed.
 namespace bench.logistic_regression
 
 const N: u64 = 20000
@@ -28,13 +30,34 @@ fn make_data(n: u64) -> Vec<ml.Sample> {
     pts
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, ml.LogisticError } {
+fn print_history(data: [ml.Sample]) needs { std.sys.Stdio } fails { std.sys.IoError, ml.LogisticError } {
+    let m = ml.LogisticRegression { w1: 0.0, w2: 0.0, b: 0.0 }
+    for epoch in 0..(EPOCHS + 1) {
+        let loss = m.log_loss(data)?
+        std.sys.Stdio.write_out("$epoch,$loss\n")?
+        if epoch < EPOCHS {
+            let g = ml.batch_gradient(m, data)?
+            m = ml.LogisticRegression {
+                w1: m.w1 - LR * g.w1,
+                w2: m.w2 - LR * g.w2,
+                b: m.b - LR * g.b,
+            }
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.LogisticError } {
     let data = make_data(N)
-    let t0 = std.perf.now_ns()
-    let model = ml.fit_logistic_gradient_descent(data, EPOCHS, LR)?
-    let t1 = std.perf.now_ns()
-    let loss = model.log_loss(data)?
-    let accuracy = model.accuracy(data)?
-    let msg = "lang=blood n=$N epochs=$EPOCHS lr=$LR w1=${model.w1} w2=${model.w2} b=${model.b} log_loss=$loss accuracy=$accuracy fit_ns=${t1 - t0}\n"
-    std.sys.Stdio.write_out(msg)?
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "--history" {
+        print_history(data)?
+    } else {
+        let t0 = std.perf.now_ns()
+        let model = ml.fit_logistic_gradient_descent(data, EPOCHS, LR)?
+        let t1 = std.perf.now_ns()
+        let loss = model.log_loss(data)?
+        let accuracy = model.accuracy(data)?
+        let msg = "lang=blood n=$N epochs=$EPOCHS lr=$LR w1=${model.w1} w2=${model.w2} b=${model.b} log_loss=$loss accuracy=$accuracy fit_ns=${t1 - t0}\n"
+        std.sys.Stdio.write_out(msg)?
+    }
 }

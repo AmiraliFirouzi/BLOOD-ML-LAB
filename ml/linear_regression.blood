@@ -11,6 +11,10 @@ pub struct Point { pub x: f64, pub y: f64 }
 @derive(Copy, Show)
 pub struct LinearRegression { pub w: f64, pub b: f64 }
 
+/// Gradient of the mean-squared-error loss with respect to `(w, b)`.
+@derive(Copy, Show)
+pub struct LinearGradient { pub w: f64, pub b: f64 }
+
 /// Reasons a fit can be refused.
 @derive(Copy, Eq, Show)
 pub enum FitError {
@@ -66,26 +70,42 @@ pub fn fit_closed_form(data: [Point]) -> LinearRegression fails { FitError } {
     LinearRegression { w, b }
 }
 
+/// Gradient of the half-mean-squared-error loss L = (1 / 2n) · Σ (w·x + b - y)² at `m`:
+///   gw = (1/n)·Σ (m.w·x + m.b - y)·x,  gb = (1/n)·Σ (m.w·x + m.b - y).
+/// Sums use plain left-to-right accumulation in input order, matching `fit_gradient_descent`.
+pub fn linear_batch_gradient(m: LinearRegression, data: [Point]) -> LinearGradient fails { FitError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let gw: f64 = 0.0
+    let gb: f64 = 0.0
+    for p in data {
+        let err = m.w * p.x + m.b - p.y
+        gw += err * p.x
+        gb += err
+    }
+    let nf = n.to_f64()
+    let g = LinearGradient { w: gw / nf, b: gb / nf }
+    if !std.f64.is_finite(g.w) || !std.f64.is_finite(g.b) { fail .Overflow }
+    g
+}
+
 /// Batch gradient descent from w = 0, b = 0 on L = (1 / 2n) · Σ (w·x + b - y)².
 /// One epoch is one full pass over `data`:
-///   gw = (1/n)·Σ (ŷ - y)·x,  gb = (1/n)·Σ (ŷ - y),  w -= lr·gw,  b -= lr·gb.
+///   (gw, gb) = linear_batch_gradient(model, data),  w -= lr·gw,  b -= lr·gb.
 pub fn fit_gradient_descent(data: [Point], epochs: u64, lr: f64) -> LinearRegression fails { FitError } {
     let n = data.len()
     if n == 0 { fail .Empty }
     if epochs == 0 || !(lr > 0.0) || !std.f64.is_finite(lr) { fail .BadOption }
-    let nf = n.to_f64()
     loop (epoch: u64 = 0, w: f64 = 0.0, b: f64 = 0.0) {
+        let current = LinearRegression { w, b }
         if epoch == epochs {
             if !std.f64.is_finite(w) || !std.f64.is_finite(b) { fail .Overflow }
-            break LinearRegression { w, b }
+            break current
         }
-        let gw: f64 = 0.0
-        let gb: f64 = 0.0
-        for p in data {
-            let err = w * p.x + b - p.y
-            gw += err * p.x
-            gb += err
-        }
-        continue(epoch + 1, w - lr * gw / nf, b - lr * gb / nf)
+        let g = linear_batch_gradient(current, data)?
+        let next_w = w - lr * g.w
+        let next_b = b - lr * g.b
+        if !std.f64.is_finite(next_w) || !std.f64.is_finite(next_b) { fail .Overflow }
+        continue(epoch + 1, next_w, next_b)
     }
 }

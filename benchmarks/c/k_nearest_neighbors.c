@@ -1,6 +1,8 @@
 /* C baseline for the k-nearest-neighbours benchmark.
  * Same dataset, squared distances, sorting, tie rules and k = 5 as
  * benchmarks/blood/k_nearest_neighbors/main.blood. Only the 600 query predictions are timed.
+ * Default mode prints one key=value line. `--sweep` prints `k,accuracy,predicted_true`
+ * for odd k from 1 to 29, not timed.
  * Portable C11: timespec_get works on Windows (UCRT), Linux and macOS.
  *
  * Build:
@@ -9,6 +11,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 typedef struct {
@@ -94,7 +97,26 @@ static int predict_one(const Point *train, size_t train_n, const Point *query, s
     return scratch[0].label;
 }
 
-int main(void) {
+static void print_sweep(const Point *train, size_t train_n, const Point *queries, size_t n_query, Neighbor *scratch, int *preds) {
+    for (size_t k = 1; k <= 29; k += 2) {
+        for (size_t i = 0; i < n_query; i++) {
+            preds[i] = predict_one(train, train_n, &queries[i], k, scratch);
+        }
+        size_t predicted_true = 0;
+        size_t correct = 0;
+        for (size_t i = 0; i < n_query; i++) {
+            if (preds[i]) {
+                predicted_true++;
+            }
+            if ((preds[i] != 0) == (queries[i].label != 0)) {
+                correct++;
+            }
+        }
+        printf("%zu,%.17g,%zu\n", k, (double)correct / (double)n_query, predicted_true);
+    }
+}
+
+int main(int argc, char **argv) {
     const size_t n_train = 2400;
     const size_t n_query = 600;
     const size_t k = 5;
@@ -107,6 +129,15 @@ int main(void) {
     }
     make_data(0, n_train, train);
     make_data((uint64_t)n_train, n_query, queries);
+
+    if (argc > 1 && strcmp(argv[1], "--sweep") == 0) {
+        print_sweep(train, n_train, queries, n_query, scratch, preds);
+        free(train);
+        free(queries);
+        free(scratch);
+        free(preds);
+        return 0;
+    }
 
     unsigned long long t0 = now_ns();
     for (size_t i = 0; i < n_query; i++) {

@@ -3,13 +3,16 @@
 /// integer mixer; label = (i is even), features centered at +0.75 or -0.75 with uniform
 /// spread 1.4 around the center. No model is fitted: the timed region predicts all 600
 /// queries (`fit_ns` is the timed query batch, kept under this key for compare.py).
-/// Output is one `key=value` line that scripts/compare.py parses.
+/// Default mode prints one `key=value` line that scripts/compare.py parses.
+/// `--sweep` prints `k,accuracy,predicted_true` for odd k from 1 to 29 (not timed) for
+/// scripts/prepare_chart_data.py.
 namespace bench.k_nearest_neighbors
 
 const N_TRAIN: u64 = 2400
 const N_QUERY: u64 = 600
 const K: u64 = 5
 const SPREAD: f64 = 1.4
+const K_MAX: u64 = 29
 
 fn hash32(i: u64) -> u64 {
     let h0 = (i * 2654435761 + 1013904223) % 4294967296
@@ -27,27 +30,48 @@ fn make_data(start: u64, n: u64) -> Vec<ml.Sample> {
         let u2 = hash32(i + 100003).to_f64() / 4294967296.0
         let c: f64 = if label { 0.75 } else { -0.75 }
         pts.push(ml.Sample {
-            x1: c + SPREAD * (2.0 * u1 - 1.0)
-            x2: c + SPREAD * (2.0 * u2 - 1.0)
-            label
+            x1: c + SPREAD * (2.0 * u1 - 1.0),
+            x2: c + SPREAD * (2.0 * u2 - 1.0),
+            label,
         })
     }
     pts
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, ml.KnnError } {
+fn print_sweep(train: [ml.Sample], queries: [ml.Sample]) needs { std.sys.Stdio } fails { std.sys.IoError, ml.KnnError } {
+    loop (k: u64 = 1) {
+        if k > K_MAX { break }
+        let preds = ml.predict_all(train, queries, k)?
+        let predicted_true: u64 = 0
+        let correct: u64 = 0
+        for i in 0..preds.len() {
+            if preds[i] { predicted_true += 1 }
+            if preds[i] == queries[i].label { correct += 1 }
+        }
+        let accuracy = correct.to_f64() / queries.len().to_f64()
+        std.sys.Stdio.write_out("$k,$accuracy,$predicted_true\n")?
+        continue(k + 2)
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.KnnError } {
     let train = make_data(0, N_TRAIN)
     let queries = make_data(N_TRAIN, N_QUERY)
-    let t0 = std.perf.now_ns()
-    let preds = ml.predict_all(train, queries, K)?
-    let t1 = std.perf.now_ns()
-    let predicted_true: u64 = 0
-    let correct: u64 = 0
-    for i in 0..preds.len() {
-        if preds[i] { predicted_true += 1 }
-        if preds[i] == queries[i].label { correct += 1 }
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "--sweep" {
+        print_sweep(train, queries)?
+    } else {
+        let t0 = std.perf.now_ns()
+        let preds = ml.predict_all(train, queries, K)?
+        let t1 = std.perf.now_ns()
+        let predicted_true: u64 = 0
+        let correct: u64 = 0
+        for i in 0..preds.len() {
+            if preds[i] { predicted_true += 1 }
+            if preds[i] == queries[i].label { correct += 1 }
+        }
+        let accuracy = correct.to_f64() / N_QUERY.to_f64()
+        let msg = "lang=blood n_train=$N_TRAIN n_query=$N_QUERY k=$K accuracy=$accuracy predicted_true=$predicted_true fit_ns=${t1 - t0}\n"
+        std.sys.Stdio.write_out(msg)?
     }
-    let accuracy = correct.to_f64() / N_QUERY.to_f64()
-    let msg = "lang=blood n_train=$N_TRAIN n_query=$N_QUERY k=$K accuracy=$accuracy predicted_true=$predicted_true fit_ns=${t1 - t0}\n"
-    std.sys.Stdio.write_out(msg)?
 }

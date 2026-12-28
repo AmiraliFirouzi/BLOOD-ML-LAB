@@ -1,0 +1,21 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "hemocharts"
+      url: "https://github.com/fcaravaca/hemocharts.git"
+      version: "0.1.0"
+      commit: "82cee462831bbc43eb2f7b8a2c2420613a3d2427"
+      hash: "blake3:9f1759650d280c27763a8b175e93a0c85973adfc51b2537652b693a7c3b24195"
+      path: "packages/core"
+    }
+    LockedDep {
+      name: "hemocharts.svg"
+      url: "https://github.com/fcaravaca/hemocharts.git"
+      version: "0.1.0"
+      commit: "82cee462831bbc43eb2f7b8a2c2420613a3d2427"
+      hash: "blake3:edf62a35f86dcdbde345753489c34cacca950df24bd06634f4b7e92eaebd244b"
+      path: "packages/svg"
+      deps: ["hemocharts"]
+    }
+  ]
+}

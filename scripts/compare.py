@@ -14,7 +14,8 @@ Every implementation prints one line of `key=value` tokens (at least `fit_ns`). 
 timed region inside each program is measured; process startup, dataset construction and
 result checking are outside the clock.
 
-Also writes the raw numbers to results/tmp/compare_<benchmark>.json for the plot scripts.
+Also writes the raw numbers to results/tmp/compare_<benchmark>.json for the plot scripts,
+including every timed sample (`samples_ms`) for the runtime-distribution charts.
 Exits non-zero when the numerical parity check fails.
 """
 
@@ -139,6 +140,7 @@ def main():
                 "median_ms": med,
                 "mean_ms": statistics.mean(samples),
                 "slowdown": med / fastest,
+                "samples_ms": list(samples),
                 "values": {k: v for k, v in first.items() if k != "fit_ns"},
             }
         )

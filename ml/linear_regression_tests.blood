@@ -55,6 +55,19 @@ fn descent_fails(data: [Point], epochs: u64, lr: f64, want: FitError) -> bool {
     }
 }
 
+/// True when `linear_batch_gradient(m, data)` fails with `want`.
+fn batch_gradient_fails(m: LinearRegression, data: [Point], want: FitError) -> bool {
+    try {
+        let _ = linear_batch_gradient(m, data)?
+        false
+    } catch {
+        FitError.Empty => want == FitError.Empty,
+        FitError.Degenerate => want == FitError.Degenerate,
+        FitError.BadOption => want == FitError.BadOption,
+        FitError.Overflow => want == FitError.Overflow,
+    }
+}
+
 @tag("unit")
 test "closed form recovers y = 2x + 1" {
     let m = fit_closed_form(line_data())?
@@ -102,6 +115,27 @@ test "gradient descent converges to the closed form on noisy data" {
     assert approx(gd.b, exact.b, 1e-6)
     assert approx(gd.w, 0.8, 1e-6)
     assert approx(gd.b, 1.5, 1e-6)
+}
+
+@tag("unit")
+test "linear batch gradient matches hand computation and refuses invalid input" {
+    let data = line_data()
+    let zero = LinearRegression { w: 0.0, b: 0.0 }
+    let g0 = linear_batch_gradient(zero, data)?
+    assert approx(g0.w, -14.0, 1e-12)
+    assert approx(g0.b, -5.0, 1e-12)
+    let half = LinearRegression { w: 0.5, b: -0.25 }
+    let g1 = linear_batch_gradient(half, data)?
+    assert approx(g1.w, -11.5, 1e-12)
+    assert approx(g1.b, -4.25, 1e-12)
+    let exact = LinearRegression { w: 2.0, b: 1.0 }
+    let g2 = linear_batch_gradient(exact, data)?
+    assert approx(g2.w, 0.0, 1e-12)
+    assert approx(g2.b, 0.0, 1e-12)
+    let empty: Vec<Point> = []
+    assert batch_gradient_fails(zero, empty, FitError.Empty)
+    let bad: Vec<Point> = [Point { x: std.f64.NAN, y: 1.0 }]
+    assert batch_gradient_fails(zero, bad, FitError.Overflow)
 }
 
 @tag("unit")

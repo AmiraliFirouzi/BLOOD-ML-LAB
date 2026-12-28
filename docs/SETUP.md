@@ -5,7 +5,8 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 ## Common prerequisites
 
 - Git and Python 3.11 or newer.
-- Python packages at exact versions: `pip install -r requirements.txt` (for figures and the NumPy baselines).
+- Python packages at exact versions: `pip install -r requirements.txt` (for the matplotlib figures and the NumPy baselines).
+- Blood packages: after cloning the repository, run `blood pkg fetch` once. It verifies and downloads `hemocharts` 0.1.0 and `hemocharts.svg` pinned in `package.lock` (the workspace `charts` member depends on them). Without this step every Blood command fails with a missing provenance receipt.
 
 ## Windows (Blood support is experimental)
 
@@ -43,9 +44,10 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
    ```powershell
    . .\scripts\env.ps1
    blood --version
+   blood pkg fetch
    blood check
-   blood test
-   blood test --engine vm
+   blood test ml tests/integration
+   blood test ml tests/integration --engine vm
    blood lint
    ```
 
@@ -58,10 +60,9 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
   ```sh
   . ./scripts/env.sh
   blood --version
-  blood check && blood test && blood test --engine vm && blood lint
+  blood pkg fetch
+  blood check && blood test ml tests/integration && blood test ml tests/integration --engine vm && blood lint
   sh scripts/build-benchmarks.sh
-  python scripts/compare.py linear_regression --runs 5
-  python scripts/plot_linear_regression.py
   ```
 
 ## macOS (macOS 15 or newer on Apple Silicon)
@@ -73,21 +74,24 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
   ```sh
   . ./scripts/env.sh
   blood --version
-  blood check && blood test && blood test --engine vm && blood lint
+  blood pkg fetch
+  blood check && blood test ml tests/integration && blood test ml tests/integration --engine vm && blood lint
   sh scripts/build-benchmarks.sh
   ```
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification, runs `blood check`, the native and VM test suites, `blood lint` and builds the benchmark binaries; the Linux job also runs `compare.py` and the plot script. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods.
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification, fetches the Blood packages pinned in `package.lock` (`blood pkg fetch`), runs `blood check`, the native and VM test suites, `blood lint`, and builds the benchmark binaries. The Linux job also runs every `compare.py`, the matplotlib plot scripts, `prepare_chart_data.py`, and `blood run charts.main`. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods; it runs the same checks and figure pipeline as Linux.
 
 ## Health checklist
 
 - `blood --version` must print `blood 0.0.25`.
 - `blood check` must print `ok: check`.
-- `blood test` and `blood test --engine vm` must both pass 57 tests.
+- `blood pkg fetch` must report two verified dependencies.
+- `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 58 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).
 - `blood lint` must report 0 findings.
-- The four plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, and `plot_k_nearest_neighbors.py`) must write twelve PNG files into `docs/results/figures/`.
+- The four Python plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, and `plot_k_nearest_neighbors.py`) must write twelve PNG files into `docs/results/figures/`.
+- After `python scripts/prepare_chart_data.py`, `blood run charts.main` must write ten more PNG files into `docs/results/figures/` (two histories, two parity charts, one k sweep, four runtime distributions, one summary), for 22 PNGs in total.
 
 ## Troubleshooting
 
@@ -99,3 +103,6 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 | `blood test` exits with code 2 | A test was refused or none matched | Read the error; it is usually a compile error or a wrong pattern |
 | `tar.exe: Can't initialize filter; unable to run program "xz"` | Windows `tar` has no xz helper | Use 7-Zip or the Python decompression method above |
 | `ModuleNotFoundError: numpy` or `matplotlib` | Python dependencies missing | `pip install -r requirements.txt` |
+| `package.lock: hemocharts ... missing or invalid package provenance receipt` | Blood packages were never fetched on this machine | `blood pkg fetch` |
+| `prepare_chart_data.py`: `missing .../compare_<name>.json` | `compare.py` was not run for all four benchmarks | Run `compare.py` for linear_regression, descriptive_stats, logistic_regression, and k_nearest_neighbors first |
+| `charts.main` fails reading `results/tmp/chart_data/...` | Chart inputs were not prepared | Run `python scripts/prepare_chart_data.py` before `blood run charts.main` |
