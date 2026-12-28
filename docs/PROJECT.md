@@ -159,8 +159,8 @@ An algorithm is done when all of the following exist:
 - The repository contains only code, tests, scripts, documentation, and required assets. Toolchains are installed outside the repository.
 - No personal absolute paths appear in code or scripts; `env.ps1` and `env.sh` discover Blood and LLVM through `BLOOD_LLVM_BIN`, `LOCALAPPDATA`, `PATH`, or conventional locations.
 - Algorithm code in `ml/` is OS-independent: only `std`, no `std.sys`, no FFI. C baselines are standard C11 (`timespec_get`) and compile on Windows, Linux, and macOS.
-- Blood code itself is OS-independent, but the compiler is better supported on macOS (15+ on Apple Silicon) and Linux (x86-64-v3 or arm64); Windows is experimental in 0.x. CI therefore makes Linux blocking, and runs macOS (arm64 runner capacity can delay jobs) and Windows (experimental) with `continue-on-error`.
-- CI (`.github/workflows/ci.yml`) runs `blood check`, native and VM tests, `blood lint`, benchmark builds, and `compare.py` on all three operating systems.
+- Blood code itself is OS-independent, but the compiler is better supported on macOS (15+ on Apple Silicon) and Linux (x86-64-v3 or arm64); Windows is experimental in 0.x. CI therefore makes Linux blocking and runs Windows (experimental) with `continue-on-error`; macOS checks run in a separate weekly and manual workflow because GitHub's arm64 macOS hosted runners can be unavailable for long periods.
+- CI runs `blood check`, native and VM tests, `blood lint` and benchmark builds: `.github/workflows/ci.yml` covers Linux on push and pull requests plus Windows (experimental, `continue-on-error`), and `.github/workflows/ci-macos.yml` covers macOS weekly and on demand.
 - Commands are the same on every OS: `source scripts/env.sh` (Linux/macOS) or `. .\scripts\env.ps1` (Windows), then `blood check`, `blood test`, `blood test --engine vm`, `blood lint`, `sh scripts/build-benchmarks.sh` or `powershell -File scripts\build-benchmarks.ps1`, `python scripts/compare.py ...`, `python scripts/plot_<name>.py`.
 
 ## 11. Blood version pinning and API changes
@@ -185,4 +185,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-28 | Version 0.2: three test levels with registration in `docs/TESTS.md`, integration test with a train/test split, mandatory figures in reports, reproducible setup guide, toolchains moved outside the repository, and a three-OS CI workflow. |
 | 2026-12-28 | Repository named BLOOD ML LAB; public content is English only; MIT license added; banner in `assets/banner.jpg`; contributor and citation files added. |
 | 2026-12-28 | Published as a public repository at <https://github.com/AmiraliFirouzi/BLOOD-ML-LAB> under the MIT license; README badges added. |
-| 2026-12-28 | CI actions pinned to full commit SHAs; `SECURITY.md` and `.blood/` ignore added; macOS job made non-blocking after GitHub arm64 runner capacity failures. |
+| 2026-12-28 | CI actions pinned to full commit SHAs; `SECURITY.md` and `.blood/` ignore added; macOS checks moved to a separate weekly/manual workflow after GitHub arm64 runner acquisition failures. |

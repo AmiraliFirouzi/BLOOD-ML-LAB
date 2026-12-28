@@ -40,7 +40,7 @@ Run-to-run variance is a few percent: in the previous run on the same machine Bl
 - **10 Blood tests**: 6 `@tag("unit")`, 3 `@tag("comprehensive")`, 1 `@tag("integration")` (noisy 140/60 train/test pipeline). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
 - All 10 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
 - Cross-language parity: `w`, `b`, and `mse` agree across Blood, C, Python, and NumPy within `1e-12`.
-- CI workflow in `.github/workflows/ci.yml`: Linux is blocking; macOS (GitHub arm64 hosted runner capacity) and Windows (experimental Blood support) run with `continue-on-error`.
+- CI workflow in `.github/workflows/ci.yml`: Linux is blocking and Windows (experimental Blood support) runs with `continue-on-error`; macOS checks live in `.github/workflows/ci-macos.yml` (weekly and manual) because GitHub's arm64 macOS runners can be unavailable for long periods.
 
 ## Repository layout
 

@@ -48,42 +48,6 @@ jobs:
           python scripts/compare.py linear_regression --runs 3
           python scripts/plot_linear_regression.py
 
-  macos:
-    # GitHub's macOS arm64 hosted runners can hit capacity limits; keep this job visible but non-blocking.
-    runs-on: macos-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install Blood
-        run: |
-          set -eu
-          archive="blood-${BLOOD_VERSION}-macos-arm64.tar.gz"
-          base="https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}"
-          mkdir -p "$HOME/.local/blood"
-          curl -fsSL "$base/$archive" -o "/tmp/$archive"
-          curl -fsSL "$base/SHA256SUMS.txt" -o /tmp/SHA256SUMS.txt
-          (cd /tmp && grep "  $archive\$" SHA256SUMS.txt | shasum -a 256 -c -)
-          tar -xzf "/tmp/$archive" -C "$HOME/.local/blood"
-          echo "$HOME/.local/blood" >> "$GITHUB_PATH"
-      - name: Check, test, lint
-        run: |
-          blood --version
-          blood check
-          blood test
-          blood test --engine vm
-          blood lint
-      - name: Build benchmark binaries (Blood + C)
-        run: sh scripts/build-benchmarks.sh
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.11"
-      - name: Install Python dependencies
-        run: pip install -r requirements.txt
-      - name: Compare and plot
-        run: |
-          python scripts/compare.py linear_regression --runs 3
-          python scripts/plot_linear_regression.py
-
   windows:
     # Blood 0.x Windows support is experimental (see docs/notes); keep this job visible but non-blocking.
     runs-on: windows-latest

@@ -79,7 +79,7 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests. Linux is blocking; macOS (GitHub's arm64 hosted runners can hit capacity limits) and Windows (experimental in Blood 0.x) run with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification, runs `blood check`, the native and VM test suites, `blood lint` and builds the benchmark binaries; Linux and macOS also run `compare.py` and the plot script. GitHub Actions are pinned to full commit SHAs.
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification, runs `blood check`, the native and VM test suites, `blood lint` and builds the benchmark binaries; the Linux job also runs `compare.py` and the plot script. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods.
 
 ## Health checklist
 
