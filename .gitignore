@@ -1,6 +1,3 @@
-# Local toolchains and downloads (LLVM, Blood checkout for reference, smoke projects)
-.tools/
-
 # Build outputs
 target/
 *.exe

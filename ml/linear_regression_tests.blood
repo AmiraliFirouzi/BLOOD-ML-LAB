@@ -55,6 +55,7 @@ fn descent_fails(data: [Point], epochs: u64, lr: f64, want: FitError) -> bool {
     }
 }
 
+@tag("unit")
 test "closed form recovers y = 2x + 1" {
     let m = fit_closed_form(line_data())?
     assert approx(m.w, 2.0, 1e-12)
@@ -62,6 +63,7 @@ test "closed form recovers y = 2x + 1" {
     assert approx(m.predict(10.0), 21.0, 1e-12)
 }
 
+@tag("unit")
 test "closed form matches hand-computed least squares" {
     let m = fit_closed_form(noisy_data())?
     assert approx(m.w, 0.8, 1e-12)
@@ -69,6 +71,7 @@ test "closed form matches hand-computed least squares" {
     assert approx(m.predict(5.0), 5.5, 1e-12)
 }
 
+@tag("unit")
 test "mse is zero on a perfect fit and exact on the zero model" {
     let data = line_data()
     let perfect = fit_closed_form(data)?
@@ -79,6 +82,7 @@ test "mse is zero on a perfect fit and exact on the zero model" {
     assert zero.mse(Vec.new<Point>()) == 0.0
 }
 
+@tag("comprehensive")
 test "gradient descent converges to the closed form on clean data" {
     let data = line_data()
     let exact = fit_closed_form(data)?
@@ -89,6 +93,7 @@ test "gradient descent converges to the closed form on clean data" {
     assert approx(gd.b, 1.0, 1e-6)
 }
 
+@tag("comprehensive")
 test "gradient descent converges to the closed form on noisy data" {
     let data = noisy_data()
     let exact = fit_closed_form(data)?
@@ -99,12 +104,14 @@ test "gradient descent converges to the closed form on noisy data" {
     assert approx(gd.b, 1.5, 1e-6)
 }
 
+@tag("unit")
 test "empty data is refused by both fitters" {
     let empty: Vec<Point> = []
     assert closed_form_fails(empty, FitError.Empty)
     assert descent_fails(empty, 10, 0.1, FitError.Empty)
 }
 
+@tag("comprehensive")
 test "constant x is degenerate for the closed form but predictable by descent" {
     let data: Vec<Point> = [Point { x: 2.0, y: 1.0 }, Point { x: 2.0, y: 3.0 }]
     assert closed_form_fails(data, FitError.Degenerate)
@@ -112,6 +119,7 @@ test "constant x is degenerate for the closed form but predictable by descent" {
     assert approx(gd.predict(2.0), 2.0, 1e-6)
 }
 
+@tag("unit")
 test "bad options are refused" {
     let data = line_data()
     assert descent_fails(data, 0, 0.1, FitError.BadOption)
@@ -120,6 +128,7 @@ test "bad options are refused" {
     assert descent_fails(data, 10, std.f64.NAN, FitError.BadOption)
 }
 
+@tag("unit")
 test "overflowing descent is reported, not returned" {
     let data = line_data()
     assert descent_fails(data, 10, 1e308, FitError.Overflow)

@@ -1,0 +1,45 @@
+/// Integration test: the linear-regression pipeline end to end on a noisy deterministic dataset.
+/// 200 points -> 140 train / 60 test -> fit on train (closed form + gradient descent)
+/// -> predict and measure MSE on the held-out test slice.
+namespace tests.integration
+
+fn approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// 200 deterministic noisy points: x in [-1, 0.99], y = 2x + 1.5 + 0.3 * noise, noise in [-0.5, 0.5).
+fn dataset() -> Vec<ml.Point> {
+    let pts = Vec.with_capacity<ml.Point>(200)
+    for i in 0..200 {
+        let x = (i.to_f64() - 100.0) * 0.01
+        let noise = ((i * 37) % 11).to_f64() / 10.0 - 0.5
+        pts.push(ml.Point { x, y: 2.0 * x + 1.5 + 0.3 * noise })
+    }
+    pts
+}
+
+@tag("integration")
+test "train/test pipeline: closed form and descent generalize to the held-out slice" {
+    let data = dataset()
+    let train = data.slice(0, 140)
+    let holdout = data.slice(140, 200)
+
+    let exact = ml.fit_closed_form(train)?
+    assert approx(exact.w, 2.002853644136363, 1e-9)
+    assert approx(exact.b, 1.4997989328901622, 1e-9)
+    assert approx(exact.predict(0.0), exact.b, 1e-15)
+    assert exact.predict(-1.0) < exact.predict(1.0)
+
+    let gd = ml.fit_gradient_descent(train, 3000, 0.5)?
+    assert approx(gd.w, exact.w, 1e-6)
+    assert approx(gd.b, exact.b, 1e-6)
+
+    let train_mse = exact.mse(train)
+    let test_mse = exact.mse(holdout)
+    assert approx(train_mse, 0.008978236324531342, 1e-9)
+    assert approx(test_mse, 0.009142985041602781, 1e-9)
+    // The noisy signal cannot be fitted to zero; held-out error stays small and close to train error.
+    assert train_mse > 0.005 && test_mse > train_mse
+    assert test_mse - train_mse < 0.001
+    assert test_mse < 0.05
+}

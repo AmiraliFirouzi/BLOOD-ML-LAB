@@ -1,0 +1,10 @@
+/// Integration tests: the whole linear-regression pipeline on a deterministic noisy dataset.
+/// Generates 200 points, splits them 140 train / 60 test, fits on train with both fitters,
+/// and checks generalization on the held-out test slice.
+Package {
+    name: "tests.integration"
+    version: "0.1.0"
+    deps: [Dep { name: "ml", source: .Path { path: "../../ml" } }]
+    caps: []
+    test_caps: []
+}

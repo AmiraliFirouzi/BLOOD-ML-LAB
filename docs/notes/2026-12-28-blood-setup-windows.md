@@ -69,6 +69,16 @@
 - تصادف قطعی: `std.rand.seeded(seed: u64) -> Rng` با متدهایی مثل `unit`، `normal` و `range_f64`. برای k-Means در گام‌های بعد به کار می‌آید.
 - پکیج‌های آمادهٔ خود Blood در مخزن: `pkg/kmeans`، `pkg/math`، `pkg/blas`، `pkg/csv`، `pkg/arrow`، `pkg/parquet`، `pkg/gguf` و بیشتر. در `ml/` از هیچ‌کدام استفاده نمی‌کنیم تا الگوریتم‌ها از صفر باشند، ولی برای مقایسه در گام‌های بعد سراغ `pkg/kmeans` و `pkg/blas` می‌رویم.
 
+## به‌روزرسانی‌های بعد از راه‌اندازی
+
+- پوشهٔ `.tools` از داخل مخزن حذف شد تا ریشهٔ پروژه تمیز بماند. LLVM به `%LOCALAPPDATA%\blood-lab\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc` منتقل شد و `scripts/env.ps1` حالا مسیرها را از `BLOOD_LLVM_BIN`، `%LOCALAPPDATA%\blood-lab\llvm`، `.tools\llvm`، `C:\Program Files\LLVM\bin` و PATH پیدا می‌کند. برای لینوکس و مک `scripts/env.sh` اضافه شد.
+- تگ‌گذاری تست‌ها با `@tag("unit")`، `@tag("comprehensive")` و `@tag("integration")` کار می‌کند و `blood test --tag ...` فقط همان سطح را اجرا می‌کند.
+- واژهٔ `test` در Blood کلیدواژه است و نمی‌شود نام متغیر کرد (`let test = ...` خطای `syntax_error` می‌دهد)؛ به‌جایش `holdout` یا نام دیگری بنویس.
+- کد C مرجع از `<windows.h>` به `timespec_get` استاندارد C11 تغییر کرد تا روی لینوکس و مک هم بدون تغییر کامپایل شود.
+- در اجرای دوبارهٔ بنچمارک، میانهٔ Blood ۳۴٫۶۹ و C ۳۲٫۰۲ میلی‌ثانیه شد؛ در اجرای اول ۲۹٫۴۴ در برابر ۲۹٫۷۴ بود. نتیجه در گزارش با ذکر نوسان نوشته شد.
+- تست یکپارچگی در `tests/integration/` اضافه شد: ۲۰۰ نقطهٔ نویزی، تقسیم ۱۴۰/۶۰، برازش با جواب بسته و گرادیان نزولی، ارزیابی روی دادهٔ آزمون.
+- نمودارها با `scripts/plot_linear_regression.py` ساخته می‌شوند و وابستگی‌های پایتون در `requirements.txt` پین شده‌اند: `numpy==2.4.6` و `matplotlib==3.11.2`.
+
 ## منابع
 
 - مخزن Blood: <https://github.com/anomalyco/blood>

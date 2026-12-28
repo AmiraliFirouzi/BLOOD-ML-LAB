@@ -3,33 +3,56 @@
 #     . .\scripts\env.ps1
 #     blood test
 #
-# It puts the Blood compiler (per-user install) and the repo-local LLVM (clang + lld-link)
-# on PATH, sets BLOOD_CC, and imports the MSVC / Windows SDK environment from vcvars64.bat.
-# Blood 0.0.25 on Windows finds the MSVC CRT libs through LIB/INCLUDE/LIBPATH, so without
-# the vcvars64 environment native linking fails with "could not open 'msvcrt.lib'".
+# Toolchains live outside the repo:
+#   Blood : %LOCALAPPDATA%\Programs\Blood\bin (official per-user installer) or wherever blood.exe is on PATH
+#   LLVM  : %LOCALAPPDATA%\blood-lab\llvm\clang+llvm-*\bin  (or set BLOOD_LLVM_BIN to its bin dir)
+# Fallbacks: .tools\llvm under the repo, C:\Program Files\LLVM\bin, clang.exe on PATH.
+#
+# On Windows, Blood 0.0.25 finds the MSVC CRT libs through LIB/INCLUDE/LIBPATH from vcvars64.bat.
+# Without that environment native linking fails with "could not open 'msvcrt.lib'".
 
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 
-# 1) Blood compiler: installed by the official installer under %LOCALAPPDATA%\Programs\Blood.
+# 1) Blood compiler.
 $bloodBin = Join-Path $env:LOCALAPPDATA "Programs\Blood\bin"
 if (-not (Test-Path (Join-Path $bloodBin "blood.exe"))) {
-    throw "blood.exe not found at $bloodBin. Install Blood 0.0.25 first (see docs/notes/blood-setup-windows.md)."
+    $bloodCmd = Get-Command blood.exe -ErrorAction SilentlyContinue
+    if ($bloodCmd) {
+        $bloodBin = Split-Path -Parent $bloodCmd.Source
+    } else {
+        throw "blood.exe not found. Install Blood 0.0.25 first (see docs/SETUP.md)."
+    }
 }
 
-# 2) LLVM (clang.exe + lld-link.exe) under .tools\llvm\clang+llvm-*\bin.
+# 2) LLVM (clang.exe + lld-link.exe).
+$llvmCandidates = New-Object System.Collections.Generic.List[string]
+if ($env:BLOOD_LLVM_BIN) { $llvmCandidates.Add($env:BLOOD_LLVM_BIN) }
+foreach ($root in @(
+    (Join-Path $env:LOCALAPPDATA "blood-lab\llvm"),
+    (Join-Path $repoRoot ".tools\llvm")
+)) {
+    if (Test-Path $root) {
+        foreach ($dir in Get-ChildItem $root -Directory) {
+            $llvmCandidates.Add((Join-Path $dir.FullName "bin"))
+        }
+        $llvmCandidates.Add((Join-Path $root "bin"))
+    }
+}
+$llvmCandidates.Add((Join-Path $env:ProgramFiles "LLVM\bin"))
+$clangOnPath = Get-Command clang.exe -ErrorAction SilentlyContinue
+if ($clangOnPath) { $llvmCandidates.Add((Split-Path -Parent $clangOnPath.Source)) }
+
 $llvmBin = $null
-$llvmRoot = Join-Path $repoRoot ".tools\llvm"
-if (Test-Path $llvmRoot) {
-    $candidate = Get-ChildItem $llvmRoot -Directory |
-        ForEach-Object { Join-Path $_.FullName "bin" } |
-        Where-Object { Test-Path (Join-Path $_ "clang.exe") } |
-        Select-Object -First 1
-    if ($candidate) { $llvmBin = $candidate }
+foreach ($candidate in $llvmCandidates) {
+    if ($candidate -and (Test-Path (Join-Path $candidate "clang.exe"))) {
+        $llvmBin = $candidate
+        break
+    }
 }
 if (-not $llvmBin) {
-    throw "clang.exe not found under $llvmRoot. See docs/PROJECT.md (toolchain bootstrap)."
+    throw "clang.exe not found. Install LLVM under $env:LOCALAPPDATA\blood-lab\llvm or set BLOOD_LLVM_BIN to its bin folder (see docs/SETUP.md)."
 }
 
 # 3) MSVC + Windows SDK environment (LIB, INCLUDE, LIBPATH, WindowsSdkDir, ...) via vcvars64.bat.
@@ -61,7 +84,7 @@ $env:BLOOD_CC = Join-Path $llvmBin "clang.exe"
 
 if ($env:BLOOD_ENV_VERBOSE) {
     Write-Host "Blood env ready:"
-    Write-Host "  blood : $bloodBin"
-    Write-Host "  clang : $($env:BLOOD_CC)"
-    Write-Host "  vswhere: $vsPath"
+    Write-Host "  blood  : $bloodBin"
+    Write-Host "  clang  : $($env:BLOOD_CC)"
+    Write-Host "  vs     : $vsPath"
 }
