@@ -30,6 +30,7 @@ What this project is not:
 | Toolchains | Outside the repository: Blood in `%LOCALAPPDATA%\Programs\Blood` (Windows) or `~/.local/blood` (Linux/macOS); LLVM in `%LOCALAPPDATA%\blood-lab\llvm` or `BLOOD_LLVM_BIN` |
 | Plots | Python with versions pinned in `requirements.txt`; output in `docs/results/figures/` |
 | License | MIT (see `LICENSE`) |
+| Repository | Public: <https://github.com/AmiraliFirouzi/BLOOD-ML-LAB> |
 
 ## 3. Repository layout
 
@@ -172,7 +173,6 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 
 ## 12. Open questions
 
-- GitHub owner and remote URL for the repository.
 - Which additional comparison languages (Rust, Go, JavaScript/TypeScript) to add in later steps.
 - Whether results reports should also have a short blog-style summary for wider audiences.
 
@@ -183,3 +183,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-28 | First version of this document after reviewing and installing Blood 0.0.25 and completing the linear-regression algorithm. |
 | 2026-12-28 | Version 0.2: three test levels with registration in `docs/TESTS.md`, integration test with a train/test split, mandatory figures in reports, reproducible setup guide, toolchains moved outside the repository, and a three-OS CI workflow. |
 | 2026-12-28 | Repository named BLOOD ML LAB; public content is English only; MIT license added; banner in `assets/banner.jpg`; contributor and citation files added. |
+| 2026-12-28 | Published as a public repository at <https://github.com/AmiraliFirouzi/BLOOD-ML-LAB> under the MIT license; README badges added. |

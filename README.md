@@ -2,6 +2,10 @@
 
 # BLOOD ML LAB
 
+[![CI](https://github.com/AmiraliFirouzi/BLOOD-ML-LAB/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AmiraliFirouzi/BLOOD-ML-LAB/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Blood 0.0.25](https://img.shields.io/badge/Blood-0.0.25-b91c1c.svg)](https://github.com/anomalyco/blood/releases/tag/v0.0.25)
+
 **From-scratch machine-learning algorithms in [Blood](https://github.com/anomalyco/blood), with reproducible cross-language benchmarks, tests, and plots.**
 
 > **Research status.** Exploratory study of Blood 0.0.25 (early pre-alpha, December 2026). Syntax and APIs change without notice and Windows support is experimental. The compiler version is pinned in `workspace.blood`, and every result records the exact toolchain, hardware, and date.

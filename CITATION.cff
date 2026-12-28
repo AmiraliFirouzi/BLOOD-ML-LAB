@@ -7,6 +7,8 @@ authors:
 version: "0.1.0"
 date-released: "2026-12-28"
 license: MIT
+repository-code: "https://github.com/AmiraliFirouzi/BLOOD-ML-LAB"
+url: "https://github.com/AmiraliFirouzi/BLOOD-ML-LAB"
 keywords:
   - machine learning
   - Blood programming language
