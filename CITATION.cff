@@ -4,7 +4,7 @@ title: "BLOOD ML LAB: From-Scratch Machine Learning Algorithms in Blood with Cro
 type: software
 authors:
   - name: "BLOOD ML LAB contributors"
-version: "0.1.0"
+version: "0.2.0"
 date-released: "2026-12-28"
 license: MIT
 repository-code: "https://github.com/AmiraliFirouzi/BLOOD-ML-LAB"

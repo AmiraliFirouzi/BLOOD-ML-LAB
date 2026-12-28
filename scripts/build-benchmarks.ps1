@@ -8,13 +8,20 @@ $outDir = Join-Path $repoRoot "results\tmp"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 Set-Location $repoRoot
 
-Write-Host "==> blood build bench.linear_regression.main --release"
-& blood build bench.linear_regression.main --release -o (Join-Path $outDir "linear_regression_blood.exe")
-if ($LASTEXITCODE -ne 0) { throw "blood build failed ($LASTEXITCODE)" }
+$benchmarks = @("linear_regression", "descriptive_stats")
 
-Write-Host "==> clang -O3 linear_regression.c"
-& clang -O3 -o (Join-Path $outDir "linear_regression_c.exe") (Join-Path $repoRoot "benchmarks\c\linear_regression.c")
-if ($LASTEXITCODE -ne 0) { throw "clang failed ($LASTEXITCODE)" }
+foreach ($name in $benchmarks) {
+    Write-Host "==> blood build bench.$name.main --release"
+    $entry = "bench.$name.main"
+    & blood build $entry --release -o (Join-Path $outDir "${name}_blood.exe")
+    if ($LASTEXITCODE -ne 0) { throw "blood build $entry failed ($LASTEXITCODE)" }
+}
+
+foreach ($name in $benchmarks) {
+    Write-Host "==> clang -O3 $name.c"
+    & clang -O3 -o (Join-Path $outDir "${name}_c.exe") (Join-Path $repoRoot "benchmarks\c\$name.c")
+    if ($LASTEXITCODE -ne 0) { throw "clang $name.c failed ($LASTEXITCODE)" }
+}
 
 Write-Host "Built:"
-Get-ChildItem $outDir -Filter "linear_regression_*" | ForEach-Object { Write-Host "  $($_.FullName)" }
+Get-ChildItem $outDir | Where-Object { $_.Name -match '_(blood|c)\.exe$' } | ForEach-Object { Write-Host "  $($_.FullName)" }

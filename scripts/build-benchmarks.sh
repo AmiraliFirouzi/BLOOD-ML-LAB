@@ -4,6 +4,13 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p results/tmp
-blood build bench.linear_regression.main --release -o results/tmp/linear_regression_blood
-clang -O3 -o results/tmp/linear_regression_c benchmarks/c/linear_regression.c
-echo "Built results/tmp/linear_regression_blood and results/tmp/linear_regression_c"
+
+for name in linear_regression descriptive_stats; do
+    blood build "bench.${name}.main" --release -o "results/tmp/${name}_blood"
+done
+
+for name in linear_regression descriptive_stats; do
+    clang -O3 -o "results/tmp/${name}_c" "benchmarks/c/${name}.c"
+done
+
+echo "Built results/tmp/{linear_regression,descriptive_stats}_{blood,c}"

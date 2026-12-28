@@ -1,0 +1,92 @@
+/// Regression metrics over parallel slices of predictions and targets.
+/// Errors are prediction - target; sums use compensated (Kahan) summation.
+namespace ml
+
+/// Reasons a metric cannot be computed.
+@derive(Copy, Eq, Show)
+pub enum MetricError {
+    /// The input slices are empty.
+    Empty
+    /// The two input slices have different lengths.
+    LengthMismatch
+    /// R² is undefined when all target values are equal.
+    ConstantTarget
+    /// An input or intermediate value is NaN or infinite.
+    NotFinite
+}
+
+/// Mean squared error: (1/n) * sum((prediction - target)^2).
+pub fn mse(predictions: [f64], targets: [f64]) -> f64 fails { MetricError } {
+    if predictions.len() != targets.len() { fail .LengthMismatch }
+    let n = predictions.len()
+    if n == 0 { fail .Empty }
+    let total: f64 = 0.0
+    let c: f64 = 0.0
+    for i in 0..n {
+        let e = predictions[i] - targets[i]
+        let term = e * e - c
+        let t = total + term
+        c = (t - total) - term
+        total = t
+    }
+    let value = total / n.to_f64()
+    if !std.f64.is_finite(value) { fail .NotFinite }
+    value
+}
+
+/// Mean absolute error: (1/n) * sum(|prediction - target|).
+pub fn mae(predictions: [f64], targets: [f64]) -> f64 fails { MetricError } {
+    if predictions.len() != targets.len() { fail .LengthMismatch }
+    let n = predictions.len()
+    if n == 0 { fail .Empty }
+    let total: f64 = 0.0
+    let c: f64 = 0.0
+    for i in 0..n {
+        let term = std.f64.abs(predictions[i] - targets[i]) - c
+        let t = total + term
+        c = (t - total) - term
+        total = t
+    }
+    let value = total / n.to_f64()
+    if !std.f64.is_finite(value) { fail .NotFinite }
+    value
+}
+
+/// Coefficient of determination: 1 - SS_res / SS_tot, with SS_tot around the mean of targets.
+/// Fails with `ConstantTarget` when every target is equal.
+pub fn r2(predictions: [f64], targets: [f64]) -> f64 fails { MetricError } {
+    if predictions.len() != targets.len() { fail .LengthMismatch }
+    let n = predictions.len()
+    if n == 0 { fail .Empty }
+    let sum: f64 = 0.0
+    let c_sum: f64 = 0.0
+    for y in targets {
+        let yy = y - c_sum
+        let t = sum + yy
+        c_sum = (t - sum) - yy
+        sum = t
+    }
+    let mean_target = sum / n.to_f64()
+    if !std.f64.is_finite(mean_target) { fail .NotFinite }
+    let ss_res: f64 = 0.0
+    let c_res: f64 = 0.0
+    let ss_tot: f64 = 0.0
+    let c_tot: f64 = 0.0
+    for i in 0..n {
+        let e = predictions[i] - targets[i]
+        let term_res = e * e - c_res
+        let t_res = ss_res + term_res
+        c_res = (t_res - ss_res) - term_res
+        ss_res = t_res
+        let d = targets[i] - mean_target
+        let term_tot = d * d - c_tot
+        let t_tot = ss_tot + term_tot
+        c_tot = (t_tot - ss_tot) - term_tot
+        ss_tot = t_tot
+    }
+    if !std.f64.is_finite(ss_res) || !std.f64.is_finite(ss_tot) { fail .NotFinite }
+    if ss_tot == 0.0 { fail .ConstantTarget }
+    let value = 1.0 - ss_res / ss_tot
+    if !std.f64.is_finite(value) { fail .NotFinite }
+    value
+}

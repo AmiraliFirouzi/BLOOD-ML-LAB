@@ -2,6 +2,20 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- `ml/stats.blood`: mean, population and sample variance, standard deviation, covariance, and Pearson correlation with two-pass variance and compensated (Kahan) summation; explicit `StatsError` failures.
+- `ml/metrics.blood`: MSE, MAE, and R? with explicit `MetricError` failures, including `ConstantTarget` for R? on constant targets.
+- 20 new registered tests (14 unit, 5 comprehensive, 1 integration), bringing the suite to 30 tests, all passing natively and on `--engine vm`.
+- Four-language benchmark for descriptive statistics and regression metrics (Blood, C, Python, NumPy) with numerical parity over eight output fields, three plots, and Report 2 (`docs/results/descriptive-statistics.md`).
+- Multi-benchmark `scripts/compare.py` registry with per-benchmark parity fields and JSON output; build scripts and CI updated for both benchmarks.
+
+### Changed
+
+- CI split into `.github/workflows/ci.yml` (Linux blocking, Windows non-blocking) and `.github/workflows/ci-macos.yml` (weekly and manual), after GitHub arm64 macOS runners occasionally failed to be acquired.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added

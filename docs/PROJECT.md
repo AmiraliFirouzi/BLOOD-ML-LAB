@@ -186,3 +186,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-28 | Repository named BLOOD ML LAB; public content is English only; MIT license added; banner in `assets/banner.jpg`; contributor and citation files added. |
 | 2026-12-28 | Published as a public repository at <https://github.com/AmiraliFirouzi/BLOOD-ML-LAB> under the MIT license; README badges added. |
 | 2026-12-28 | CI actions pinned to full commit SHAs; `SECURITY.md` and `.blood/` ignore added; macOS checks moved to a separate weekly/manual workflow after GitHub arm64 runner acquisition failures. |
+| 2026-12-28 | Step 2 complete: descriptive statistics (`ml/stats.blood`) and regression metrics (`ml/metrics.blood`), 20 new tests, a four-language benchmark with parity over eight fields, and Report 2. Version 0.2.0. |

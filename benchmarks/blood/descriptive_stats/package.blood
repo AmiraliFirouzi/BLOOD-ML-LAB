@@ -1,0 +1,9 @@
+/// Benchmark: descriptive statistics and regression metrics over 1,024,000 deterministic points.
+Package {
+    name: "bench.descriptive_stats"
+    version: "0.1.0"
+    entry: "bench.descriptive_stats.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio]
+    test_caps: []
+}

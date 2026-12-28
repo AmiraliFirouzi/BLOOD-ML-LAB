@@ -1,0 +1,75 @@
+/// Integration test for descriptive statistics and metrics:
+/// fit a linear model on noisy training data, evaluate it on the held-out slice with
+/// `ml.mse`, `ml.mae` and `ml.r2`, and cross-check the model's own `mse` method.
+namespace tests.integration
+
+fn near_ds(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// 240 deterministic noisy points: x in [-2.4, 2.38], y = -1.5*x + 4 + 0.4*noise, noise in [-0.5, 0.5].
+fn model_dataset() -> Vec<ml.Point> {
+    let pts = Vec.with_capacity<ml.Point>(240)
+    for i in 0..240 {
+        let x = (i.to_f64() - 120.0) * 0.02
+        let noise = ((i * 53) % 13).to_f64() / 12.0 - 0.5
+        pts.push(ml.Point { x, y: -1.5 * x + 4.0 + 0.4 * noise })
+    }
+    pts
+}
+
+/// Predictions of the fitted line for every point of the dataset.
+fn predictions_of(model: ml.LinearRegression, data: [ml.Point]) -> Vec<f64> {
+    let out = Vec.with_capacity<f64>(data.len())
+    for p in data {
+        out.push(model.predict(p.x))
+    }
+    out
+}
+
+/// Targets of the dataset as a plain f64 slice for the metrics module.
+fn targets_of(data: [ml.Point]) -> Vec<f64> {
+    let out = Vec.with_capacity<f64>(data.len())
+    for p in data {
+        out.push(p.y)
+    }
+    out
+}
+
+@tag("integration")
+test "fit, predict and score pipeline on the held-out slice" {
+    let data = model_dataset()
+    let train = data.slice(0, 160)
+    let holdout = data.slice(160, 240)
+
+    let model = ml.fit_closed_form(train)?
+    assert near_ds(model.w, -1.496166842454782, 1e-9)
+    assert near_ds(model.b, 3.9993548576116247, 1e-9)
+
+    let all_predictions = predictions_of(model, data)
+    let all_targets = targets_of(data)
+    let holdout_predictions = all_predictions.slice(160, 240)
+    let holdout_targets = all_targets.slice(160, 240)
+
+    let holdout_mse = ml.mse(holdout_predictions, holdout_targets)?
+    let holdout_mae = ml.mae(holdout_predictions, holdout_targets)?
+    let holdout_r2 = ml.r2(holdout_predictions, holdout_targets)?
+    assert near_ds(holdout_mse, 0.015309942128952325, 1e-9)
+    assert near_ds(holdout_mae, 0.10689845306457299, 1e-9)
+    assert near_ds(holdout_r2, 0.969735544450447, 1e-9)
+    assert holdout_r2 > 0.95 && holdout_r2 < 1.0
+
+    // The model's own mse method and the metrics module agree on the same holdout slice.
+    assert near_ds(model.mse(holdout), holdout_mse, 1e-12)
+
+    // Statistics of the training features and their correlation with the targets.
+    let train_targets = all_targets.slice(0, 160)
+    let train_xs = Vec.with_capacity<f64>(160)
+    for i in 0..160 {
+        train_xs.push(data[i].x)
+    }
+    assert near_ds(ml.mean(train_targets)?, 5.211249999999998, 1e-9)
+    assert near_ds(ml.std_dev(train_targets)?, 1.387754418616237, 1e-9)
+    assert near_ds(ml.correlation(train_xs, train_targets)?, -0.9959058417334151, 1e-9)
+    assert near_ds(ml.correlation(train_targets, train_targets)?, 1.0, 1e-12)
+}

@@ -1,0 +1,138 @@
+/// Descriptive statistics for f64 samples and pairs of samples.
+/// Sums use compensated (Kahan) summation and variances use the two-pass method,
+/// so results stay accurate when values are large and nearly equal.
+namespace ml
+
+/// Reasons a statistic cannot be computed.
+@derive(Copy, Eq, Show)
+pub enum StatsError {
+    /// The input slice is empty.
+    Empty
+    /// The statistic needs at least two values.
+    TooFew
+    /// The two input slices have different lengths.
+    LengthMismatch
+    /// Correlation is undefined because one of the inputs has zero variance.
+    ZeroVariance
+    /// An input or intermediate value is NaN or infinite.
+    NotFinite
+}
+
+/// Compensated (Kahan) summation of a slice.
+priv fn stable_sum(xs: [f64]) -> f64 {
+    let sum: f64 = 0.0
+    let c: f64 = 0.0
+    for x in xs {
+        let y = x - c
+        let t = sum + y
+        c = (t - sum) - y
+        sum = t
+    }
+    sum
+}
+
+/// Arithmetic mean: (1/n) * sum(x).
+pub fn mean(xs: [f64]) -> f64 fails { StatsError } {
+    if xs.len() == 0 { fail .Empty }
+    let m = stable_sum(xs) / xs.len().to_f64()
+    if !std.f64.is_finite(m) { fail .NotFinite }
+    m
+}
+
+/// Population variance: (1/n) * sum((x - mean)^2).
+pub fn variance(xs: [f64]) -> f64 fails { StatsError } {
+    let n = xs.len()
+    if n == 0 { fail .Empty }
+    let m = mean(xs)?
+    let total: f64 = 0.0
+    let c: f64 = 0.0
+    for x in xs {
+        let d = x - m
+        let term = d * d - c
+        let t = total + term
+        c = (t - total) - term
+        total = t
+    }
+    let v = total / n.to_f64()
+    if !std.f64.is_finite(v) { fail .NotFinite }
+    v
+}
+
+/// Sample variance: (1 / (n - 1)) * sum((x - mean)^2); needs at least two values.
+pub fn sample_variance(xs: [f64]) -> f64 fails { StatsError } {
+    let n = xs.len()
+    if n == 0 { fail .Empty }
+    if n < 2 { fail .TooFew }
+    let m = mean(xs)?
+    let total: f64 = 0.0
+    let c: f64 = 0.0
+    for x in xs {
+        let d = x - m
+        let term = d * d - c
+        let t = total + term
+        c = (t - total) - term
+        total = t
+    }
+    let v = total / (n - 1).to_f64()
+    if !std.f64.is_finite(v) { fail .NotFinite }
+    v
+}
+
+/// Population standard deviation: sqrt(variance(x)).
+pub fn std_dev(xs: [f64]) -> f64 fails { StatsError } {
+    std.f64.sqrt(variance(xs)?)
+}
+
+/// Population covariance: (1/n) * sum((x - mean(x)) * (y - mean(y))).
+pub fn covariance(xs: [f64], ys: [f64]) -> f64 fails { StatsError } {
+    if xs.len() != ys.len() { fail .LengthMismatch }
+    if xs.len() == 0 { fail .Empty }
+    let mx = mean(xs)?
+    let my = mean(ys)?
+    let total: f64 = 0.0
+    let c: f64 = 0.0
+    for i in 0..xs.len() {
+        let term = (xs[i] - mx) * (ys[i] - my) - c
+        let t = total + term
+        c = (t - total) - term
+        total = t
+    }
+    let cov = total / xs.len().to_f64()
+    if !std.f64.is_finite(cov) { fail .NotFinite }
+    cov
+}
+
+/// Pearson correlation coefficient of x and y (in [-1, 1] up to rounding).
+/// Fails with `ZeroVariance` when either input is constant.
+pub fn correlation(xs: [f64], ys: [f64]) -> f64 fails { StatsError } {
+    if xs.len() != ys.len() { fail .LengthMismatch }
+    if xs.len() == 0 { fail .Empty }
+    let mx = mean(xs)?
+    let my = mean(ys)?
+    let sxy: f64 = 0.0
+    let cxy: f64 = 0.0
+    let sxx: f64 = 0.0
+    let cxx: f64 = 0.0
+    let syy: f64 = 0.0
+    let cyy: f64 = 0.0
+    for i in 0..xs.len() {
+        let dx = xs[i] - mx
+        let dy = ys[i] - my
+        let term_xy = dx * dy - cxy
+        let t_xy = sxy + term_xy
+        cxy = (t_xy - sxy) - term_xy
+        sxy = t_xy
+        let term_xx = dx * dx - cxx
+        let t_xx = sxx + term_xx
+        cxx = (t_xx - sxx) - term_xx
+        sxx = t_xx
+        let term_yy = dy * dy - cyy
+        let t_yy = syy + term_yy
+        cyy = (t_yy - syy) - term_yy
+        syy = t_yy
+    }
+    if sxx == 0.0 || syy == 0.0 { fail .ZeroVariance }
+    let r = sxy / std.f64.sqrt(sxx * syy)
+    if !std.f64.is_finite(r) { fail .NotFinite }
+    r
+}

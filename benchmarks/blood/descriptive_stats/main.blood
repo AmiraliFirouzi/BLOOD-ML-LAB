@@ -1,0 +1,38 @@
+/// Timed benchmark: one-shot descriptive statistics and regression metrics on 1,024,000 points.
+/// Dataset: x = ((i mod 1024) - 511.5) / 512, noise = (((i * 37) mod 11) / 10) - 0.5,
+/// prediction = 2*x + 1.5, target y = prediction + 0.25 * noise.
+/// Only the statistic and metric calls are timed; building the data is outside the clock.
+/// Output is one `key=value` line that scripts/compare.py parses.
+namespace bench.descriptive_stats
+
+const N: u64 = 1024000
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, ml.StatsError, ml.MetricError } {
+    let xs = Vec.with_capacity<f64>(N)
+    let ys = Vec.with_capacity<f64>(N)
+    let preds = Vec.with_capacity<f64>(N)
+    for i in 0..N {
+        let block = i % 1024
+        let x = (block.to_f64() - 511.5) / 512.0
+        let noise_i = (i * 37) % 11
+        let noise = noise_i.to_f64() / 10.0 - 0.5
+        let pred = 2.0 * x + 1.5
+        xs.push(x)
+        ys.push(pred + 0.25 * noise)
+        preds.push(pred)
+    }
+
+    let t0 = std.perf.now_ns()
+    let mean_x = ml.mean(xs)?
+    let var_x = ml.variance(xs)?
+    let std_x = ml.std_dev(xs)?
+    let cov_xy = ml.covariance(xs, ys)?
+    let corr_xy = ml.correlation(xs, ys)?
+    let mse_value = ml.mse(preds, ys)?
+    let mae_value = ml.mae(preds, ys)?
+    let r2_value = ml.r2(preds, ys)?
+    let t1 = std.perf.now_ns()
+
+    let msg = "lang=blood n=$N mean_x=$mean_x var_x=$var_x std_x=$std_x cov_xy=$cov_xy corr_xy=$corr_xy mse=$mse_value mae=$mae_value r2=$r2_value fit_ns=${t1 - t0}\n"
+    std.sys.Stdio.write_out(msg)?
+}

@@ -1,15 +1,19 @@
 """Run one benchmark across its implementations and print a markdown comparison table.
 
 Usage:
+    # Windows
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\build-benchmarks.ps1
+    # Linux / macOS
+    sh scripts/build-benchmarks.sh
     python scripts/compare.py linear_regression --runs 5
+    python scripts/compare.py descriptive_stats --runs 5
 
-Every implementation prints one line of `key=value` tokens (at least `fit_ns`, plus `w`,
-`b`, `mse`). Only the timed region inside each program is measured; process startup,
-dataset construction and result checking are outside the clock.
+Every implementation prints one line of `key=value` tokens (at least `fit_ns`). Only the
+timed region inside each program is measured; process startup, dataset construction and
+result checking are outside the clock.
 
-Also writes the raw numbers to results/tmp/compare_<benchmark>.json, which
-scripts/plot_*.py reads for the timing chart.
+Also writes the raw numbers to results/tmp/compare_<benchmark>.json for the plot scripts.
+Exits non-zero when the numerical parity check fails.
 """
 
 import argparse
@@ -24,12 +28,26 @@ ROOT = Path(__file__).resolve().parent.parent
 EXE = ".exe" if os.name == "nt" else ""
 
 BENCHMARKS = {
-    "linear_regression": [
-        ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/linear_regression_blood{EXE}")]),
-        ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/linear_regression_c{EXE}")]),
-        ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/linear_regression_numpy.py")]),
-        ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/linear_regression.py")]),
-    ],
+    "linear_regression": {
+        "implementations": [
+            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/linear_regression_blood{EXE}")]),
+            ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/linear_regression_c{EXE}")]),
+            ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/linear_regression_numpy.py")]),
+            ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/linear_regression.py")]),
+        ],
+        "table_fields": ["w", "b", "mse"],
+        "parity_fields": ["w", "b", "mse"],
+    },
+    "descriptive_stats": {
+        "implementations": [
+            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/descriptive_stats_blood{EXE}")]),
+            ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/descriptive_stats_c{EXE}")]),
+            ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/descriptive_stats_numpy.py")]),
+            ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/descriptive_stats.py")]),
+        ],
+        "table_fields": ["corr_xy", "mse", "r2"],
+        "parity_fields": ["mean_x", "var_x", "std_x", "cov_xy", "corr_xy", "mse", "mae", "r2"],
+    },
 }
 
 
@@ -61,8 +79,11 @@ def main():
     parser.add_argument("--json-out", default=None, help="default: results/tmp/compare_<benchmark>.json")
     args = parser.parse_args()
 
+    spec = BENCHMARKS[args.benchmark]
+    fields = spec["table_fields"]
+
     rows = []
-    for label, cmd in BENCHMARKS[args.benchmark]:
+    for label, cmd in spec["implementations"]:
         samples = []
         first = None
         for _ in range(args.runs):
@@ -76,15 +97,18 @@ def main():
 
     fastest = min(statistics.median(samples) for _, samples, _ in rows)
 
-    print(f"### Benchmark: `{args.benchmark}` ({args.runs} runs, fit only, milliseconds)\n")
-    print("| Implementation | Min | Median | Mean | Slowdown | w | b | mse |")
-    print("| --- | ---: | ---: | ---: | ---: | --- | --- | --- |")
+    print(f"### Benchmark: `{args.benchmark}` ({args.runs} runs, timed region only, milliseconds)\n")
+    header = "| Implementation | Min | Median | Mean | Slowdown | " + " | ".join(f"`{f}`" for f in fields) + " |"
+    align = "| --- | ---: | ---: | ---: | ---: | " + " | ".join("---:" for _ in fields) + " |"
+    print(header)
+    print(align)
     report = []
     for label, samples, first in rows:
         med = statistics.median(samples)
+        values = " | ".join(str(first.get(f)) for f in fields)
         print(
             f"| {label} | {min(samples):.2f} | {med:.2f} | {statistics.mean(samples):.2f} | "
-            f"{med / fastest:.1f}x | {first.get('w')} | {first.get('b')} | {first.get('mse')} |"
+            f"{med / fastest:.1f}x | {values} |"
         )
         report.append(
             {
@@ -93,9 +117,7 @@ def main():
                 "median_ms": med,
                 "mean_ms": statistics.mean(samples),
                 "slowdown": med / fastest,
-                "w": first.get("w"),
-                "b": first.get("b"),
-                "mse": first.get("mse"),
+                "values": {k: v for k, v in first.items() if k != "fit_ns"},
             }
         )
 
@@ -106,14 +128,21 @@ def main():
         encoding="utf-8",
     )
 
-    # Numerical parity: w, b and mse must agree across implementations (tolerance 1e-12).
-    print("\n**Parity:** ", end="")
-    ok = True
-    for field in ("w", "b", "mse"):
+    mismatches = []
+    for field in spec["parity_fields"]:
         values = [first[field] for _, _, first in rows if field in first]
-        if values and max(values) - min(values) > 1e-12:
-            ok = False
-    print("w, b and mse agree across all implementations (|diff| <= 1e-12)." if ok else "MISMATCH between implementations.")
+        if len(values) != len(rows):
+            mismatches.append(f"{field} (missing)")
+        elif max(values) - min(values) > 1e-12:
+            mismatches.append(f"{field} (spread {max(values) - min(values):.3g})")
+
+    if mismatches:
+        print(f"\n**Parity:** MISMATCH across implementations: {', '.join(mismatches)}.")
+        sys.exit(1)
+    print(
+        f"\n**Parity:** all {len(spec['parity_fields'])} output fields "
+        f"({', '.join(spec['parity_fields'])}) agree across all implementations (|diff| <= 1e-12)."
+    )
 
 
 if __name__ == "__main__":

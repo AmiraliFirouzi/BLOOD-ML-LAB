@@ -1,0 +1,159 @@
+/// Tests for `ml/stats.blood`: hand-computed values, edge cases, numerical stability
+/// under large offsets, and properties of paired-sample statistics.
+namespace ml
+
+fn near_stats(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// Result of a statistic call as an optional failure, for compact error assertions.
+fn stats_error(r: Result<f64, StatsError>) -> Option<StatsError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+@tag("unit")
+test "mean of small samples matches hand computation" {
+    assert near_stats(mean([1.0, 2.0, 3.0, 4.0])?, 2.5, 1e-15)
+    assert near_stats(mean([2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0])?, 5.0, 1e-15)
+    assert mean([7.0])? == 7.0
+}
+
+@tag("unit")
+test "variance, sample variance and std_dev match hand computation" {
+    let xs: Vec<f64> = [1.0, 2.0, 3.0, 4.0]
+    assert near_stats(variance(xs)?, 1.25, 1e-15)
+    assert near_stats(sample_variance(xs)?, 1.6666666666666667, 1e-15)
+    assert near_stats(std_dev(xs)?, 1.118033988749895, 1e-15)
+
+    let classic: Vec<f64> = [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0]
+    assert near_stats(variance(classic)?, 4.0, 1e-15)
+    assert near_stats(sample_variance(classic)?, 4.571428571428571, 1e-15)
+    assert near_stats(std_dev(classic)?, 2.0, 1e-15)
+    assert variance([7.0])? == 0.0
+    assert std_dev([7.0])? == 0.0
+}
+
+@tag("unit")
+test "covariance and correlation match hand computation" {
+    let xs: Vec<f64> = [1.0, 2.0, 3.0, 4.0, 5.0]
+    let ys: Vec<f64> = [2.0, 4.0, 5.0, 4.0, 5.0]
+    assert near_stats(covariance(xs, ys)?, 1.2, 1e-15)
+    assert near_stats(correlation(xs, ys)?, 0.7745966692414834, 1e-12)
+    let rev: Vec<f64> = [5.0, 4.0, 5.0, 4.0, 2.0]
+    assert near_stats(correlation(xs, rev)?, -0.7745966692414834, 1e-12)
+    let flat: Vec<f64> = [3.0, 3.0, 3.0, 3.0, 3.0]
+    assert near_stats(covariance(xs, flat)?, 0.0, 0.0)
+}
+
+@tag("unit")
+test "perfect linear relationships have correlation 1 and -1" {
+    let xs: Vec<f64> = [0.0, 1.0, 2.0, 3.0, 4.0]
+    let up: Vec<f64> = [1.0, 3.0, 5.0, 7.0, 9.0]
+    let down: Vec<f64> = [9.0, 7.0, 5.0, 3.0, 1.0]
+    assert near_stats(correlation(xs, up)?, 1.0, 1e-12)
+    assert near_stats(correlation(xs, down)?, -1.0, 1e-12)
+}
+
+@tag("unit")
+test "empty and too-short inputs are refused" {
+    let empty: Vec<f64> = []
+    let one: Vec<f64> = [5.0]
+    assert stats_error(try mean(empty)) == .Some(StatsError.Empty)
+    assert stats_error(try variance(empty)) == .Some(StatsError.Empty)
+    assert stats_error(try sample_variance(empty)) == .Some(StatsError.Empty)
+    assert stats_error(try std_dev(empty)) == .Some(StatsError.Empty)
+    assert stats_error(try covariance(empty, empty)) == .Some(StatsError.Empty)
+    assert stats_error(try correlation(empty, empty)) == .Some(StatsError.Empty)
+    assert stats_error(try sample_variance(one)) == .Some(StatsError.TooFew)
+}
+
+@tag("unit")
+test "mismatched lengths are refused" {
+    let a: Vec<f64> = [1.0, 2.0]
+    let b: Vec<f64> = [1.0, 2.0, 3.0]
+    let empty: Vec<f64> = []
+    assert stats_error(try covariance(a, b)) == .Some(StatsError.LengthMismatch)
+    assert stats_error(try correlation(a, b)) == .Some(StatsError.LengthMismatch)
+    assert stats_error(try covariance(empty, a)) == .Some(StatsError.LengthMismatch)
+}
+
+@tag("unit")
+test "constant input has zero variance and undefined correlation" {
+    let flat: Vec<f64> = [2.0, 2.0, 2.0, 2.0]
+    let xs: Vec<f64> = [1.0, 2.0, 3.0, 4.0]
+    assert variance(flat)? == 0.0
+    assert stats_error(try correlation(xs, flat)) == .Some(StatsError.ZeroVariance)
+    assert stats_error(try correlation(flat, xs)) == .Some(StatsError.ZeroVariance)
+    assert stats_error(try correlation([3.0], [4.0])) == .Some(StatsError.ZeroVariance)
+}
+
+@tag("unit")
+test "non-finite inputs or results are refused" {
+    let huge: Vec<f64> = [1e308, 1e308]
+    let wide: Vec<f64> = [1e200, -1e200]
+    let with_nan: Vec<f64> = [1.0, std.f64.NAN]
+    let good: Vec<f64> = [1.0, 2.0]
+    let with_inf: Vec<f64> = [1.0, std.f64.INFINITY]
+    assert stats_error(try mean(huge)) == .Some(StatsError.NotFinite)
+    assert stats_error(try variance(wide)) == .Some(StatsError.NotFinite)
+    assert stats_error(try variance(with_nan)) == .Some(StatsError.NotFinite)
+    assert stats_error(try covariance(with_nan, good)) == .Some(StatsError.NotFinite)
+    assert stats_error(try correlation(good, with_nan)) == .Some(StatsError.NotFinite)
+    assert stats_error(try correlation(good, with_inf)) == .Some(StatsError.NotFinite)
+}
+
+@tag("comprehensive")
+test "large offsets do not destroy variance accuracy" {
+    // A naive one-pass sum-of-squares formula loses all digits on these values; two-pass does not.
+    let shifted: Vec<f64> = [1000000001.0, 1000000002.0, 1000000003.0, 1000000004.0]
+    assert near_stats(mean(shifted)?, 1000000002.5, 1e-9)
+    assert near_stats(variance(shifted)?, 1.25, 1e-12)
+    assert near_stats(sample_variance(shifted)?, 1.6666666666666667, 1e-12)
+    assert near_stats(std_dev(shifted)?, 1.118033988749895, 1e-12)
+    let offset: Vec<f64> = [1000000000.0, 1000000000.0, 1000000000.0, 1000000000.0]
+    assert variance(offset)? == 0.0
+    assert stats_error(try correlation(offset, offset)) == .Some(StatsError.ZeroVariance)
+}
+
+@tag("comprehensive")
+test "correlation is invariant under positive affine transforms" {
+    let xs: Vec<f64> = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    let ys: Vec<f64> = [2.0, 4.0, 5.0, 4.0, 5.0, 7.0, 8.0, 9.0]
+    let scaled: Vec<f64> = []
+    for y in ys {
+        scaled.push(10.0 * y - 7.0)
+    }
+    let original = correlation(xs, ys)?
+    let transformed = correlation(xs, scaled)?
+    assert near_stats(original, 0.9511897312113419, 1e-12)
+    assert near_stats(transformed, original, 1e-12)
+    let lowered: Vec<f64> = []
+    for y in ys {
+        lowered.push(-2.0 * y + 1.0)
+    }
+    assert near_stats(correlation(xs, lowered)?, -original, 1e-12)
+}
+
+@tag("comprehensive")
+test "population and sample statistics satisfy their identities on a longer series" {
+    let xs: Vec<f64> = []
+    for i in 0..100 {
+        xs.push((i.to_f64() - 49.5) * 0.25)
+    }
+    // Values -12.375, -12.125, ..., 12.375: symmetric, so mean is 0 and variance is closed form.
+    let var = variance(xs)?
+    assert near_stats(mean(xs)?, 0.0, 1e-12)
+    assert near_stats(var, 52.078125, 1e-12)
+    assert near_stats(sample_variance(xs)?, var * 100.0 / 99.0, 1e-12)
+    assert near_stats(std_dev(xs)? * std_dev(xs)?, var, 1e-12)
+    let doubled: Vec<f64> = []
+    for x in xs {
+        doubled.push(2.0 * x)
+    }
+    assert near_stats(variance(doubled)?, 4.0 * var, 1e-12)
+    assert near_stats(covariance(xs, doubled)?, 2.0 * var, 1e-12)
+    assert near_stats(correlation(xs, doubled)?, 1.0, 1e-12)
+}

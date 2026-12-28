@@ -30,16 +30,17 @@ Machine (2026-12-28): Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, W
 | # | Algorithm | Blood | C (`-O3`) | Python + NumPy | Python | Numerical parity | Report |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
 | 1 | Linear regression, batch gradient descent (100k points x 200 epochs) | 34.7 ms (1.1x) | 32.0 ms (1.0x) | 471.2 ms (14.7x) | 2315.3 ms (72.3x) | `w`, `b`, `mse` identical | [Report 1](docs/results/linear-regression.md) |
+| 2 | Descriptive statistics and regression metrics (8 quantities, 1,024,000 points) | 76.2 ms (1.2x) | 65.9 ms (1.0x) | 62.8 ms (1.0x) | 1649.0 ms (26.3x) | 8 fields within `2.2e-16` | [Report 2](docs/results/descriptive-statistics.md) |
 
-Run-to-run variance is a few percent: in the previous run on the same machine Blood and C were level (29.4 ms vs 29.7 ms). Treat them as the same performance class, not as a precise ranking.
+Run-to-run variance is a few percent: in an earlier run of Report 1 on the same machine Blood and C were level (29.4 ms vs 29.7 ms). Slowdowns are relative to the fastest median in each row: in row 2 NumPy (62.8 ms), C (65.9 ms, 1.05x) and Blood (76.2 ms, 1.21x) are all near native speed, while pure Python is 26x slower. Treat small differences as noise, not a ranking.
 
 ![MSE per epoch for batch gradient descent](docs/results/figures/linear_regression_loss.png)
 
 ## Verification at a glance
 
-- **10 Blood tests**: 6 `@tag("unit")`, 3 `@tag("comprehensive")`, 1 `@tag("integration")` (noisy 140/60 train/test pipeline). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
-- All 10 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
-- Cross-language parity: `w`, `b`, and `mse` agree across Blood, C, Python, and NumPy within `1e-12`.
+- **30 Blood tests**: 20 `@tag("unit")`, 8 `@tag("comprehensive")`, and 2 `@tag("integration")` (noisy train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
+- All 30 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
+- Cross-language parity: every reported output field agrees across Blood, C, Python, and NumPy within `1e-12` (the largest observed spread is `2.2e-16`).
 - CI workflow in `.github/workflows/ci.yml`: Linux is blocking and Windows (experimental Blood support) runs with `continue-on-error`; macOS checks live in `.github/workflows/ci-macos.yml` (weekly and manual) because GitHub's arm64 macOS runners can be unavailable for long periods.
 
 ## Repository layout
@@ -75,6 +76,8 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py linear_regression --runs 5
 python scripts\plot_linear_regression.py
+python scripts\compare.py descriptive_stats --runs 5
+python scripts\plot_descriptive_stats.py
 ```
 
 ```sh
@@ -84,6 +87,8 @@ blood check && blood test && blood test --engine vm && blood lint
 sh scripts/build-benchmarks.sh
 python scripts/compare.py linear_regression --runs 5
 python scripts/plot_linear_regression.py
+python scripts/compare.py descriptive_stats --runs 5
+python scripts/plot_descriptive_stats.py
 ```
 
 ## Documentation
@@ -93,7 +98,8 @@ python scripts/plot_linear_regression.py
 - [docs/TESTS.md](docs/TESTS.md) — registered test inventory with IDs and levels
 - [docs/SETUP.md](docs/SETUP.md) — reproducible setup on Windows, Linux, and macOS
 - [docs/notes/2026-12-28-blood-setup-windows.md](docs/notes/2026-12-28-blood-setup-windows.md) — environment note: install log, syntax notes, pitfalls
-- [docs/results/linear-regression.md](docs/results/linear-regression.md) — Report 1 with plots
+- [docs/results/linear-regression.md](docs/results/linear-regression.md) — Report 1: linear regression, with plots
+- [docs/results/descriptive-statistics.md](docs/results/descriptive-statistics.md) — Report 2: descriptive statistics and regression metrics
 - [CONTRIBUTING.md](CONTRIBUTING.md) — how to add an algorithm or report an issue
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community expectations
 - [CHANGELOG.md](CHANGELOG.md) — version history

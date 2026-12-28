@@ -85,9 +85,9 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 
 - `blood --version` must print `blood 0.0.25`.
 - `blood check` must print `ok: check`.
-- `blood test` and `blood test --engine vm` must both pass 10 tests.
+- `blood test` and `blood test --engine vm` must both pass 30 tests.
 - `blood lint` must report 0 findings.
-- `python scripts/plot_linear_regression.py` must write three PNG files into `docs/results/figures/`.
+- The two plot scripts (`plot_linear_regression.py` and `plot_descriptive_stats.py`) must write six PNG files into `docs/results/figures/`.
 
 ## Troubleshooting
 

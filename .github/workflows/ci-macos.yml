@@ -45,3 +45,5 @@ jobs:
         run: |
           python scripts/compare.py linear_regression --runs 3
           python scripts/plot_linear_regression.py
+          python scripts/compare.py descriptive_stats --runs 3
+          python scripts/plot_descriptive_stats.py
