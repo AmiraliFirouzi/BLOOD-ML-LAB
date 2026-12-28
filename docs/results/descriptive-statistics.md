@@ -118,7 +118,7 @@ Output values (identical across all four implementations within `2.2e-16`; the p
 | `mae` | `0.06818183593749999` |
 | `r2` | `0.9953343609514451` |
 
-The largest spread between implementations is `2.2e-16` (in `corr_xy`, from NumPy's different summation order); every other field is bit-identical.
+The largest spread is `2.2e-16` in `corr_xy`; `mae` differs by at most `2.8e-17`; both come from NumPy's vectorized summation order. The other six fields are bit-identical.
 
 ## 7. Figures
 
