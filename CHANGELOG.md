@@ -2,6 +2,15 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.4.0] - 2026-12-28
+
+### Added
+
+- `ml/k_nearest_neighbors.blood`: brute-force k-NN with squared Euclidean distance, full sort, deterministic distance and vote tie rules, `predict`, `predict_all`, `accuracy`, `squared_distance`, and `distance`; explicit `KnnError` failures.
+- 13 new registered tests (8 unit, 4 comprehensive, 1 integration), bringing the suite to 57 tests: tie rules, XOR capacity, order invariance, and reference holdout accuracies across k.
+- Four-language benchmark for k-NN (Blood, C, Python, NumPy) with parity over accuracy and positive count, three plots, and Report 4 (`docs/results/k-nearest-neighbors.md`).
+- `scripts/plot_k_nearest_neighbors.py`; `scripts/compare.py`, build scripts, and CI updated for the fourth benchmark.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

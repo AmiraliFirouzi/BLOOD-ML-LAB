@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 29 | `blood test --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 12 | `blood test --tag comprehensive` | all pass |
-| Integration (`integration`) | 3 | `blood test --tag integration` | all pass |
-| Total | 44 | `blood test` and `blood test --engine vm` | 44 of 44 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 37 | `blood test --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 16 | `blood test --tag comprehensive` | all pass |
+| Integration (`integration`) | 4 | `blood test --tag integration` | all pass |
+| Total | 57 | `blood test` and `blood test --engine vm` | 57 of 57 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -92,6 +92,31 @@ Integration test file: `tests/integration/logistic_regression_pipeline_tests.blo
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | LG-I1 | `logistic pipeline: fit, threshold and score on the held-out slice` | integration | On 300 deterministic overlapping points split 200 train / 100 test, after 100 epochs (rate `0.5`): `w1 = 2.564074731145848`, `w2 = 2.7183001793905857`, `b = 0.06718638617350453` (tolerance `1e-9`), train loss `0.0858045475666086` with accuracy `0.975`, holdout loss `0.1202953970557777` with accuracy `0.96`, generalization gap `0.0345` below `0.05`, zero-model train loss `ln 2`, and holdout accuracy above `0.9`. |
+
+## k-Nearest Neighbours (`KN`)
+
+Unit and comprehensive test file: `ml/k_nearest_neighbors_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| KN-U1 | `squared distance and distance match the 3-4-5 triangle` | unit | `squared_distance((0,0),(3,4)) = 25` and `distance = 5`, with zero distance for identical points. |
+| KN-U2 | `k=1 returns the nearest neighbor and breaks distance ties by lower index` | unit | Two equidistant training points at distance 1: the label of the lower index wins, and swapping their order swaps the prediction. |
+| KN-U3 | `odd k uses majority vote and an even-k vote tie takes the nearest label` | unit | On five hand-placed neighbours: `k = 3` gives true (2–1), `k = 5` gives false (2–3), and `k = 4` resolves a 2–2 tie with the nearest neighbour's label (true). |
+| KN-U4 | `accuracy and predict_all match hand computation` | unit | Three queries on four hand-placed points give predictions `[true, false, true]` and accuracy `0.6666666666666666` for both `k = 1` and `k = 3` (tolerance `1e-15`). |
+| KN-U5 | `k equal to the training size uses the global majority label` | unit | With 2 true and 3 false training labels and `k = 5`, far-away queries are predicted false. |
+| KN-U6 | `empty training or query input is refused` | unit | `predict`, `predict_all` and `accuracy` return `KnnError.Empty` when the training set or the query slice is empty. |
+| KN-U7 | `k of zero or larger than the training set is refused` | unit | `k = 0` and `k = n + 1` return `KnnError.BadK` for `predict`, `predict_all` and `accuracy`. |
+| KN-U8 | `non-finite coordinates and overflowing distances are refused` | unit | NaN coordinates in a training or query sample, and `±1e308` distances that overflow to infinity, return `KnnError.NotFinite`. |
+| KN-C1 | `k=1 memorizes XOR while k=3 fails on the same four points` | comprehensive | On the four XOR points, training accuracy is `1.0` with `k = 1` and `0.0` with `k = 3`. |
+| KN-C2 | `cleanly separated clusters stay fully accurate for k=1, 3 and 5` | comprehensive | Two clusters around `(2,2)` and `(-2,-2)` (40 train, 20 queries) are classified with accuracy `1.0` for `k = 1, 3, 5`. |
+| KN-C3 | `predictions do not depend on training order when there are no ties` | comprehensive | Reversing 120 training points leaves all 40 `predict_all(..., 5)` predictions unchanged. |
+| KN-C4 | `holdout accuracy matches reference values across k` | comprehensive | On 300 deterministic points (200 train / 100 queries, spread 1.4): accuracy `0.90` (`k = 1`), `0.91` (`k = 3`), `0.91` (`k = 5`), `0.89` (`k = 7`), `0.89` (`k = 9`) within `1e-12`; `k = 5` predicts 51 positives and `predict_all[0]` equals `predict` for the first query. |
+
+Integration test file: `tests/integration/k_nearest_neighbors_pipeline_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| KN-I1 | `k-NN pipeline: train/test split and accuracy across k` | integration | On 300 deterministic overlapping points split 200 train / 100 queries: accuracy `0.90` (`k = 1`), `0.91` (`k = 3`), `0.91` (`k = 5`), accuracy above `0.85` for `k = 5`, 51 predicted positives, and agreement between `predict_all` and `predict` on the first query. |
 
 ## How to register a new test
 

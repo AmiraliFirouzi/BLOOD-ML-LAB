@@ -1,0 +1,249 @@
+/// Tests for `ml/k_nearest_neighbors.blood`: distances, the k = 1 rule, majority vote,
+/// deterministic tie-breaking, errors, XOR capacity, reference holdout accuracies and
+/// order invariance.
+namespace ml
+
+fn near_knn(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// Result of a scalar k-NN call as an optional failure.
+fn knn_f64_error(r: Result<f64, KnnError>) -> Option<KnnError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Result of a boolean k-NN call as an optional failure.
+fn knn_bool_error(r: Result<bool, KnnError>) -> Option<KnnError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Result of a prediction-list call as an optional failure.
+fn knn_preds_error(r: Result<Vec<bool>, KnnError>) -> Option<KnnError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Integer mixer for deterministic pseudo-random uniform values:
+/// two affine steps modulo 2^32 separated by xorshifts (no lattice aliasing with parity).
+fn knn_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// Deterministic two-class overlapping points: label = (i is even), features centered at
+/// +0.75 or -0.75 and spread uniformly with `spread` around the center.
+fn knn_dataset(start: u64, n: u64, spread: f64) -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let label = i % 2 == 0
+        let u1 = knn_hash32(i).to_f64() / 4294967296.0
+        let u2 = knn_hash32(i + 100003).to_f64() / 4294967296.0
+        let c: f64 = if label { 0.75 } else { -0.75 }
+        pts.push(Sample {
+            x1: c + spread * (2.0 * u1 - 1.0)
+            x2: c + spread * (2.0 * u2 - 1.0)
+            label
+        })
+    }
+    pts
+}
+
+/// Two cleanly separated clusters around (2, 2) for true and (-2, -2) for false.
+fn cluster_dataset(start: u64, n: u64) -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let label = i % 2 == 0
+        let base: f64 = if label { 2.0 } else { -2.0 }
+        let dx1 = ((i * 7) % 5).to_f64() * 0.05 - 0.1
+        let dx2 = ((i * 11) % 5).to_f64() * 0.05 - 0.1
+        pts.push(Sample { x1: base + dx1, x2: base + dx2, label })
+    }
+    pts
+}
+
+@tag("unit")
+test "squared distance and distance match the 3-4-5 triangle" {
+    let a = Sample { x1: 0.0, x2: 0.0, label: true }
+    let b = Sample { x1: 3.0, x2: 4.0, label: false }
+    assert squared_distance(a, b)? == 25.0
+    assert distance(a, b)? == 5.0
+    assert squared_distance(a, a)? == 0.0
+    assert distance(a, a)? == 0.0
+}
+
+@tag("unit")
+test "k=1 returns the nearest neighbor and breaks distance ties by lower index" {
+    let q = Sample { x1: 0.0, x2: 0.0, label: false }
+    let false_first: Vec<Sample> = [
+        Sample { x1: 1.0, x2: 0.0, label: false },
+        Sample { x1: -1.0, x2: 0.0, label: true },
+    ]
+    let true_first: Vec<Sample> = [
+        Sample { x1: -1.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+    ]
+    assert predict(false_first, q, 1)? == false
+    assert predict(true_first, q, 1)? == true
+}
+
+@tag("unit")
+test "odd k uses majority vote and an even-k vote tie takes the nearest label" {
+    let q = Sample { x1: 0.0, x2: 0.0, label: false }
+    let train: Vec<Sample> = [
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 0.0, x2: 1.0, label: true },
+        Sample { x1: -1.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: -1.0, label: false },
+        Sample { x1: 2.0, x2: 0.0, label: false },
+    ]
+    assert predict(train, q, 3)? == true
+    assert predict(train, q, 5)? == false
+    assert predict(train, q, 4)? == true
+}
+
+@tag("unit")
+test "accuracy and predict_all match hand computation" {
+    let train: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 1.0, label: true },
+        Sample { x1: 2.0, x2: 1.0, label: true },
+        Sample { x1: 2.0, x2: -1.0, label: false },
+        Sample { x1: 0.0, x2: -1.0, label: false },
+    ]
+    let queries: Vec<Sample> = [
+        Sample { x1: 0.2, x2: 0.9, label: true },
+        Sample { x1: 1.9, x2: -0.8, label: false },
+        Sample { x1: 1.0, x2: 0.9, label: false },
+    ]
+    let preds = predict_all(train, queries, 1)?
+    assert preds.len() == 3
+    assert preds[0] && !preds[1] && preds[2]
+    assert near_knn(accuracy(train, queries, 1)?, 0.6666666666666666, 1e-15)
+    assert near_knn(accuracy(train, queries, 3)?, 0.6666666666666666, 1e-15)
+}
+
+@tag("unit")
+test "k equal to the training size uses the global majority label" {
+    let train: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 0.0, label: false },
+        Sample { x1: 3.0, x2: 0.0, label: false },
+        Sample { x1: 4.0, x2: 0.0, label: false },
+    ]
+    let queries: Vec<Sample> = [
+        Sample { x1: 100.0, x2: 100.0, label: true },
+        Sample { x1: -100.0, x2: -100.0, label: false },
+    ]
+    let preds = predict_all(train, queries, 5)?
+    assert !preds[0] && !preds[1]
+}
+
+@tag("unit")
+test "empty training or query input is refused" {
+    let empty: Vec<Sample> = []
+    let one: Vec<Sample> = [Sample { x1: 0.0, x2: 0.0, label: true }]
+    let q = one[0]
+    assert knn_bool_error(try predict(empty, q, 1)) == .Some(KnnError.Empty)
+    assert knn_preds_error(try predict_all(empty, one, 1)) == .Some(KnnError.Empty)
+    assert knn_f64_error(try accuracy(empty, one, 1)) == .Some(KnnError.Empty)
+    assert knn_preds_error(try predict_all(one, empty, 1)) == .Some(KnnError.Empty)
+    assert knn_f64_error(try accuracy(one, empty, 1)) == .Some(KnnError.Empty)
+}
+
+@tag("unit")
+test "k of zero or larger than the training set is refused" {
+    let train = knn_dataset(0, 5, 1.0)
+    let q = Sample { x1: 0.0, x2: 0.0, label: true }
+    assert knn_bool_error(try predict(train, q, 0)) == .Some(KnnError.BadK)
+    assert knn_bool_error(try predict(train, q, 6)) == .Some(KnnError.BadK)
+    assert knn_preds_error(try predict_all(train, [q], 0)) == .Some(KnnError.BadK)
+    assert knn_f64_error(try accuracy(train, [q], 6)) == .Some(KnnError.BadK)
+}
+
+@tag("unit")
+test "non-finite coordinates and overflowing distances are refused" {
+    let q = Sample { x1: 0.0, x2: 0.0, label: true }
+    let nan_q = Sample { x1: std.f64.NAN, x2: 0.0, label: true }
+    let nan_train: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: true },
+        Sample { x1: std.f64.NAN, x2: 0.0, label: false },
+    ]
+    let huge: Vec<Sample> = [Sample { x1: 1e308, x2: 0.0, label: true }]
+    let far = Sample { x1: -1e308, x2: 0.0, label: false }
+    assert knn_f64_error(try squared_distance(q, nan_q)) == .Some(KnnError.NotFinite)
+    assert knn_f64_error(try distance(q, nan_q)) == .Some(KnnError.NotFinite)
+    assert knn_f64_error(try squared_distance(huge[0], far)) == .Some(KnnError.NotFinite)
+    assert knn_bool_error(try predict(nan_train, q, 1)) == .Some(KnnError.NotFinite)
+    assert knn_bool_error(try predict(huge, far, 1)) == .Some(KnnError.NotFinite)
+    assert knn_bool_error(try predict([q], nan_q, 1)) == .Some(KnnError.NotFinite)
+    assert knn_f64_error(try accuracy([q], [nan_q], 1)) == .Some(KnnError.NotFinite)
+}
+
+@tag("comprehensive")
+test "k=1 memorizes XOR while k=3 fails on the same four points" {
+    let xor: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 1.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 1.0, label: false },
+    ]
+    assert accuracy(xor, xor, 1)? == 1.0
+    assert accuracy(xor, xor, 3)? == 0.0
+}
+
+@tag("comprehensive")
+test "cleanly separated clusters stay fully accurate for k=1, 3 and 5" {
+    let train = cluster_dataset(0, 40)
+    let queries = cluster_dataset(100, 20)
+    assert accuracy(train, queries, 1)? == 1.0
+    assert accuracy(train, queries, 3)? == 1.0
+    assert accuracy(train, queries, 5)? == 1.0
+}
+
+@tag("comprehensive")
+test "predictions do not depend on training order when there are no ties" {
+    let train = knn_dataset(0, 120, 1.4)
+    let queries = knn_dataset(120, 40, 1.4)
+    let reversed = Vec.with_capacity<Sample>(120)
+    for i in 0..120 {
+        reversed.push(train[119 - i])
+    }
+    let p1 = predict_all(train, queries, 5)?
+    let p2 = predict_all(reversed, queries, 5)?
+    assert p1.len() == p2.len()
+    for i in 0..p1.len() {
+        assert p1[i] == p2[i]
+    }
+}
+
+@tag("comprehensive")
+test "holdout accuracy matches reference values across k" {
+    let data = knn_dataset(0, 300, 1.4)
+    let train = data.slice(0, 200)
+    let queries = data.slice(200, 300)
+    assert near_knn(accuracy(train, queries, 1)?, 0.90, 1e-12)
+    assert near_knn(accuracy(train, queries, 3)?, 0.91, 1e-12)
+    assert near_knn(accuracy(train, queries, 5)?, 0.91, 1e-12)
+    assert near_knn(accuracy(train, queries, 7)?, 0.89, 1e-12)
+    assert near_knn(accuracy(train, queries, 9)?, 0.89, 1e-12)
+    let preds = predict_all(train, queries, 5)?
+    assert preds.len() == 100
+    let positive_count: u64 = 0
+    for i in 0..preds.len() {
+        if preds[i] { positive_count += 1 }
+    }
+    assert positive_count == 51
+    assert preds[0] == predict(train, queries[0], 5)?
+}

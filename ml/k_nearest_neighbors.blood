@@ -1,0 +1,122 @@
+/// k-nearest-neighbours classification on two features (brute-force search).
+///
+/// For a query x every training point gets the squared Euclidean distance
+///   d^2(a, x) = (a.x1 - x.x1)^2 + (a.x2 - x.x2)^2,
+/// which orders points exactly like the Euclidean distance without a square root.
+/// The k nearest training points vote on the label. Distance ties are broken by the lower
+/// training index; a tie in the vote (possible only for even k) takes the label of the
+/// nearest neighbour. Following Hastie et al. (2009, Section 13.3), the rule is
+/// memory-based: there is no fitted model.
+///
+/// References: T. M. Cover and P. E. Hart, "Nearest neighbor pattern classification",
+/// IEEE Transactions on Information Theory 13(1), 21-27, 1967, DOI: 10.1109/TIT.1967.1053964;
+/// E. Fix and J. L. Hodges, "Discriminatory Analysis. Nonparametric Discrimination:
+/// Consistency Properties", Report 4, USAF School of Aviation Medicine, 1951 (reprinted in
+/// International Statistical Review 57(3), 1989, DOI: 10.2307/1403797);
+/// T. Hastie, R. Tibshirani, J. Friedman, The Elements of Statistical Learning, 2nd ed.,
+/// Springer 2009, Sections 2.3.2 and 13.3, DOI: 10.1007/978-0-387-84858-7.
+namespace ml
+
+/// Reasons k-nearest-neighbours cannot compute an answer.
+@derive(Copy, Eq, Show)
+pub enum KnnError {
+    /// The training set or the query slice is empty.
+    Empty
+    /// `k == 0` or `k` is larger than the training set.
+    BadK
+    /// A coordinate or a distance is NaN or infinite.
+    NotFinite
+}
+
+/// Squared Euclidean distance between two samples.
+pub fn squared_distance(a: Sample, b: Sample) -> f64 fails { KnnError } {
+    let dx = a.x1 - b.x1
+    let dy = a.x2 - b.x2
+    let d = dx * dx + dy * dy
+    if !std.f64.is_finite(d) { fail .NotFinite }
+    d
+}
+
+/// Euclidean distance between two samples: sqrt(squared_distance(a, b)).
+pub fn distance(a: Sample, b: Sample) -> f64 fails { KnnError } {
+    std.f64.sqrt(squared_distance(a, b)?)
+}
+
+/// A neighbour candidate with its squared distance and original training index.
+@derive(Copy)
+priv struct Neighbor {
+    dist: f64
+    index: u64
+    label: bool
+}
+
+/// Validate the training set and k once per call.
+priv fn validate_train(train: [Sample], k: u64) fails { KnnError } {
+    if train.len() == 0 { fail .Empty }
+    if k == 0 || k > train.len() { fail .BadK }
+    for s in train {
+        if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
+    }
+}
+
+/// Predict one query, assuming the training set and k were validated.
+priv fn predict_validated(train: [Sample], query: Sample, k: u64) -> bool fails { KnnError } {
+    let neighbors = Vec.with_capacity<Neighbor>(train.len())
+    for i in 0..train.len() {
+        neighbors.push(Neighbor {
+            dist: squared_distance(train[i], query)?
+            index: i
+            label: train[i].label
+        })
+    }
+    neighbors.sort_by { a, b =>
+        if a.dist < b.dist {
+            .Less
+        } else if a.dist > b.dist {
+            .Greater
+        } else {
+            a.index.cmp(b.index)
+        }
+    }
+    let votes_true: u64 = 0
+    let votes_false: u64 = 0
+    for i in 0..k {
+        if neighbors[i].label { votes_true += 1 } else { votes_false += 1 }
+    }
+    if votes_true > votes_false {
+        true
+    } else if votes_false > votes_true {
+        false
+    } else {
+        neighbors[0].label
+    }
+}
+
+/// Majority label among the k nearest training samples of `query`.
+pub fn predict(train: [Sample], query: Sample, k: u64) -> bool fails { KnnError } {
+    validate_train(train, k)?
+    predict_validated(train, query, k)?
+}
+
+/// Predict every query, validating the training set once.
+pub fn predict_all(train: [Sample], queries: [Sample], k: u64) -> Vec<bool> fails { KnnError } {
+    if queries.len() == 0 { fail .Empty }
+    validate_train(train, k)?
+    let out = Vec.with_capacity<bool>(queries.len())
+    for i in 0..queries.len() {
+        out.push(predict_validated(train, queries[i], k)?)
+    }
+    out
+}
+
+/// Fraction of labelled `queries` whose label matches the k-NN prediction.
+pub fn accuracy(train: [Sample], queries: [Sample], k: u64) -> f64 fails { KnnError } {
+    if queries.len() == 0 { fail .Empty }
+    validate_train(train, k)?
+    let correct: u64 = 0
+    for i in 0..queries.len() {
+        let predicted = predict_validated(train, queries[i], k)?
+        if predicted == queries[i].label { correct += 1 }
+    }
+    correct.to_f64() / queries.len().to_f64()
+}

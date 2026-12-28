@@ -32,15 +32,16 @@ Machine (2026-12-28): Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, W
 | 1 | Linear regression, batch gradient descent (100k points x 200 epochs) | 34.7 ms (1.1x) | 32.0 ms (1.0x) | 471.2 ms (14.7x) | 2315.3 ms (72.3x) | `w`, `b`, `mse` identical | [Report 1](docs/results/linear-regression.md) |
 | 2 | Descriptive statistics and regression metrics (8 quantities, 1,024,000 points) | 76.2 ms (1.2x) | 65.9 ms (1.0x) | 62.8 ms (1.0x) | 1649.0 ms (26.3x) | 8 fields within `2.2e-16` | [Report 2](docs/results/descriptive-statistics.md) |
 | 3 | Binary logistic regression (2 features, 20k points x 100 epochs) | 31.7 ms (1.3x) | 24.0 ms (1.0x) | 109.0 ms (4.6x) | 1028.9 ms (43.0x) | 5 fields within `4.4e-16` | [Report 3](docs/results/logistic-regression.md) |
+| 4 | k-nearest neighbours (2,400 train / 600 queries, k = 5) | 132.3 ms (1.3x) | 188.5 ms (1.8x) | 105.2 ms (1.0x) | 840.8 ms (8.0x) | `accuracy`, `predicted_true` identical | [Report 4](docs/results/k-nearest-neighbors.md) |
 
-Run-to-run variance is a few percent: in an earlier run of Report 1 on the same machine Blood and C were level (29.4 ms vs 29.7 ms). Slowdowns are relative to the fastest median in each row: in row 2 NumPy (62.8 ms), C (65.9 ms, 1.05x) and Blood (76.2 ms, 1.21x) are all near native speed, while pure Python is 26x slower. In row 3, C is fastest (24.0 ms), Blood follows at 1.32x (31.7 ms), NumPy at 4.55x (109.0 ms), and pure Python at 43x (1028.9 ms). Treat small differences as noise, not a ranking.
+Run-to-run variance is a few percent: in an earlier run of Report 1 on the same machine Blood and C were level (29.4 ms vs 29.7 ms). Slowdowns are relative to the fastest median in each row: in row 2 NumPy (62.8 ms), C (65.9 ms, 1.05x) and Blood (76.2 ms, 1.21x) are all near native speed, while pure Python is 26x slower. In row 3, C is fastest (24.0 ms), Blood follows at 1.32x (31.7 ms), NumPy at 4.55x (109.0 ms), and pure Python at 43x (1028.9 ms). In row 4, NumPy is fastest (105.2 ms), Blood follows at 1.26x (132.3 ms), the C baseline is 1.79x (188.5 ms) because its qsort comparator is called through a function pointer, and pure Python is 8x slower (840.8 ms). Treat small differences as noise, not a ranking.
 
 ![MSE per epoch for batch gradient descent](docs/results/figures/linear_regression_loss.png)
 
 ## Verification at a glance
 
-- **44 Blood tests**: 29 `@tag("unit")`, 12 `@tag("comprehensive")`, and 3 `@tag("integration")` (noisy train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
-- All 44 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
+- **57 Blood tests**: 37 `@tag("unit")`, 16 `@tag("comprehensive")`, and 4 `@tag("integration")` (noisy train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
+- All 57 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
 - Cross-language parity: every reported output field agrees across Blood, C, Python, and NumPy within `1e-12` (the largest observed spread is `4.4e-16`).
 - CI workflow in `.github/workflows/ci.yml`: Linux is blocking and Windows (experimental Blood support) runs with `continue-on-error`; macOS checks live in `.github/workflows/ci-macos.yml` (weekly and manual) because GitHub's arm64 macOS runners can be unavailable for long periods.
 
@@ -81,6 +82,8 @@ python scripts\compare.py descriptive_stats --runs 5
 python scripts\plot_descriptive_stats.py
 python scripts\compare.py logistic_regression --runs 5
 python scripts\plot_logistic_regression.py
+python scripts\compare.py k_nearest_neighbors --runs 5
+python scripts\plot_k_nearest_neighbors.py
 ```
 
 ```sh
@@ -94,6 +97,8 @@ python scripts/compare.py descriptive_stats --runs 5
 python scripts/plot_descriptive_stats.py
 python scripts/compare.py logistic_regression --runs 5
 python scripts/plot_logistic_regression.py
+python scripts/compare.py k_nearest_neighbors --runs 5
+python scripts/plot_k_nearest_neighbors.py
 ```
 
 ## Documentation
@@ -106,6 +111,7 @@ python scripts/plot_logistic_regression.py
 - [docs/results/linear-regression.md](docs/results/linear-regression.md) — Report 1: linear regression, with plots
 - [docs/results/descriptive-statistics.md](docs/results/descriptive-statistics.md) — Report 2: descriptive statistics and regression metrics
 - [docs/results/logistic-regression.md](docs/results/logistic-regression.md) — Report 3: binary logistic regression with gradient descent
+- [docs/results/k-nearest-neighbors.md](docs/results/k-nearest-neighbors.md) — Report 4: k-nearest-neighbours classification
 - [CONTRIBUTING.md](CONTRIBUTING.md) — how to add an algorithm or report an issue
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community expectations
 - [CHANGELOG.md](CHANGELOG.md) — version history

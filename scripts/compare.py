@@ -8,6 +8,7 @@ Usage:
     python scripts/compare.py linear_regression --runs 5
     python scripts/compare.py descriptive_stats --runs 5
     python scripts/compare.py logistic_regression --runs 5
+    python scripts/compare.py k_nearest_neighbors --runs 5
 
 Every implementation prints one line of `key=value` tokens (at least `fit_ns`). Only the
 timed region inside each program is measured; process startup, dataset construction and
@@ -58,6 +59,16 @@ BENCHMARKS = {
         ],
         "table_fields": ["w1", "log_loss", "accuracy"],
         "parity_fields": ["w1", "w2", "b", "log_loss", "accuracy"],
+    },
+    "k_nearest_neighbors": {
+        "implementations": [
+            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/k_nearest_neighbors_blood{EXE}")]),
+            ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/k_nearest_neighbors_c{EXE}")]),
+            ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/k_nearest_neighbors_numpy.py")]),
+            ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/k_nearest_neighbors.py")]),
+        ],
+        "table_fields": ["accuracy", "predicted_true"],
+        "parity_fields": ["accuracy", "predicted_true"],
     },
 }
 

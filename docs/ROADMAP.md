@@ -8,8 +8,8 @@ Each step is one algorithm implemented from scratch in `ml/`, with tests, a Bloo
 | 1 | Simple linear regression: closed form and gradient descent | stateful `loop`, `fails`, error enums, numerical tests | C, Python, NumPy | done |
 | 2 | Descriptive statistics and metrics: mean, variance, covariance, correlation, MSE, MAE, R² | slices, stable summation (Kahan), generics | C, Python, NumPy | done |
 | 3 | Binary logistic regression: sigmoid, cross-entropy, accuracy | `std.f64.exp`, `Option`, structured data | C, Python, NumPy | done |
-| 4 | k-nearest neighbours | sorting, distances, tie handling | C, Python, NumPy | next |
-| 5 | k-means clustering (Lloyd with a fixed seed) | `std.rand.seeded`, vector data; later compare with Blood's own `pkg/kmeans` | C, Python, NumPy | planned |
+| 4 | k-nearest neighbours | sorting, distances, tie handling | C, Python, NumPy | done |
+| 5 | k-means clustering (Lloyd with a fixed seed) | `std.rand.seeded`, vector data; later compare with Blood's own `pkg/kmeans` | C, Python, NumPy | next |
 | 6 | Decision tree (ID3 or CART) | recursive enums, `Vec`, `Box` | C, Python, NumPy | planned |
 | 7 | Naive Bayes | `Map`, counts, log-probabilities | C, Python, NumPy | planned |
 | 8 | Principal component analysis (PCA) with power iteration | numerical linear algebra, convergence and accuracy | C, Python, NumPy | planned |

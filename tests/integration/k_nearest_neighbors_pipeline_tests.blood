@@ -1,0 +1,50 @@
+/// Integration test for k-nearest neighbours: train/test split on 300 deterministic
+/// overlapping points, accuracy across several k values, and agreement between the
+/// single-query and batch prediction APIs.
+namespace tests.integration
+
+fn near_knn_pipeline(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// Deterministic integer mixer for uniform values (affine steps modulo 2^32 with xorshifts).
+fn knn_hash32_pipeline(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// 300 deterministic overlapping two-class points with spread 1.4 around centers +/-0.75.
+fn knn_pipeline_dataset() -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(300)
+    for i in 0..300 {
+        let label = i % 2 == 0
+        let u1 = knn_hash32_pipeline(i).to_f64() / 4294967296.0
+        let u2 = knn_hash32_pipeline(i + 100003).to_f64() / 4294967296.0
+        let c: f64 = if label { 0.75 } else { -0.75 }
+        pts.push(ml.Sample { x1: c + 1.4 * (2.0 * u1 - 1.0), x2: c + 1.4 * (2.0 * u2 - 1.0), label })
+    }
+    pts
+}
+
+@tag("integration")
+test "k-NN pipeline: train/test split and accuracy across k" {
+    let data = knn_pipeline_dataset()
+    let train = data.slice(0, 200)
+    let queries = data.slice(200, 300)
+
+    assert near_knn_pipeline(ml.accuracy(train, queries, 1)?, 0.90, 1e-12)
+    assert near_knn_pipeline(ml.accuracy(train, queries, 3)?, 0.91, 1e-12)
+    assert near_knn_pipeline(ml.accuracy(train, queries, 5)?, 0.91, 1e-12)
+    assert ml.accuracy(train, queries, 5)? > 0.85
+
+    let preds = ml.predict_all(train, queries, 5)?
+    assert preds.len() == 100
+    let positive_count: u64 = 0
+    for i in 0..preds.len() {
+        if preds[i] { positive_count += 1 }
+    }
+    assert positive_count == 51
+    assert preds[0] == ml.predict(train, queries[0], 5)?
+}

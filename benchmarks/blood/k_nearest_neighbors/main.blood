@@ -1,0 +1,53 @@
+/// Timed benchmark: brute-force k-nearest-neighbours classification (k = 5).
+/// Dataset: 2,400 training points and 600 query points generated deterministically from an
+/// integer mixer; label = (i is even), features centered at +0.75 or -0.75 with uniform
+/// spread 1.4 around the center. No model is fitted: the timed region predicts all 600
+/// queries (`fit_ns` is the timed query batch, kept under this key for compare.py).
+/// Output is one `key=value` line that scripts/compare.py parses.
+namespace bench.k_nearest_neighbors
+
+const N_TRAIN: u64 = 2400
+const N_QUERY: u64 = 600
+const K: u64 = 5
+const SPREAD: f64 = 1.4
+
+fn hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+fn make_data(start: u64, n: u64) -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let label = i % 2 == 0
+        let u1 = hash32(i).to_f64() / 4294967296.0
+        let u2 = hash32(i + 100003).to_f64() / 4294967296.0
+        let c: f64 = if label { 0.75 } else { -0.75 }
+        pts.push(ml.Sample {
+            x1: c + SPREAD * (2.0 * u1 - 1.0)
+            x2: c + SPREAD * (2.0 * u2 - 1.0)
+            label
+        })
+    }
+    pts
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, ml.KnnError } {
+    let train = make_data(0, N_TRAIN)
+    let queries = make_data(N_TRAIN, N_QUERY)
+    let t0 = std.perf.now_ns()
+    let preds = ml.predict_all(train, queries, K)?
+    let t1 = std.perf.now_ns()
+    let predicted_true: u64 = 0
+    let correct: u64 = 0
+    for i in 0..preds.len() {
+        if preds[i] { predicted_true += 1 }
+        if preds[i] == queries[i].label { correct += 1 }
+    }
+    let accuracy = correct.to_f64() / N_QUERY.to_f64()
+    let msg = "lang=blood n_train=$N_TRAIN n_query=$N_QUERY k=$K accuracy=$accuracy predicted_true=$predicted_true fit_ns=${t1 - t0}\n"
+    std.sys.Stdio.write_out(msg)?
+}
