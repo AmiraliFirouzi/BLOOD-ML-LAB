@@ -49,7 +49,9 @@ jobs:
           python scripts/plot_linear_regression.py
 
   macos:
+    # GitHub's macOS arm64 hosted runners can hit capacity limits; keep this job visible but non-blocking.
     runs-on: macos-latest
+    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Blood

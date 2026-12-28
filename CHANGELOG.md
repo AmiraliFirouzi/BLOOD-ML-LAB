@@ -12,6 +12,6 @@ All notable changes to BLOOD ML LAB are documented here. Format follows Keep a C
 - `scripts/compare.py` comparison harness with Markdown table, parity check, and JSON output; `scripts/plot_linear_regression.py` generating three figures in `docs/results/figures/`.
 - Report 1: simple linear regression with results, figures, limitations, and reproduction commands (`docs/results/linear-regression.md`).
 - Reproducible setup scripts and documentation for Windows, Linux, and macOS (`scripts/env.ps1`, `scripts/env.sh`, `docs/SETUP.md`).
-- Three-OS CI workflow (`.github/workflows/ci.yml`): Linux and macOS blocking, Windows experimental.
+- Three-OS CI workflow (`.github/workflows/ci.yml`): Linux blocking; macOS (runner capacity) and Windows (experimental) non-blocking. Actions are pinned to full commit SHAs.
 - Project charter and methodology (`docs/PROJECT.md`), roadmap (`docs/ROADMAP.md`), environment notes (`docs/notes/`), contributing guide, code of conduct, security policy, citation metadata, MIT license, and repository banner.
 - GitHub Actions in CI pinned to full commit SHAs, with the reviewed versions recorded in comments.
