@@ -1,44 +1,44 @@
-# فهرست ثبت‌شدهٔ تست‌ها
+# Registered Test Inventory
 
-آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۲۸، Blood 0.0.25
+Last updated: 2026-12-28, Blood 0.0.25
 
-این سند مرجع رسمی تست‌های پروژه است. هر تست تازه باید همین‌جا ثبت شود و نام آن دقیقاً با خروجی `blood test --list` یکی باشد. سه سطح داریم: `unit` (تکی)، `comprehensive` (جامع) و `integration` (یکپارچگی). قواعد کامل در بخش ۵ از [PROJECT.md](PROJECT.md) آمده است.
+This is the official registry of project tests. Every new test must be registered here, and its name must exactly match the output of `blood test --list`. There are three levels: `unit`, `comprehensive`, and `integration`. Full rules are in Section 5 of [PROJECT.md](PROJECT.md).
 
-## خلاصهٔ وضعیت
+## Status summary
 
-| سطح | تعداد | دستور اجرا | وضعیت |
+| Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| تکی (`unit`) | ۶ | `blood test --tag unit` | همه پاس |
-| جامع (`comprehensive`) | ۳ | `blood test --tag comprehensive` | همه پاس |
-| یکپارچگی (`integration`) | ۱ | `blood test --tag integration` | پاس |
-| کل | ۱۰ | `blood test` و `blood test --engine vm` | ۱۰ از ۱۰ در هر دو حالت، `blood lint` صفر هشدار |
+| Unit (`unit`) | 6 | `blood test --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 3 | `blood test --tag comprehensive` | all pass |
+| Integration (`integration`) | 1 | `blood test --tag integration` | pass |
+| Total | 10 | `blood test` and `blood test --engine vm` | 10 of 10 in both modes; `blood lint` reports 0 findings |
 
-## رگرسیون خطی (`LR`)
+## Linear regression (`LR`)
 
-فایل تست‌های تکی و جامع: `ml/linear_regression_tests.blood`
+Test files for unit and comprehensive levels: `ml/linear_regression_tests.blood`
 
-| شناسه | نام تست | سطح | چه چیزی را تضمین می‌کند |
+| ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
-| LR-U1 | `closed form recovers y = 2x + 1` | unit | جواب بسته روی پنج نقطهٔ بدون نویز دقیقاً `w = 2` و `b = 1` می‌دهد و `predict(10) = 21` است (تلورانس `1e-12`). |
-| LR-U2 | `closed form matches hand-computed least squares` | unit | جواب بسته روی چهار نقطه با جواب دستی `w = 0.8` و `b = 1.5` یکی است و `predict(5) = 5.5` می‌شود. |
-| LR-U3 | `mse is zero on a perfect fit and exact on the zero model` | unit | `mse` روی برازش کامل صفر است، روی مدل صفر روی دادهٔ `y = 2x + 1` دقیقاً ۳۳ می‌شود و روی برش خالی صفر برمی‌گرداند. |
-| LR-U4 | `empty data is refused by both fitters` | unit | هر دو تابع برازش روی دادهٔ خالی خطای `FitError.Empty` می‌دهند. |
-| LR-U5 | `bad options are refused` | unit | گرادیان نزولی برای `epochs = 0`، نرخ صفر، نرخ منفی و نرخ `NaN` خطای `FitError.BadOption` می‌دهد. |
-| LR-U6 | `overflowing descent is reported, not returned` | unit | با نرخ `1e308` و ۱۰ دور، خطای `FitError.Overflow` برمی‌گردد و مدل نامعتبر تحویل داده نمی‌شود. |
-| LR-C1 | `gradient descent converges to the closed form on clean data` | comprehensive | گرادیان نزولی (۲۰۰۰ دور، نرخ `0.05`) روی دادهٔ تمیز به جواب بسته و به `w = 2` و `b = 1` تا تلورانس `1e-6` می‌رسد. |
-| LR-C2 | `gradient descent converges to the closed form on noisy data` | comprehensive | روی دادهٔ نویزی چهارنقطه‌ای (۵۰۰۰ دور، نرخ `0.05`) به جواب بستهٔ `w = 0.8` و `b = 1.5` تا تلورانس `1e-6` می‌رسد. |
-| LR-C3 | `constant x is degenerate for the closed form but predictable by descent` | comprehensive | برای `x` ثابت، جواب بسته خطای `FitError.Degenerate` می‌دهد ولی گرادیان نزولی میانگین `y` را پیش‌بینی می‌کند (تلورانس `1e-6`). |
+| LR-U1 | `closed form recovers y = 2x + 1` | unit | The closed form on five noiseless points returns exactly `w = 2` and `b = 1`, and `predict(10) = 21` (tolerance `1e-12`). |
+| LR-U2 | `closed form matches hand-computed least squares` | unit | The closed form on four points matches the hand-computed `w = 0.8` and `b = 1.5`, and `predict(5) = 5.5`. |
+| LR-U3 | `mse is zero on a perfect fit and exact on the zero model` | unit | `mse` is zero on a perfect fit, exactly 33 on the zero model for `y = 2x + 1`, and zero on an empty slice. |
+| LR-U4 | `empty data is refused by both fitters` | unit | Both fitters return `FitError.Empty` for empty data. |
+| LR-U5 | `bad options are refused` | unit | Gradient descent returns `FitError.BadOption` for `epochs = 0`, zero rate, negative rate, and `NaN` rate. |
+| LR-U6 | `overflowing descent is reported, not returned` | unit | With rate `1e308` and 10 epochs, `FitError.Overflow` is returned instead of an invalid model. |
+| LR-C1 | `gradient descent converges to the closed form on clean data` | comprehensive | Gradient descent (2000 epochs, rate `0.05`) on clean data matches the closed form and reaches `w = 2`, `b = 1` within `1e-6`. |
+| LR-C2 | `gradient descent converges to the closed form on noisy data` | comprehensive | On four noisy points (5000 epochs, rate `0.05`) it matches the closed-form `w = 0.8`, `b = 1.5` within `1e-6`. |
+| LR-C3 | `constant x is degenerate for the closed form but predictable by descent` | comprehensive | For constant `x`, the closed form returns `FitError.Degenerate`, while gradient descent predicts the mean of `y` (tolerance `1e-6`). |
 
-فایل تست یکپارچگی: `tests/integration/linear_regression_pipeline_tests.blood`
+Integration test file: `tests/integration/linear_regression_pipeline_tests.blood`
 
-| شناسه | نام تست | سطح | چه چیزی را تضمین می‌کند |
+| ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
-| LR-I1 | `train/test pipeline: closed form and descent generalize to the held-out slice` | integration | روی ۲۰۰ نقطهٔ نویزی قطعی با تقسیم ۱۴۰ آموزش و ۶۰ آزمون: جواب بسته `w = 2.002853644136363` و `b = 1.4997989328901622` می‌دهد، گرادیان نزولی (۳۰۰۰ دور، نرخ `0.5`) تا `1e-6` با آن یکی می‌شود، `mse` آموزش `0.008978236324531342` و `mse` آزمون `0.009142985041602781` است و شکاف تعمیم کمتر از `0.001` می‌ماند. |
+| LR-I1 | `train/test pipeline: closed form and descent generalize to the held-out slice` | integration | On 200 deterministic noisy points split 140 train / 60 test: the closed form returns `w = 2.002853644136363` and `b = 1.4997989328901622`, gradient descent (3000 epochs, rate `0.5`) agrees within `1e-6`, train `mse = 0.008978236324531342`, test `mse = 0.009142985041602781`, and the generalization gap stays below `0.001`. |
 
-## نحوهٔ افزودن تست تازه
+## How to register a new test
 
-۱. تست را در فایل `*_tests.blood` همان الگوریتم (یا `tests/integration/` برای یکپارچگی) بنویس و بالای آن برچسب بگذار: `@tag("unit")`، `@tag("comprehensive")` یا `@tag("integration")`.
-۲. شناسه‌ای با پیشوند اختصار الگوریتم و شمارهٔ بعدی انتخاب کن (مثلاً `LR-U7`).
-۳. ردیف آن را با نام دقیق تست در جدول همین سند اضافه کن.
-۴. دستور `blood test --list` را اجرا کن و مطمئن شو نام تست در فهرست آمده است.
-۵. دستورهای `blood test`، `blood test --engine vm` و `blood lint` را اجرا کن و وضعیت را در همین سند به‌روز کن.
+1. Write the test in the `*_tests.blood` file of the algorithm (or in `tests/integration/` for integration) and tag it above the `test` block: `@tag("unit")`, `@tag("comprehensive")`, or `@tag("integration")`.
+2. Choose the next ID with the algorithm prefix (for example `LR-U7`).
+3. Add its row with the exact test name to the table in this document.
+4. Run `blood test --list` and confirm the test name appears in the list.
+5. Run `blood test`, `blood test --engine vm`, and `blood lint`, and update the status in this document.

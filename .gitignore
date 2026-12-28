@@ -1,3 +1,6 @@
+# Private maintainer notes (never part of the public repository)
+.internal/
+
 # Build outputs
 target/
 *.exe

@@ -1,183 +1,185 @@
-# قوانین و ساختار پروژه
+# Project Charter and Methodology
 
-نسخهٔ ۰.۲، ۲۸ دسامبر ۲۰۲۶
+Version 0.2, 2026-12-28
 
-این سند تعیین می‌کند در «آزمایشگاه ML بلاد» چه چیزهایی ساخته می‌شود، چگونه ساخته می‌شود و چه وقت یک کار تمام‌شده حساب می‌شود. هر تصمیم تازه باید همین‌جا ثبت شود تا کد و مستندات از هم جدا نیفتند.
+This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
-## ۱. هدف و فلسفه
+## 1. Purpose and scope
 
-- الگوریتم‌های یادگیری ماشین را از صفر و با زبان Blood پیاده‌سازی می‌کنیم؛ از ساده‌ترین تا پیچیده‌ترین.
-- هر الگوریتم را با چند زبان دیگر روی یک مسئلهٔ یکسان اجرا می‌کنیم تا ببینیم Blood کجا می‌درخشد و کجا دردسر دارد.
-- یافته‌ها را منتشر می‌کنیم؛ هم نتیجه‌های خوب را، هم خطاها و تغییرات API زبان را.
+- Implement machine-learning algorithms from scratch in Blood, from the simplest to the most complex.
+- Run each algorithm against several other languages on the same problem to see where Blood excels and where it is painful.
+- Publish the findings: both the good results and the failures, API changes, and pitfalls.
 
-آنچه در این پروژه نیست:
+What this project is not:
 
-- کتابخانهٔ تولیدی یا جایگزین NumPy و PyTorch.
-- ادعای دقت یا سرعت کلی بر اساس یک بنچمارک کوچک.
-- کد الگوریتمی که به FFI، کتابخانهٔ بیرونی یا کپابیلیتی‌های سیستمی وابسته باشد. الگوریتم‌ها در `ml/` فقط از `std` استفاده می‌کنند.
+- A production library or a replacement for NumPy or PyTorch.
+- A claim about general accuracy or speed based on a single micro-benchmark.
+- Algorithm code that depends on FFI, external libraries, or OS capabilities. Everything in `ml/` uses only `std`.
 
-## ۲. تصمیم‌های ثبت‌شده
+## 2. Registered decisions
 
-| موضوع | تصمیم |
+| Topic | Decision |
 | --- | --- |
-| نسخهٔ Blood | `0.0.25`، پین‌شده در `workspace.blood` با `toolchain: "0.0.25"` |
-| کد و کامنت کد | انگلیسی |
-| مستندات اصلی | فارسی؛ `README.md` انگلیسی برای مخاطب گیت‌هاب و `README.fa.md` فارسی |
-| کتابخانهٔ الگوریتم‌ها | یک پکیج Blood به نام `ml` در پوشهٔ `ml/` |
-| بنچمارک Blood | هر بنچمارک یک پکیج جدا در `benchmarks/blood/<name>/` با نام `bench.<name>` |
-| تست یکپارچگی | پکیج جدا در `tests/integration/` وابسته به `ml` |
-| زبان‌های مقایسه در گام اول | Blood، C (clang)، Python، Python + NumPy |
-| دیتاست | قطعی و بازتولیدپذیر؛ ترجیحاً تولیدشده با فرمول یا مولد عددی ساده داخل خود کد |
-| ابزارها | بیرون از مخزن: Blood در `%LOCALAPPDATA%\Programs\Blood` (ویندوز) یا `~/.local/blood` (لینوکس و مک)، LLVM در `%LOCALAPPDATA%\blood-lab\llvm` یا `BLOOD_LLVM_BIN` |
-| نمودار | پایتون با نسخه‌های پین‌شده در `requirements.txt`؛ خروجی در `docs/results/figures/` |
-| مجوز | هنوز تصمیم‌گیری نشده (پیشنهاد: MIT) |
+| Blood version | `0.0.25`, pinned in `workspace.blood` with `toolchain: "0.0.25"` |
+| Public language | English (code, comments, documentation, reports) |
+| Algorithm library | One Blood package named `ml` in `ml/` |
+| Blood benchmark | One package per benchmark in `benchmarks/blood/<name>/`, named `bench.<name>` |
+| Integration tests | Separate package in `tests/integration/` depending on `ml` |
+| Comparison languages (first stage) | Blood, C (clang), Python, Python + NumPy |
+| Datasets | Deterministic and reproducible; generated in code when a formula is enough |
+| Toolchains | Outside the repository: Blood in `%LOCALAPPDATA%\Programs\Blood` (Windows) or `~/.local/blood` (Linux/macOS); LLVM in `%LOCALAPPDATA%\blood-lab\llvm` or `BLOOD_LLVM_BIN` |
+| Plots | Python with versions pinned in `requirements.txt`; output in `docs/results/figures/` |
+| License | MIT (see `LICENSE`) |
 
-## ۳. ساختار پوشه‌ها
+## 3. Repository layout
 
 ```text
-workspace.blood          ورک‌اسپیس Blood؛ اعضا: ml، benchmarks/blood/*، tests/integration
-requirements.txt         نسخه‌های پین‌شدهٔ numpy و matplotlib برای نمودارها و مرجع‌ها
+workspace.blood          Blood workspace; members: ml, benchmarks/blood/*, tests/integration
+requirements.txt         pinned versions of numpy and matplotlib
+LICENSE                  MIT license
+CONTRIBUTING.md          how to contribute or reproduce a result
+CODE_OF_CONDUCT.md       community expectations
+CHANGELOG.md             version history
+CITATION.cff             citation metadata
+assets/banner.jpg        repository banner
 ml/
-  package.blood          پکیج کتابخانه‌ای ml (caps خالی)
-  <algorithm>.blood      پیاده‌سازی الگوریتم
-  <algorithm>_tests.blood تست‌های همان الگوریتم
+  package.blood          library package `ml` (empty caps)
+  <algorithm>.blood      algorithm implementation
+  <algorithm>_tests.blood unit and comprehensive tests for that algorithm
 tests/integration/
-  package.blood          پکیج tests.integration وابسته به ml
-  <name>_pipeline_tests.blood  تست یکپارچگی خط لوله (داده، تقسیم train/test، آموزش، ارزیابی)
+  package.blood          package `tests.integration` depending on `ml`
+  <name>_pipeline_tests.blood  end-to-end pipeline test (data, train/test split, fit, evaluate)
 benchmarks/
-  blood/<name>/          پکیج bench.<name>، وابسته به ml از طریق .Path
+  blood/<name>/          package `bench.<name>`, depends on `ml` via .Path
     package.blood
-    main.blood           خروجی یک‌خطی key=value با fit_ns
-  python/                مرجع پایتون خالص و نسخهٔ NumPy
-  c/                     مرجع C قابل حمل (C11)
+    main.blood           prints one key=value line containing fit_ns
+  python/                pure-Python and NumPy baselines
+  c/                     portable C11 baselines
 scripts/
-  env.ps1                بارگذاری Blood + LLVM + محیط vcvars64 در نشست PowerShell (ویندوز)
-  env.sh                 بارگذاری PATH در شل لینوکس و مک
-  blood-run.ps1          اجرای blood با محیط بالا (بدون param تا آرگومان‌ها دست‌نخورده بمانند)
-  blood.cmd              پوشش ویندوزی برای blood-run.ps1
-  build-benchmarks.ps1   ساخت باینری همهٔ بنچمارک‌ها در results/tmp/ (ویندوز)
-  build-benchmarks.sh    همان کار در لینوکس و مک
-  compare.py             اجرای چندبارهٔ بنچمارک، چاپ جدول مارک‌داون، بررسی هم‌خوانی عددی و ذخیرهٔ JSON
-  plot_<name>.py         ساخت نمودارهای گزارش از روی همان داده و الگوریتم
+  env.ps1                loads Blood + LLVM + vcvars64 environment in PowerShell (Windows)
+  env.sh                 loads PATH in Linux/macOS shells
+  blood-run.ps1          runs blood inside that environment (no param block, arguments pass verbatim)
+  blood.cmd              Windows wrapper for blood-run.ps1
+  build-benchmarks.ps1   builds all benchmark binaries into results/tmp/ (Windows)
+  build-benchmarks.sh    same on Linux and macOS
+  compare.py             runs each implementation N times, prints a Markdown table, checks numerical parity, saves JSON
+  plot_<name>.py         builds the report figures from the same data and algorithm
 docs/
-  PROJECT.md             همین سند
-  ROADMAP.md             نردبان الگوریتم‌ها و برنامهٔ مقایسه
-  SETUP.md               راه‌اندازی روی سیستم تازه (ویندوز، لینوکس، مک)
-  TESTS.md               فهرست ثبت‌شدهٔ همهٔ تست‌ها با شناسه، سطح و وضعیت
-  HANDOFF.md             وضعیت زندهٔ پروژه برای ادامه در چت یا جلسهٔ بعد
-  notes/                 یادداشت‌های تاریخ‌دار نصب، تغییرات API و مشکلات
-  results/<name>.md      گزارش نتیجهٔ هر الگوریتم
-  results/figures/       نمودارهای گزارش‌ها (PNG)
-.github/workflows/ci.yml آزمایش خودکار روی لینوکس، مک و ویندوز
-datasets/                اگر دیتاستی لازم بود که تولیدش در کد به‌صرفه نبود
-results/tmp/             خروجی‌های ساخت و اجرا (در گیت نیست)
+  PROJECT.md             this document
+  ROADMAP.md             algorithm ladder and comparison plan
+  SETUP.md               setup on a fresh machine (Windows, Linux, macOS)
+  TESTS.md               registered inventory of every test: ID, level, guarantee, status
+  notes/                 dated notes on installation, API changes, and pitfalls
+  results/<name>.md      result report for each algorithm
+  results/figures/       report figures (PNG)
+assets/                  repository banner
+.github/workflows/ci.yml CI on Linux, macOS, and Windows
+datasets/                only if a dataset cannot reasonably be generated in code
+results/tmp/             build and run outputs (gitignored)
 ```
 
-قواعد پوشه‌ها:
+Layout rules:
 
-- نام پکیج Blood با نام پوشه هم‌خوان است (`ml`، و `bench.linear_regression` در `benchmarks/blood/linear_regression`).
-- تست‌های هر الگوریتم در فایل `*_tests.blood` کنار خودش می‌مانند؛ تست‌های یکپارچگی در `tests/integration/`.
-- هیچ باینری، خروجی ساخت، ابزار محلی یا فایل `results/tmp` در گیت ثبت نمی‌شود.
-- ابزارها (LLVM، کپی مرجع مخزن Blood، پروژه‌های آزمایشی) بیرون از پوشهٔ پروژه نگه داشته می‌شوند تا ریشهٔ مخزن تمیز بماند.
-- فایل‌های ریشه فقط همین‌ها هستند: `README.md`، `README.fa.md`، `AGENTS.md`، `requirements.txt`، `workspace.blood`، `.gitignore`، `.gitattributes`.
+- A Blood package name matches its folder (`ml`, and `bench.linear_regression` in `benchmarks/blood/linear_regression`).
+- Tests for an algorithm stay in `*_tests.blood` next to it; integration tests live in `tests/integration/`.
+- No binaries, build outputs, local toolchains, or `results/tmp` files are committed.
+- Toolchains (LLVM, compiler, reference checkouts) stay outside the repository so the root remains clean.
+- Root files are limited to: `README.md`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `CITATION.cff`, `AGENTS.md`, `requirements.txt`, `workspace.blood`, `.gitignore`, `.gitattributes`, `.editorconfig`.
 
-## ۴. قوانین کدنویسی Blood
+## 4. Blood coding rules
 
-- الگوریتم‌ها در `namespace ml` و بدون `needs` (کپابیلیتی) و بدون FFI نوشته می‌شوند.
-- هر آیتم عمومی `pub` یا `priv` صریح دارد و توضیح `///` دارد؛ توضیح می‌گوید تابع چه می‌کند، چه خطاهایی برمی‌گرداند و اگر قرارداد خاصی دارد.
-- خطاها با `fails { ... }` و enum خطای محلی مدل می‌شوند؛ ورودی بد با مقدار بی‌معنا جواب داده نمی‌شود. خطای `fails` هم‌نام با یک enum محلی باشد تا `fail .Variant` خوانا بماند.
-- نام‌گذاری: تابع‌های عملیاتی با فعل (`fit_...`، `predict`، `mse`)، نوع‌ها با نام مفهوم (`LinearRegression`، `Point`)، خطاها با پسوند `Error`.
-- محاسبات عددی با `f64` انجام می‌شوند مگر دلیل صریحی برای `f32` باشد.
-- در تست‌ها، `catch` باید همهٔ واریانت‌های خطا را نام ببرد؛ `_ => ...` باعث هشدار `silent_catch` در `blood lint` می‌شود. برای تبدیل خطا به `bool` از الگوی `try { ...? ... } catch { ... }` استفاده می‌کنیم.
-- آرگومان‌های `mut` و `move` در محل صدا زدن صریح نوشته می‌شوند؛ مالکیت را دور نمی‌زنیم.
-- واژه‌های کلیدی Blood (مثل `test` و `region`) نام متغیر نمی‌شوند.
-- کد `ml/` نباید به سیستم‌عامل وابسته باشد: بدون FFI، بدون `std.sys`، بدون مسیر مطلق.
+- Algorithms live in `namespace ml`, with no `needs` capabilities and no FFI.
+- Every public item is explicitly marked `pub` or `priv` and has a `///` doc comment describing what it does, its failure modes, and any contract.
+- Failures are modelled with `fails { ... }` and a local error enum; invalid input never produces a meaningless value. The failure enum has the same name used in `fails` so `fail .Variant` stays readable.
+- Naming: operations use verbs (`fit_...`, `predict`, `mse`), types use domain names (`LinearRegression`, `Point`), errors end in `Error`.
+- Numerical work uses `f64` unless there is an explicit reason for `f32`.
+- In tests, every `catch` arm names every error variant explicitly; `_ => ...` triggers the `silent_catch` lint warning. To turn a failure into a `bool`, use the `try { ...? ... } catch { ... }` pattern.
+- `mut` and `move` arguments are written explicitly at call sites; ownership is never worked around.
+- Blood keywords (`test`, `region`, ...) are not used as variable names.
+- Code in `ml/` must be OS-independent: no FFI, no `std.sys`, no absolute paths.
 
-## ۵. قوانین تست و ثبت آن‌ها
+## 5. Test policy and registration
 
-سه سطح تست داریم و هر سه در `ml/` یا `tests/integration/` نگه داشته می‌شوند:
+There are three test levels, kept in `ml/` or `tests/integration/`:
 
-۱. **تست تکی (`@tag("unit")`)**: یک تابع یا یک رفتار کوچک را با جواب تحلیلی یا دستی می‌سنجد. سریع و قطعی است.
-۲. **تست جامع (`@tag("comprehensive")`)**: سناریوهای کامل‌تر یک الگوریتم را می‌سنجد؛ هم‌گرایی عددی با تلورانس صریح، حالت‌های لبه (ورودی خالی، گزینهٔ بد، تکین، سرریز) و رفتارهای ترکیبی.
-۳. **تست یکپارچگی (`@tag("integration")`)**: کل خط لوله را از داده تا آموزش و ارزیابی می‌سنجد؛ در `tests/integration/`، روی دادهٔ نویزی با تقسیم train/test و بررسی خطای دادهٔ کنارگذاشته‌شده.
+1. **Unit (`@tag("unit")`)**: checks one function or small behaviour against an analytic or hand-computed answer. Fast and deterministic.
+2. **Comprehensive (`@tag("comprehensive")`)**: covers fuller scenarios of an algorithm: numerical convergence with explicit tolerances, edge cases (empty input, bad options, degenerate data, overflow), and combined behaviours.
+3. **Integration (`@tag("integration")`)**: covers the whole pipeline from data to training and evaluation in `tests/integration/`, on noisy data with a train/test split and held-out error checks.
 
-قواعد ثبت و نگهداری تست‌ها:
+Registration and maintenance rules:
 
-- هر تست باید در `docs/TESTS.md` ثبت شود: شناسه (مثل `LR-U1` برای رگرسیون خطی، تکی)، نام دقیق تست (همان که `blood test --list` نشان می‌دهد)، سطح، فایل، آنچه تضمین می‌کند و وضعیت.
-- افزودن تست بدون ثبت در `docs/TESTS.md` مجاز نیست؛ حذف یا تغییر نام تست هم باید همان‌جا به‌روز شود.
-- تست‌ها باید قطعی، بدون شبکه، بدون ساعت واقعی و بدون تصادف بدون بذر باشند.
-- دستورهای بررسی: `blood test` (native)، `blood test --engine vm` (ماشین مجازی)، `blood test --tag integration` (فقط یکپارچگی) و `blood test --list` (فهرست نام‌ها).
-- ادعای «تست جامع» بدون پوشش حالت‌های لبه در `docs/TESTS.md` پذیرفته نیست.
+- Every test must be registered in `docs/TESTS.md` with an ID (for example `LR-U1` for linear regression, unit), its exact name as printed by `blood test --list`, its level, file, what it guarantees, and its status.
+- Adding a test without registering it in `docs/TESTS.md` is not allowed; removing or renaming a test must update the registry too.
+- Tests must be deterministic, offline, independent of the real clock, and free of unseeded randomness.
+- Verification commands: `blood test` (native), `blood test --engine vm` (VM engine), `blood test --tag integration` (integration only), and `blood test --list` (names).
+- A "comprehensive" claim without edge-case coverage documented in `docs/TESTS.md` is not accepted.
 
-## ۶. تعریف «انجام‌شده» برای هر الگوریتم
+## 6. Definition of done for an algorithm
 
-یک الگوریتم وقتی تمام‌شده است که همهٔ موارد زیر را داشته باشد:
+An algorithm is done when all of the following exist:
 
-۱. فایل `ml/<name>.blood` با توضیح ریاضی کوتاه در بالای فایل و `///` روی آیتم‌های عمومی.
-۲. تست‌های تکی و جامع در `ml/<name>_tests.blood` و تست یکپارچگی در `tests/integration/`، همه با برچسب مناسب و ثبت‌شده در `docs/TESTS.md`.
-۳. `blood check`، `blood test` (native و VM) و `blood lint` بدون خطا و هشدار.
-۴. بنچمارک Blood در `benchmarks/blood/<name>/` که فقط بخش محاسبه را زمان می‌گیرد و یک خط `key=value` با `fit_ns` چاپ می‌کند.
-۵. پیاده‌سازی مقایسه‌ای در `benchmarks/python/` و `benchmarks/c/` (و در گام‌های بعد زبان‌های دیگر) با همین دیتاست، همین هایپرپارامترها و همین قاعدهٔ به‌روزرسانی.
-۶. اجرای `scripts/build-benchmarks.*` و `python scripts/compare.py <name> --runs 5`، اجرای `python scripts/plot_<name>.py` و ثبت جدول و نمودارها در `docs/results/<name>.md` همراه با تاریخ، مشخصات دستگاه و نسخهٔ ابزارها.
-۷. به‌روزرسانی `docs/HANDOFF.md` و ثبت هر رفتار عجیب زبان در `docs/notes/`.
+1. `ml/<name>.blood` with a short mathematical description at the top of the file and `///` docs on public items.
+2. Unit and comprehensive tests in `ml/<name>_tests.blood` and an integration test in `tests/integration/`, all tagged appropriately and registered in `docs/TESTS.md`.
+3. `blood check`, `blood test` (native and VM), and `blood lint` are clean.
+4. A Blood benchmark in `benchmarks/blood/<name>/` that times only the computation and prints one `key=value` line containing `fit_ns`.
+5. Baseline implementations in `benchmarks/python/` and `benchmarks/c/` (and later other languages) with the same dataset, hyperparameters, and update rule.
+6. A run of `scripts/build-benchmarks.*`, `python scripts/compare.py <name> --runs 5`, and `python scripts/plot_<name>.py`; the table and figures are recorded in `docs/results/<name>.md` with date, machine, and tool versions.
+7. Any surprising language behaviour or API break is recorded in a dated `docs/notes/` file.
 
-## ۷. روش‌شناسی بنچمارک
+## 7. Benchmark methodology
 
-- **زمان‌گیری فقط داخل بازهٔ هدف.** ساخت دیتاست، راه‌اندازی برنامه، چاپ خروجی و محاسبهٔ متریک نهایی بیرون ساعت می‌مانند. در Blood از `std.perf.now_ns()`، در Python از `time.perf_counter_ns()` و در C از `timespec_get` استفاده می‌شود.
-- **هم‌ارزی داده و الگوریتم.** همهٔ زبان‌ها دقیقاً یک دیتاست (همان فرمول و ترتیب عملیات)، یک نرخ یادگیری و یک تعداد epoch دارند. تفاوت ترتیب جمع (مثلاً جمع برداری NumPy) باید در گزارش ذکر شود.
-- **ساخت release.** برای Blood با `blood build ... --release`، برای C با `clang -O3`، تک‌رشته‌ای و بدون موازی‌سازی.
-- **تعداد اجرا.** حداقل ۵ اجرا برای هر پیاده‌سازی؛ گزارش کمینه، میانه و میانگین. یک اجرای تنها نتیجه نیست و اختلاف چند درصدی بین اجراها و بین نشست‌ها نوسان است، نه ادعای برتری.
-- **بررسی هم‌خوانی عددی.** پارامترهای خروجی (`w`، `b`، `mse` و مانند آن) بین همهٔ زبان‌ها با تلورانس `1e-12` مقایسه می‌شوند. اگر هم‌خوانی نبود، عدد سرعت بی‌اعتبار است.
-- **گزارش صادقانه.** هر نتیجه با دستور بازتولید، تاریخ و مشخصات دستگاه منتشر می‌شود. محدودیت‌های بنچمارک (یک دستگاه، دیتاست تمیز، تک‌رشته‌ای، بدون اندازه‌گیری حافظه) در گزارش نوشته می‌شود.
-- **زبان‌های مبنا.** همیشه C به‌عنوان سقف سرعت بومی و Python خالص به‌عنوان مرجع ساده و NumPy به‌عنوان مرجع متعارف علم داده حاضر باشند. مقایسه با Python خالص به‌تنهایی گمراه‌کننده است.
+- **Time only the target region.** Dataset construction, program start-up, output, and final metric computation stay outside the clock. Blood uses `std.perf.now_ns()`, Python uses `time.perf_counter_ns()`, C uses `timespec_get`.
+- **Equal data and algorithm.** All languages use the exact same dataset (same formula and evaluation order), learning rate, and epoch count. Any difference in summation order (for example NumPy vector reductions) is noted in the report.
+- **Release builds.** `blood build ... --release` for Blood, `clang -O3` for C, single-threaded, no parallelization.
+- **Number of runs.** At least 5 runs per implementation; report minimum, median, and mean. A single run is not a result, and a few-percent difference between runs or sessions is noise, not proof of superiority.
+- **Numerical parity.** Output parameters (`w`, `b`, `mse`, ...) are compared across languages with a tolerance of `1e-12`. If parity fails, the timing number is meaningless.
+- **Honest reporting.** Every result is published with reproduction commands, date, and machine; benchmark limitations (single machine, clean data, single thread, no memory measurement) are stated in the report.
+- **Baseline languages.** C is always present as the native-speed ceiling, pure Python as the simple reference, and NumPy as the conventional data-science reference. Comparing against pure Python alone is misleading.
 
-## ۸. نمودارها
+## 8. Figures
 
-- هر گزارش نتیجه حداقل یک نمودار دارد؛ برای الگوریتم‌ها: نمودار برازش یا پیش‌بینی روی داده، منحنی هزینه یا دقت در طول آموزش، و در صورت وجود مقایسهٔ زمان، نمودار میله‌ای.
-- نمودارها با اسکریپت `scripts/plot_<name>.py` از روی همان داده و همان الگوریتم ساخته می‌شوند و در `docs/results/figures/` با نام `<name>_<subject>.png` ذخیره می‌شوند.
-- هر نمودار در گزارش با تصویر و یک زیرنویس کوتاه فارسی می‌آید که چه چیزی را نشان می‌دهد.
-- برچسب‌های داخل نمودار انگلیسی می‌مانند تا مسئلهٔ فونت فارسی پیش نیاید.
-- وابستگی‌های پایتون در `requirements.txt` با نسخهٔ دقیق پین می‌شوند (`numpy`، `matplotlib`).
+- Every result report includes at least one figure: fit or prediction on the data, a loss or accuracy curve over training, and a timing chart when a comparison exists.
+- Figures are generated by `scripts/plot_<name>.py` from the same data and algorithm and stored in `docs/results/figures/` as `<name>_<subject>.png`.
+- Each figure appears in the report with a short caption explaining what it shows.
+- Figure labels stay in English.
+- Python dependencies are pinned to exact versions in `requirements.txt` (`numpy`, `matplotlib`).
 
-## ۹. مستندات و ادامه در جلسهٔ بعد
+## 9. Documentation standards
 
-- ترتیب خواندن برای هر عامل یا مشارکت‌کننده در شروع کار: `AGENTS.md`، بعد `docs/HANDOFF.md`، بعد `docs/PROJECT.md`، بعد `docs/TESTS.md` و گزارش آخر.
-- فایل `docs/HANDOFF.md` وضعیت زندهٔ پروژه است: چه شده، آخرین نتایج، قدم بعدی، تصمیم‌های باز، دستورهای سریع و دام‌های شناخته‌شده. در پایان هر جلسهٔ کاری باید به‌روز شود تا ادامهٔ کار در چت جدید بدون خواندن تاریخچهٔ گفتگو ممکن باشد.
-- فایل `docs/SETUP.md` راه‌اندازی روی سیستم تازه را برای ویندوز، لینوکس و مک توضیح می‌دهد.
-- هر گزارش نتیجه در `docs/results/` شامل این بخش‌هاست: مسئله، ریاضیات، کد، تست‌ها، جدول نتایج، نمودارها، تفسیر، محدودیت‌ها، دستور بازتولید.
-- هر تغییر مهم در نسخهٔ Blood یا شکستن API در `docs/notes/` با تاریخ ثبت می‌شود.
-- مستندات فارسی روان و رسمی نوشته می‌شوند: نیم‌فاصله رعایت می‌شود، اعداد فارسی هستند، خط تیرهٔ بلند به کار نمی‌رود و ادعای بی‌منبع نوشته نمی‌شود. کد، نام فایل‌ها، دستورها و خروجی‌ها لاتین می‌مانند و عنوان‌های فارسی با واژهٔ فارسی شروع می‌شوند.
-- انتشار روی گیت‌هاب بعد از تأیید صاحب پروژه انجام می‌شود؛ هیچ رمز، توکن یا فایل شخصی در مخزن قرار نمی‌گیرد.
+- The public documentation is in English. Code, comments, commands, and outputs are English.
+- Every result report in `docs/results/` contains: problem, mathematics, code, tests, results table, figures, interpretation, limitations, and reproduction commands.
+- Every important Blood version change or API break is recorded in `docs/notes/` with a date.
+- Claims must match evidence. No unverifiable statement, invented statistic, or omitted limitation.
+- Commands in docs are copy-pasteable and match the scripts in the repository.
 
-## ۱۰. پاکیزگی و قابلیت اجرا برای دیگران
+## 10. Cleanliness and portability
 
-- مخزن فقط شامل کد، تست، اسکریپت، مستندات و فایل‌های لازم است. ابزارها بیرون از مخزن نصب می‌شوند.
-- هیچ مسیر مطلق شخصی در کد و اسکریپت‌ها نیست؛ `env.ps1` و `env.sh` مسیر Blood و LLVM را از `BLOOD_LLVM_BIN`، `LOCALAPPDATA`، `PATH` یا مسیرهای متعارف پیدا می‌کنند.
-- کد الگوریتم‌ها در `ml/` مستقل از سیستم‌عامل است: فقط `std` و بدون `std.sys` و FFI. کد C با C11 استاندارد نوشته می‌شود (`timespec_get`) و روی ویندوز، لینوکس و مک کامپایل می‌شود.
-- کد Blood وابسته به سیستم‌عامل نیست، ولی خود کامپایلر Blood روی مک (Apple Silicon، مک ۱۵ به بالا) و لینوکس (x86-64-v3 یا arm64) وضعیت پایدارتری دارد و ویندوز در نسخهٔ ۰.x آزمایشی است. برای همین CI روی لینوکس و مک اجباری است و ویندوز با `continue-on-error` آزمایش می‌شود.
-- پایپ‌لاین CI در `.github/workflows/ci.yml` روی هر سه سیستم‌عامل `blood check`، تست‌های native و VM، `blood lint`، ساخت بنچمارک و `compare.py` را اجرا می‌کند.
-- دستورهای یکسان در هر سیستم‌عامل: در پوشهٔ ریشه `source scripts/env.sh` (لینوکس و مک) یا `. .\scripts\env.ps1` (ویندوز)، بعد `blood check`، `blood test`، `blood test --engine vm`، `blood lint`، `sh scripts/build-benchmarks.sh` یا `powershell -File scripts\build-benchmarks.ps1`، `python scripts/compare.py ...`، `python scripts/plot_<name>.py`.
+- The repository contains only code, tests, scripts, documentation, and required assets. Toolchains are installed outside the repository.
+- No personal absolute paths appear in code or scripts; `env.ps1` and `env.sh` discover Blood and LLVM through `BLOOD_LLVM_BIN`, `LOCALAPPDATA`, `PATH`, or conventional locations.
+- Algorithm code in `ml/` is OS-independent: only `std`, no `std.sys`, no FFI. C baselines are standard C11 (`timespec_get`) and compile on Windows, Linux, and macOS.
+- Blood code itself is OS-independent, but the compiler is better supported on macOS (15+ on Apple Silicon) and Linux (x86-64-v3 or arm64); Windows is experimental in 0.x. CI therefore makes Linux and macOS blocking and runs Windows with `continue-on-error`.
+- CI (`.github/workflows/ci.yml`) runs `blood check`, native and VM tests, `blood lint`, benchmark builds, and `compare.py` on all three operating systems.
+- Commands are the same on every OS: `source scripts/env.sh` (Linux/macOS) or `. .\scripts\env.ps1` (Windows), then `blood check`, `blood test`, `blood test --engine vm`, `blood lint`, `sh scripts/build-benchmarks.sh` or `powershell -File scripts\build-benchmarks.ps1`, `python scripts/compare.py ...`, `python scripts/plot_<name>.py`.
 
-## ۱۱. مدیریت نسخهٔ Blood و تغییرات API
+## 11. Blood version pinning and API changes
 
-این زبان پیش از نسخهٔ ۱.۰ هیچ وعدهٔ سازگاری عقب‌رو ندارد. قاعدهٔ ما:
+Blood is early pre-alpha and makes no backward-compatibility promise before 1.0. Our rules:
 
-1. نسخهٔ پین‌شده در `workspace.blood` فقط در یک کامیت جداگانه و با هدف صریح ارتقا عوض می‌شود.
-2. پیش از ارتقا، `blood guide upgrading` و `UPGRADE.md` همان نسخه خوانده می‌شود؛ در صورت وجود دستور `blood rewrite` اجرا و نتیجه بررسی می‌شود.
-3. پس از ارتقا، همهٔ تست‌ها (native و VM)، `blood lint` و همهٔ بنچمارک‌ها دوباره اجرا و نتایج گزارش‌ها و نمودارها به‌روز می‌شوند.
-4. اگر ارتقا ممکن نشد یا چیزی شکست، نسخهٔ پین‌شده برنمی‌گردد مگر با ثبت دلیل در `docs/notes/`.
+1. The version pinned in `workspace.blood` changes only in a dedicated commit with the explicit purpose of upgrading.
+2. Before upgrading, read `blood guide upgrading` and the `UPGRADE.md` for that version; run `blood rewrite` when available and review the result.
+3. After upgrading, re-run all tests (native and VM), `blood lint`, and every benchmark; update report tables and figures.
+4. If an upgrade is not possible or breaks something, the pin is not reverted without recording the reason in `docs/notes/`.
 
-## ۱۲. پرسش‌های باز
+## 12. Open questions
 
-- نام نهایی مخزن گیت‌هاب و نشانی ریموت.
-- مجوز پروژه (پیشنهاد: MIT).
-- اینکه آیا زبان‌های مقایسه در گام‌های بعد Rust، Go و JavaScript/TypeScript هم باشند یا نه.
-- اینکه گزارش‌ها فقط فارسی باشند یا نسخهٔ انگلیسی هم بگیرند.
-- روش انتشار (گیت‌هاب، وبلاگ، شبکه‌های اجتماعی) که صاحب پروژه بعداً اعلام می‌کند.
+- GitHub owner and remote URL for the repository.
+- Which additional comparison languages (Rust, Go, JavaScript/TypeScript) to add in later steps.
+- Whether results reports should also have a short blog-style summary for wider audiences.
 
-## ۱۳. تاریخچهٔ تصمیم‌ها
+## 13. Decision log
 
-| تاریخ | تصمیم |
+| Date | Decision |
 | --- | --- |
-| ۲۰۲۶-۱۲-۲۸ | نسخهٔ اول این سند پس از بررسی اولیهٔ Blood 0.0.25، نصب موفق و اجرای الگوریتم خط رگرسیون نوشته شد. |
-| ۲۰۲۶-۱۲-۲۸ | نسخهٔ ۰.۲: سه سطح تست و ثبت آن‌ها در `docs/TESTS.md`، تست یکپارچگی با train/test، نمودار اجباری در گزارش‌ها، سند تحویل `docs/HANDOFF.md`، راهنمای نصب `docs/SETUP.md`، انتقال ابزارها به بیرون از مخزن و CI سه‌سکویی اضافه شد. |
+| 2026-12-28 | First version of this document after reviewing and installing Blood 0.0.25 and completing the linear-regression algorithm. |
+| 2026-12-28 | Version 0.2: three test levels with registration in `docs/TESTS.md`, integration test with a train/test split, mandatory figures in reports, reproducible setup guide, toolchains moved outside the repository, and a three-OS CI workflow. |
+| 2026-12-28 | Repository named BLOOD ML LAB; public content is English only; MIT license added; banner in `assets/banner.jpg`; contributor and citation files added. |

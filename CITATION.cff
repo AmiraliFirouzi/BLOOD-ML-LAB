@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this software or its benchmark results, please cite it using the metadata below."
+title: "BLOOD ML LAB: From-Scratch Machine Learning Algorithms in Blood with Cross-Language Benchmarks"
+type: software
+authors:
+  - name: "BLOOD ML LAB contributors"
+version: "0.1.0"
+date-released: "2026-12-28"
+license: MIT
+keywords:
+  - machine learning
+  - Blood programming language
+  - numerical computing
+  - benchmarks
+  - reproducibility

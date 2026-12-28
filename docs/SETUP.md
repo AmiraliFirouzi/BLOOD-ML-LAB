@@ -1,17 +1,17 @@
-# راه‌اندازی روی سیستم تازه
+# Setup on a Fresh Machine
 
-این راهنما می‌گوید چطور روی یک سیستم تازه (ویندوز، لینوکس یا مک) ابزارها را نصب کنی و مطمئن شوی همه‌چیز درست کار می‌کند. نسخه‌های پین‌شده: Blood 0.0.25، LLVM 23.1.7 (clang نسخهٔ ۱۶ یا جدیدتر هم کافی است)، Python نسخهٔ ۳٫۱۱ به بالا.
+This guide explains how to install the toolchain on a fresh machine (Windows, Linux, or macOS) and verify that everything works. Pinned versions: Blood 0.0.25, LLVM 23.1.7 (any clang 16 or newer is sufficient), Python 3.11 or newer.
 
-## پیش‌نیازهای مشترک
+## Common prerequisites
 
-- ابزارهای Git و Python نسخهٔ ۳٫۱۱ یا جدیدتر.
-- پکیج‌های پایتون با نسخهٔ دقیق: `pip install -r requirements.txt` (برای نمودارها و مرجع‌های NumPy).
+- Git and Python 3.11 or newer.
+- Python packages at exact versions: `pip install -r requirements.txt` (for figures and the NumPy baselines).
 
-## ویندوز (پشتیبانی Blood آزمایشی است)
+## Windows (Blood support is experimental)
 
-۱. **Visual Studio Build Tools:** بستهٔ «Visual Studio Build Tools نسخهٔ ۲۰۲۲» را با بار کاری «Desktop development with C++» و Windows SDK نصب کن. وجود `vswhere.exe` و `clang` بعداً توسط `scripts/env.ps1` بررسی می‌شود.
+1. **Visual Studio Build Tools:** install Visual Studio Build Tools 2022 with the "Desktop development with C++" workload and the Windows SDK. `scripts/env.ps1` checks for `vswhere.exe` and the toolchain later.
 
-۲. **کامپایلر Blood:** اسکریپت رسمی نصب و آرشیو نسخهٔ 0.0.25 را دانلود و با بررسی SHA-256 نصب کن:
+2. **Blood compiler:** download the official installer script and the 0.0.25 archive, verify the SHA-256, and install:
 
    ```powershell
    $tmp = "$env:TEMP\blood-setup"; New-Item -ItemType Directory -Force $tmp | Out-Null
@@ -21,24 +21,24 @@
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$tmp\install.ps1" -ArchivePath "$tmp\blood-0.0.25-windows-x86_64.zip" -ChecksumsPath "$tmp\SHA256SUMS.txt"
    ```
 
-   نصب‌کننده چک‌سام را اول بررسی می‌کند، Blood را در `%LOCALAPPDATA%\Programs\Blood` می‌ریزد و `bin` را به PATH کاربر اضافه می‌کند. یک پنجرهٔ تازه باز کن و `blood --version` را امتحان کن.
+   The installer verifies the checksum first, installs Blood under `%LOCALAPPDATA%\Programs\Blood`, and adds `bin` to the user PATH. Open a new terminal and run `blood --version`.
 
-۳. **بستهٔ LLVM:** آرشیو پرتابل `clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz` را از انتشارهای مخزن `llvm-project` روی گیت‌هاب دانلود و در `%LOCALAPPDATA%\blood-lab\llvm\` باز کن؛ طوری که این فایل وجود داشته باشد:
+3. **LLVM archive:** download the portable archive `clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz` from the `llvm-project` releases on GitHub and extract it under `%LOCALAPPDATA%\blood-lab\llvm\` so that this file exists:
 
    ```text
    %LOCALAPPDATA%\blood-lab\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc\bin\clang.exe
    ```
 
-   اگر `tar.exe` ویندوز در باز کردن xz گیر کرد، اول با هفت‌زیپ باز کن، یا با پایتون از حالت فشرده خارج کن و بعد `tar -xf` بگیر:
+   If Windows `tar.exe` fails to handle xz, extract with 7-Zip, or decompress with Python first and then run `tar -xf`:
 
    ```powershell
    python -c "import lzma,shutil; i=lzma.open(r'C:\path\llvm-23.1.7.tar.xz','rb'); o=open(r'C:\path\llvm-23.1.7.tar','wb'); shutil.copyfileobj(i,o,1<<23); o.close(); i.close()"
    tar -xf C:\path\llvm-23.1.7.tar -C "$env:LOCALAPPDATA\blood-lab\llvm"
    ```
 
-   اگر LLVM را جای دیگری گذاشتی، `BLOOD_LLVM_BIN` را به پوشهٔ `bin` آن تنظیم کن. `scripts/env.ps1` این ترتیب را بررسی می‌کند: `BLOOD_LLVM_BIN`، `%LOCALAPPDATA%\blood-lab\llvm`، `.tools\llvm` داخل مخزن، `C:\Program Files\LLVM\bin` و در آخر `clang.exe` روی PATH.
+   If LLVM lives elsewhere, set `BLOOD_LLVM_BIN` to its `bin` directory. `scripts/env.ps1` searches in this order: `BLOOD_LLVM_BIN`, `%LOCALAPPDATA%\blood-lab\llvm`, `.tools\llvm` inside the repository, `C:\Program Files\LLVM\bin`, and finally `clang.exe` on PATH.
 
-۴. **بررسی:**
+4. **Verify:**
 
    ```powershell
    . .\scripts\env.ps1
@@ -49,11 +49,11 @@
    blood lint
    ```
 
-## لینوکس (x86-64-v3 یا arm64)
+## Linux (x86-64-v3 or arm64)
 
-- پیش‌نیازها: glibc نسخهٔ ۲٫۲۷ یا جدیدتر، Clang نسخهٔ ۱۶ یا جدیدتر، و روی x86-64 پردازنده‌ای با AVX2 (Haswell یا Zen به بعد؛ برای CPU قدیمی‌تر `BLOOD_CPU=generic`). روی اوبونتو: `sudo apt-get install -y clang lld`.
-- نصب Blood با نصب‌کنندهٔ رسمی: `curl -fsSL https://blood-lang.org/install.sh | sh` (در `~/.blood/bin` نصب می‌شود) یا آرشیو دستی `blood-0.0.25-linux-x86_64.tar.gz` همراه با `SHA256SUMS.txt` در `~/.local/blood`.
-- بعد از نصب:
+- Requirements: glibc 2.27 or newer, Clang 16 or newer, and on x86-64 a CPU with AVX2 (Haswell or Zen and later; for older CPUs set `BLOOD_CPU=generic`). On Ubuntu: `sudo apt-get install -y clang lld`.
+- Install Blood with the official installer: `curl -fsSL https://blood-lang.org/install.sh | sh` (installs into `~/.blood/bin`), or use the manual archive `blood-0.0.25-linux-x86_64.tar.gz` together with `SHA256SUMS.txt` in `~/.local/blood`.
+- Then:
 
   ```sh
   . ./scripts/env.sh
@@ -64,11 +64,11 @@
   python scripts/plot_linear_regression.py
   ```
 
-## مک (macOS نسخهٔ ۱۵ یا جدیدتر روی Apple Silicon)
+## macOS (macOS 15 or newer on Apple Silicon)
 
-- پیش‌نیازها: Xcode Command Line Tools (`xcode-select --install`).
-- نصب Blood با همان نصب‌کنندهٔ رسمی `install.sh` یا آرشیو `blood-0.0.25-macos-arm64.tar.gz`.
-- بعد:
+- Requirements: Xcode Command Line Tools (`xcode-select --install`).
+- Install Blood with the official `install.sh` or the `blood-0.0.25-macos-arm64.tar.gz` archive.
+- Then:
 
   ```sh
   . ./scripts/env.sh
@@ -79,23 +79,23 @@
 
 ## CI
 
-فایل `.github/workflows/ci.yml` روی push به شاخهٔ `main` و روی pull requestها اجرا می‌شود: لینوکس و مک اجباری‌اند و ویندوز چون در نسخه‌های پیش از ۱٫۰ Blood آزمایشی است با `continue-on-error: true` اجرا می‌شود. این فایل هنوز روی گیت‌هاب اجرا نشده است چون مخزن ریموت ندارد.
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux and macOS are required, while Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. The workflow has not yet run on GitHub because the repository has no remote yet.
 
-## چک‌لیست سلامت
+## Health checklist
 
-- خروجی `blood --version` باید `blood 0.0.25` را نشان دهد.
-- `blood check` باید `ok: check` بدهد.
-- دستور `blood test` و `blood test --engine vm` هر دو باید ۱۰ تست پاس بدهند.
-- دستور `blood lint` باید صفر هشدار بدهد.
-- اسکریپت `python scripts/plot_linear_regression.py` باید سه فایل PNG در `docs/results/figures/` بسازد.
+- `blood --version` must print `blood 0.0.25`.
+- `blood check` must print `ok: check`.
+- `blood test` and `blood test --engine vm` must both pass 10 tests.
+- `blood lint` must report 0 findings.
+- `python scripts/plot_linear_regression.py` must write three PNG files into `docs/results/figures/`.
 
-## رفع اشکال
+## Troubleshooting
 
-| نشانه | علت | راه‌حل |
+| Symptom | Cause | Fix |
 | --- | --- | --- |
-| `lld-link: error: could not open 'msvcrt.lib'` | متغیرهای MSVC در محیط نیست | `scripts/env.ps1` را بارگذاری کن (از `vcvars64.bat` استفاده می‌کند) |
-| `clang.exe not found` | LLVM نصب یا پیدا نشده | LLVM را در مسیر گفته‌شده بگذار یا `BLOOD_LLVM_BIN` را تنظیم کن |
-| `blood: command not found` | PATH نشست تازه نیست | پنجرهٔ تازه باز کن یا `env.ps1` / `env.sh` را بارگذاری کن |
-| `blood test` با کد ۲ خارج می‌شود | تستی رد شده یا هیچ تستی اجرا نشده | متن خطا را بخوان؛ معمولاً خطای کامپایل یا الگوی اشتباه است |
-| `tar.exe: Can't initialize filter; unable to run program "xz"` | `tar` ویندوز ابزار xz ندارد | از 7-Zip یا روش پایتونی بالا استفاده کن |
-| `ModuleNotFoundError: numpy` یا `matplotlib` | وابستگی‌های پایتون نصب نیست | `pip install -r requirements.txt` |
+| `lld-link: error: could not open 'msvcrt.lib'` | MSVC variables missing from the environment | Load `scripts/env.ps1` (it imports `vcvars64.bat`) |
+| `clang.exe not found` | LLVM not installed or not found | Install LLVM in the documented path or set `BLOOD_LLVM_BIN` |
+| `blood: command not found` | Stale session PATH | Open a new terminal or load `env.ps1` / `env.sh` |
+| `blood test` exits with code 2 | A test was refused or none matched | Read the error; it is usually a compile error or a wrong pattern |
+| `tar.exe: Can't initialize filter; unable to run program "xz"` | Windows `tar` has no xz helper | Use 7-Zip or the Python decompression method above |
+| `ModuleNotFoundError: numpy` or `matplotlib` | Python dependencies missing | `pip install -r requirements.txt` |

@@ -1,88 +1,88 @@
-# یادداشت راه‌اندازی: Blood 0.0.25 روی ویندوز
+# Environment Note: Blood 0.0.25 on Windows
 
-تاریخ: ۲۰۲۶-۱۲-۲۸
+Date: 2026-12-28
 
-## خلاصهٔ زبان از روی مخزن رسمی
+## Language summary from the official repository
 
-- زبان Blood زبانی همه‌منظوره است که به کد بومی و WebAssembly کامپایل می‌شود و کامپایلر آن خودمیزبان است (با Blood نوشته شده).
-- در README و صفحهٔ انتشارها صریحاً نوشته شده که زبان «پیش‌آلفای اولیه» است و تا نسخهٔ ۱.۰ هیچ سازگاری عقب‌رو ندارد. رمزنگاری و TLS هم بازبینی نشده و برای تولید توصیه نشده است.
-- پشتیبانی ویندوز (x86-64) آزمایشی است. برای ساخت بومی روی ویندوز به Clang نسخهٔ ۱۶ یا جدیدتر، `lld-link`، Visual Studio Build Tools با بار کاری C++ و Windows SDK نیاز است.
-- اولین انتشار عمومی `v0.0.19` در ۲۲ دسامبر ۲۰۲۶ بود و نسخهٔ `v0.0.25` در ۲۷ دسامبر ۲۰۲۶ منتشر شد. یعنی زبان هنوز چند روزه است و باید انتظار تغییرهای پیاپی را داشت.
-- امکاناتی که در README برجسته شده‌اند: بررسی افزایشی، سیستم افکت با `needs` و `fails` و `provide`، مالکیت بدون نوشتن lifetime، هم‌روندی ساخت‌یافته، `@derive`، و پکیج‌های همراه مثل `ui`، `sql`، `http`، `csv`، `arrow`، `kmeans`، `math` و `blas`.
+- Blood is a general-purpose language that compiles to native code and WebAssembly; its compiler is self-hosting (written in Blood).
+- The README and release notes state explicitly that the language is "early pre-alpha" and has no backward compatibility before 1.0. Cryptography and TLS are unaudited and not recommended for production.
+- Windows (x86-64) support is experimental. Native builds on Windows require Clang 16 or newer, `lld-link`, Visual Studio Build Tools with the C++ workload, and the Windows SDK.
+- The first public release `v0.0.19` was published on 22 December 2026 and `v0.0.25` on 27 December 2026: the language is only days old, so rapid changes are expected.
+- Features highlighted in the README: incremental checks, explicit effects with `needs`, `fails`, and `provide`, ownership without lifetime annotations, structured concurrency, `@derive`, and bundled packages such as `ui`, `sql`, `http`, `csv`, `arrow`, `kmeans`, `math`, and `blas`.
 
-## محیط تست
+## Test machine
 
-| مورد | مقدار |
+| Item | Value |
 | --- | --- |
-| سیستم‌عامل | Windows 10 (19045) x64 |
-| پردازنده | Intel Core i7-1065G7، چهار هستهٔ فیزیکی و هشت رشته |
-| حافظه | ۱۵٫۷ گیگابایت |
-| Build Tools | Visual Studio Build Tools 2022 (MSVC 14.43.34808) و 2026 (MSVC 14.51.36231) |
+| Operating system | Windows 10 (19045) x64 |
+| CPU | Intel Core i7-1065G7, 4 physical cores / 8 threads |
+| Memory | 15.7 GB |
+| Build Tools | Visual Studio Build Tools 2022 (MSVC 14.43.34808) and 2026 (MSVC 14.51.36231) |
 | Windows SDK | 10.0.22621.0 |
-| LLVM | clang 23.1.7 (بستهٔ پرتابل) |
-| Python | 3.11.9، NumPy 2.4.6 |
-| چیزهایی که از قبل نبود | clang، Rust و Go روی PATH نبودند |
+| LLVM | clang 23.1.7 (portable archive) |
+| Python | 3.11.9, NumPy 2.4.6, matplotlib 3.11.2 |
+| Not present initially | clang, Rust, and Go were not on PATH |
 
-## نصب
+## Installation
 
-۱. **کامپایلر Blood:** اسکریپت رسمی `tools/install/install.ps1` از مخزن، همراه با `blood-0.0.25-windows-x86_64.zip` و `SHA256SUMS.txt` از صفحهٔ انتشار `v0.0.25`. نصب‌کننده اول چک‌سام SHA-256 را بررسی کرد و بعد در مسیر `C:\Users\ASUS\AppData\Local\Programs\Blood` نصب کرد و مسیر `bin` را به PATH کاربر اضافه کرد. خروجی `blood --version`:
+1. **Blood compiler:** the official `tools/install/install.ps1` from the repository, together with `blood-0.0.25-windows-x86_64.zip` and `SHA256SUMS.txt` from the `v0.0.25` release. The installer verified the SHA-256 checksum, installed into `C:\Users\ASUS\AppData\Local\Programs\Blood`, and added `bin` to the user PATH. `blood --version` prints:
 
    ```text
    blood 0.0.25 (#02fef4fd, store vintage #e480e909)
    ```
 
-۲. **بستهٔ LLVM:** چون اجازهٔ نصب administrator نبود، بستهٔ پرتابل `clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz` (حدود ۸۶۰ مگابایت) از انتشارهای `llvm-project` روی گیت‌هاب دانلود و در `.tools\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc` باز شد. `tar.exe` ویندوز برای فیلتر xz به برنامهٔ جدا نیاز داشت و گیر کرد؛ با باز کردن با کتابخانهٔ `lzma` پایتون و بعد `tar -xf` روی فایل tar درست شد.
+2. **LLVM:** without administrator rights, the portable archive `clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz` (about 860 MB) was downloaded from the `llvm-project` releases on GitHub and unpacked into `%LOCALAPPDATA%\blood-lab\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc`. Windows `tar.exe` stalled when it had to spawn an external xz filter; decompressing with Python's `lzma` library and then running `tar -xf` on the plain tar file worked.
 
-۳. **محیط:** اسکریپت `scripts/env.ps1` سه کار می‌کند: مسیر Blood و LLVM را به PATH اضافه می‌کند، `BLOOD_CC` را به `clang.exe` تنظیم می‌کند و متغیرهای محیطی `vcvars64.bat` (مثل `LIB`، `INCLUDE` و `LIBPATH`) را وارد نشست PowerShell می‌کند.
+3. **Environment:** `scripts/env.ps1` adds the Blood and LLVM paths to PATH, sets `BLOOD_CC` to `clang.exe`, and imports the environment variables from `vcvars64.bat` (`LIB`, `INCLUDE`, `LIBPATH`, ...).
 
-## اولین بررسی سلامت
+## First health check
 
-- پروژهٔ آزمایشی `hello` ساخته شد: `blood check` سالم، `blood test --engine vm` سالم، و بعد از بارگذاری محیط `blood test` (native)، `blood run`، `blood build` و `blood lint` همه سالم.
-- در همین مخزن: `blood check` سالم است، ۹ تست `ml.linear_regression` هم در حالت native و هم با `--engine vm` پاس می‌شوند و `blood lint` صفر هشدار دارد.
+- A scratch `hello` project: `blood check` passed, `blood test --engine vm` passed, and after loading the environment `blood test` (native), `blood run`, `blood build`, and `blood lint` all passed.
+- In this repository: `blood check` passes, all 10 `ml.linear_regression` / `tests.integration` tests pass in native and VM modes, and `blood lint` reports 0 findings.
 
-## نکات زبان که یاد گرفتیم
+## Language notes learned along the way
 
-- هر فایل `.blood` به یک پکیج تعلق دارد؛ `namespace ml` تا آخر فایل یا `namespace` بعدی ادامه دارد. import وجود ندارد و نام‌ها با مسیر کامل می‌آیند (`ml.Point`، `ml.fit_closed_form`).
-- متد روی نوع خودمان این‌طور نوشته می‌شود: `pub fn LinearRegression.predict(m: LinearRegression, x: f64) -> f64` و به شکل `m.predict(x)` صدا زده می‌شود.
-- حلقهٔ حالت‌دار: `loop (epoch: u64 = 0, w: f64 = 0.0, b: f64 = 0.0) { ... continue(...) ... break ... }`. هر مسیر باید به `continue` یا `break` یا خروج ختم شود.
-- خطا: `fails { FitError }` در امضای تابع، `fail .Empty` برای برگرداندن واریانت، `?` برای انتشار خودکار.
-- در Blood، `catch` روی یک تابع فقط وقتی به کار می‌آید که بخواهیم همان نوع موفقیت را برگردانیم. برای تبدیل خطا به `bool` در تست‌ها الگوی `try { let _ = f()?; false } catch { FitError.Empty => true, ... }` لازم است.
-- هر بازوی `catch` باید نام نوع خطا را داشته باشد (`FitError.Empty`)، نه `.Empty` خالی. نوشتن `_ =>` هم هشدار `silent_catch` در `blood lint` می‌دهد؛ پس همهٔ واریانت‌ها را صریح نام می‌بریم.
-- دستورهای `blood check` و `blood test --engine vm` به clang نیاز ندارند، ولی `blood test` (native)، `blood run` و `blood build` به clang و پیونددهنده نیاز دارند.
-- توضیح `///` روی آیتم‌های عمومی، `@derive(Copy, Eq, Show)`، رشته‌های `"$N"` و `"${model.w}"`، و توابع `std.f64.is_finite`، `std.f64.abs`، `std.f64.NAN`، `std.perf.now_ns()` و `i.to_f64()` همه همان‌طور کار کردند که در `blood guide` آمده بود.
+- Each `.blood` file belongs to one package; `namespace ml` runs to the end of the file or the next `namespace`. There are no imports; names use full paths (`ml.Point`, `ml.fit_closed_form`).
+- A method on our own type is written `pub fn LinearRegression.predict(m: LinearRegression, x: f64) -> f64` and called as `m.predict(x)`.
+- Stateful loop: `loop (epoch: u64 = 0, w: f64 = 0.0, b: f64 = 0.0) { ... continue(...) ... break ... }`. Every path must end in `continue`, `break`, or another exit.
+- Failures: `fails { FitError }` in the function signature, `fail .Empty` to return a variant, `?` to propagate automatically.
+- `catch` on a fallible call can only produce the call's success type. To map a failure to `bool` in tests, use the pattern `try { let _ = f()?; false } catch { FitError.Empty => true, ... }`.
+- Every `catch` arm must name the error type (`FitError.Empty`), not a bare `.Empty`. Writing `_ =>` triggers the `silent_catch` lint warning, so all variants are named explicitly.
+- `blood check` and `blood test --engine vm` do not need clang, but `blood test` (native), `blood run`, and `blood build` do.
+- `///` doc comments, `@derive(Copy, Eq, Show)`, string interpolation `"$N"` and `"${model.w}"`, and `std.f64.is_finite`, `std.f64.abs`, `std.f64.NAN`, `std.perf.now_ns()`, and `i.to_f64()` all behaved as documented in `blood guide`.
 
-## مشکل‌ها و راه‌حل‌ها
+## Problems and fixes
 
-| مشکل | پیام دقیق | راه‌حل |
+| Problem | Exact message | Fix |
 | --- | --- | --- |
-| پیوند native بدون محیط MSVC | `lld-link: error: could not open 'msvcrt.lib': no such file or directory` (و `vcruntime.lib` و `legacy_stdio_definitions.lib`) | بارگذاری متغیرهای `vcvars64.bat` با `scripts/env.ps1` |
-| بازوی `catch` با واریانت خالی | `unsupported_pattern: a catch arm must name its error type` | نوشتن `FitError.Empty => ...` |
-| نوع بازوی `catch` | `type_mismatch: expected ml.LinearRegression, found bool` | پیچیدن در `try { let _ = f()?; false } catch { ... }` |
-| هشدار `_ =>` در `catch` | `lint[silent_catch]: catch-all arm drops the failure` | نام بردن همهٔ واریانت‌های خطا در بازوها |
-| خروج ۲ در تست بدون اجرا | `refused ... [lower] rejected emit` یا صفر تست | رفع خطای کامپایل یا بررسی الگو؛ خروج ۲ یعنی شکست |
-| پارامتر `-o` در پوشش PowerShell | `Parameter cannot be processed because the parameter name 'o' is ambiguous` | حذف بلوک `param` و استفاده از `$args` در `scripts/blood-run.ps1` |
-| واگرایی بنچمارک پایتون | خروجی `w=nan b=nan` | نرخ یادگیری ۰٫۰۵ برای `x` در بازهٔ `[0, 100)` ناپایدار بود؛ داده به `[-1, 1)` و نرخ ۰٫۵ تغییر کرد |
+| Native link without the MSVC environment | `lld-link: error: could not open 'msvcrt.lib': no such file or directory` (also `vcruntime.lib` and `legacy_stdio_definitions.lib`) | Load the `vcvars64.bat` variables via `scripts/env.ps1` |
+| Bare variant in `catch` | `unsupported_pattern: a catch arm must name its error type` | Write `FitError.Empty => ...` |
+| `catch` arm type | `type_mismatch: expected ml.LinearRegression, found bool` | Wrap in `try { let _ = f()?; false } catch { ... }` |
+| `_ =>` in `catch` | `lint[silent_catch]: catch-all arm drops the failure` | Name all error variants in the arms |
+| Exit code 2 with no test run | `refused ... [lower] rejected emit` or zero tests | Fix the compile error or check the pattern; exit 2 means failure |
+| `-o` parameter in the PowerShell wrapper | `Parameter cannot be processed because the parameter name 'o' is ambiguous` | Remove the `param` block and use `$args` in `scripts/blood-run.ps1` |
+| Python benchmark divergence | output `w=nan b=nan` | Learning rate 0.05 was unstable for `x` in `[0, 100)`; the dataset moved to `[-1, 1)` with rate 0.5 |
 
-## چیزهایی که در استاندارد و پکیج‌ها دیدیم
+## Standard library and packages observed
 
-- توابع عددی `std`: `std.f64.sqrt`، `exp`، `ln`، `pow`، `fma`، `abs`، `is_finite`، `std.f64.NAN` و ثابت‌هایی مثل `std.f64.PI`. نوع برداری `std.simd.f64x4` هم وجود دارد.
-- تصادف قطعی: `std.rand.seeded(seed: u64) -> Rng` با متدهایی مثل `unit`، `normal` و `range_f64`. برای k-Means در گام‌های بعد به کار می‌آید.
-- پکیج‌های آمادهٔ خود Blood در مخزن: `pkg/kmeans`، `pkg/math`، `pkg/blas`، `pkg/csv`، `pkg/arrow`، `pkg/parquet`، `pkg/gguf` و بیشتر. در `ml/` از هیچ‌کدام استفاده نمی‌کنیم تا الگوریتم‌ها از صفر باشند، ولی برای مقایسه در گام‌های بعد سراغ `pkg/kmeans` و `pkg/blas` می‌رویم.
+- Numeric functions in `std`: `std.f64.sqrt`, `exp`, `ln`, `pow`, `fma`, `abs`, `is_finite`, `std.f64.NAN`, and constants such as `std.f64.PI`. The vector type `std.simd.f64x4` also exists.
+- Deterministic randomness: `std.rand.seeded(seed: u64) -> Rng` with methods such as `unit`, `normal`, and `range_f64`. This will be useful for k-means in later steps.
+- Bundled Blood packages in the repository: `pkg/kmeans`, `pkg/math`, `pkg/blas`, `pkg/csv`, `pkg/arrow`, `pkg/parquet`, `pkg/gguf`, and more. We do not use any of them in `ml/` so the algorithms stay from scratch, but later steps will compare against `pkg/kmeans` and `pkg/blas`.
 
-## به‌روزرسانی‌های بعد از راه‌اندازی
+## Updates after the initial setup
 
-- پوشهٔ `.tools` از داخل مخزن حذف شد تا ریشهٔ پروژه تمیز بماند. LLVM به `%LOCALAPPDATA%\blood-lab\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc` منتقل شد و `scripts/env.ps1` حالا مسیرها را از `BLOOD_LLVM_BIN`، `%LOCALAPPDATA%\blood-lab\llvm`، `.tools\llvm`، `C:\Program Files\LLVM\bin` و PATH پیدا می‌کند. برای لینوکس و مک `scripts/env.sh` اضافه شد.
-- تگ‌گذاری تست‌ها با `@tag("unit")`، `@tag("comprehensive")` و `@tag("integration")` کار می‌کند و `blood test --tag ...` فقط همان سطح را اجرا می‌کند.
-- واژهٔ `test` در Blood کلیدواژه است و نمی‌شود نام متغیر کرد (`let test = ...` خطای `syntax_error` می‌دهد)؛ به‌جایش `holdout` یا نام دیگری بنویس.
-- کد C مرجع از `<windows.h>` به `timespec_get` استاندارد C11 تغییر کرد تا روی لینوکس و مک هم بدون تغییر کامپایل شود.
-- در اجرای دوبارهٔ بنچمارک، میانهٔ Blood ۳۴٫۶۹ و C ۳۲٫۰۲ میلی‌ثانیه شد؛ در اجرای اول ۲۹٫۴۴ در برابر ۲۹٫۷۴ بود. نتیجه در گزارش با ذکر نوسان نوشته شد.
-- تست یکپارچگی در `tests/integration/` اضافه شد: ۲۰۰ نقطهٔ نویزی، تقسیم ۱۴۰/۶۰، برازش با جواب بسته و گرادیان نزولی، ارزیابی روی دادهٔ آزمون.
-- نمودارها با `scripts/plot_linear_regression.py` ساخته می‌شوند و وابستگی‌های پایتون در `requirements.txt` پین شده‌اند: `numpy==2.4.6` و `matplotlib==3.11.2`.
+- The `.tools` folder was removed from the repository to keep the project root clean. LLVM moved to `%LOCALAPPDATA%\blood-lab\llvm\clang+llvm-23.1.7-x86_64-pc-windows-msvc`, and `scripts/env.ps1` now resolves paths from `BLOOD_LLVM_BIN`, `%LOCALAPPDATA%\blood-lab\llvm`, `.tools\llvm`, `C:\Program Files\LLVM\bin`, and PATH. `scripts/env.sh` was added for Linux and macOS.
+- Test tags `@tag("unit")`, `@tag("comprehensive")`, and `@tag("integration")` work, and `blood test --tag ...` runs only that level.
+- `test` is a keyword in Blood and cannot be used as a variable name (`let test = ...` fails with `syntax_error`); use `holdout` or another name.
+- The C baseline switched from `<windows.h>` to standard C11 `timespec_get` so it compiles unchanged on Linux and macOS.
+- On a second benchmark run, median times were 34.69 ms for Blood and 32.02 ms for C; on the first run they were 29.44 ms and 29.74 ms. The report states this variance explicitly.
+- An integration test was added in `tests/integration/`: 200 noisy points, 140/60 split, fit with the closed form and gradient descent, evaluation on the test slice.
+- Figures are generated by `scripts/plot_linear_regression.py`, and Python dependencies are pinned in `requirements.txt`: `numpy==2.4.6` and `matplotlib==3.11.2`.
 
-## منابع
+## References
 
-- مخزن Blood: <https://github.com/anomalyco/blood>
-- صفحهٔ انتشارها: <https://github.com/anomalyco/blood/releases>
-- راهنمای ویندوز: `docs/windows-bootstrap.md` در همان مخزن
-- فایل راهنمای عامل‌ها: `skills/blood/SKILL.md` در همان مخزن
-- وب‌سایت: <https://blood-lang.org>
+- Blood repository: <https://github.com/anomalyco/blood>
+- Releases: <https://github.com/anomalyco/blood/releases>
+- Windows guide: `docs/windows-bootstrap.md` in that repository
+- Agent guide: `skills/blood/SKILL.md` in that repository
+- Website: <https://blood-lang.org>

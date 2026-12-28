@@ -1,46 +1,46 @@
-# گزارش ۱: رگرسیون خطی ساده با گرادیان نزولی
+# Report 1: Simple Linear Regression with Batch Gradient Descent
 
-تاریخ: ۲۰۲۶-۱۲-۲۸
+**Date:** 2026-12-28 · **Algorithm:** ordinary least squares with one feature · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
-## مسئله
+## 1. Problem
 
-اولین الگوریتم، ساده‌ترین مدل یادگیری ماشین است: رگرسیون خطی با یک ویژگی. به دنبال خطی هستیم که رابطهٔ `x` و `y` را تقریب بزند:
+The first algorithm is the simplest machine-learning model: linear regression with one feature. We look for the line that approximates the relationship between `x` and `y`:
 
 $$ \hat{y} = w \cdot x + b $$
 
-دو راه برای پیدا کردن `w` و `b` پیاده شده است:
+Two methods are implemented to find `w` and `b`:
 
-1. **جواب بسته (کمترین مربعات):** فرمول مستقیم از روی داده‌ها.
-2. **گرادیان نزولی دسته‌ای:** شروع از `w = 0` و `b = 0` و به‌روزرسانی تدریجی با نرخ یادگیری.
+1. **Closed form (ordinary least squares):** a direct formula from the data.
+2. **Batch gradient descent:** start from `w = 0` and `b = 0` and update iteratively with a learning rate.
 
-## ریاضیات
+## 2. Mathematics
 
-تابع هزینه نصف میانگین مربعات خطاست:
+The loss is half the mean squared error:
 
 $$ L(w, b) = \frac{1}{2n} \sum_{i=1}^{n} (w x_i + b - y_i)^2 $$
 
-گرادیان آن:
+Its gradients:
 
 $$ \frac{\partial L}{\partial w} = \frac{1}{n} \sum_i (w x_i + b - y_i) x_i, \qquad \frac{\partial L}{\partial b} = \frac{1}{n} \sum_i (w x_i + b - y_i) $$
 
-و هر گام به‌روزرسانی:
+Each update step:
 
 $$ w \leftarrow w - \eta \frac{\partial L}{\partial w}, \qquad b \leftarrow b - \eta \frac{\partial L}{\partial b} $$
 
-جواب بسته:
+Closed-form solution:
 
 $$ w = \frac{n \sum x_i y_i - \sum x_i \sum y_i}{n \sum x_i^2 - (\sum x_i)^2}, \qquad b = \bar{y} - w \bar{x} $$
 
-اگر همهٔ `x`ها برابر باشند، مخرج کسر صفر می‌شود و شیب یکتا نیست؛ تابع جواب بسته این حالت را با خطای `Degenerate` رد می‌کند.
+If all `x` values are equal, the denominator is zero and the slope is not identifiable; the closed-form fitter rejects that case with `FitError.Degenerate`.
 
-## کد Blood
+## 3. Blood implementation
 
-- پیاده‌سازی: [`ml/linear_regression.blood`](../../ml/linear_regression.blood)
-- تست‌های تکی و جامع: [`ml/linear_regression_tests.blood`](../../ml/linear_regression_tests.blood)
-- تست یکپارچگی: [`tests/integration/linear_regression_pipeline_tests.blood`](../../tests/integration/linear_regression_pipeline_tests.blood)
-- بنچمارک: [`benchmarks/blood/linear_regression/main.blood`](../../benchmarks/blood/linear_regression/main.blood)
+- Implementation: [`ml/linear_regression.blood`](../../ml/linear_regression.blood)
+- Unit and comprehensive tests: [`ml/linear_regression_tests.blood`](../../ml/linear_regression_tests.blood)
+- Integration test: [`tests/integration/linear_regression_pipeline_tests.blood`](../../tests/integration/linear_regression_pipeline_tests.blood)
+- Blood benchmark: [`benchmarks/blood/linear_regression/main.blood`](../../benchmarks/blood/linear_regression/main.blood)
 
-هستهٔ گرادیان نزولی:
+The gradient-descent core:
 
 ```blood
 loop (epoch: u64 = 0, w: f64 = 0.0, b: f64 = 0.0) {
@@ -59,79 +59,82 @@ loop (epoch: u64 = 0, w: f64 = 0.0, b: f64 = 0.0) {
 }
 ```
 
-خطاها با یک enum محلی مدل شده‌اند: `Empty` برای دادهٔ خالی، `BadOption` برای تعداد epoch صفر یا نرخ یادگیری نامثبت یا نامتناهی، `Degenerate` برای `x`های یکسان در جواب بسته، و `Overflow` وقتی پارامترها از محدودهٔ `f64` بیرون بزنند.
+Failures are modelled by a local enum: `Empty` for empty data, `BadOption` for zero epochs or a non-positive/non-finite learning rate, `Degenerate` for constant `x` in the closed form, and `Overflow` when parameters leave the finite `f64` range.
 
-## تست‌ها
+## 4. Verification
 
-۱۰ تست داریم که همه در [`docs/TESTS.md`](../TESTS.md) با شناسه ثبت شده‌اند:
+Ten tests are registered in [`docs/TESTS.md`](../TESTS.md):
 
-- **تکی (۶ تست):** بازیابی دقیق `y = 2x + 1` با جواب بسته، تطابق با کمترین مربعات دستی (`w = 0.8` و `b = 1.5`)، مقدار `mse` روی برازش کامل و مدل صفر، خطای `Empty` برای دادهٔ خالی، خطای `BadOption` برای گزینه‌های بد، و خطای `Overflow` برای نرخ `1e308`.
-- **جامع (۳ تست):** هم‌گرایی گرادیان نزولی به جواب بسته روی دادهٔ تمیز و دادهٔ نویزی با تلورانس `1e-6`، و رفتار `x` ثابت (خطای `Degenerate` در جواب بسته و پیش‌بینی درست گرادیان نزولی).
-- **یکپارچگی (۱ تست):** کل خط لوله روی ۲۰۰ نقطهٔ نویزی قطعی: تقسیم ۱۴۰ آموزش و ۶۰ آزمون، برازش با هر دو روش روی دادهٔ آموزش، بررسی یکی بودن آن‌ها تا `1e-6`، و ارزیابی روی دادهٔ آزمون. `mse` آموزش `0.008978236324531342` و `mse` آزمون `0.009142985041602781` است؛ یعنی شکاف تعمیم حدود `0.000165` و کمتر از `0.001` می‌ماند.
+- **Unit (6 tests):** exact recovery of `y = 2x + 1` with the closed form; agreement with hand-computed least squares (`w = 0.8`, `b = 1.5`); `mse` on a perfect fit and on the zero model; `Empty` on empty data; `BadOption` for invalid options; `Overflow` for a rate of `1e308`.
+- **Comprehensive (3 tests):** convergence of gradient descent to the closed form on clean and noisy data with tolerance `1e-6`; constant `x` is `Degenerate` for the closed form while gradient descent still predicts the mean of `y`.
+- **Integration (1 test):** full pipeline on 200 deterministic noisy points: 140/60 train/test split, fit with both methods on the training slice, agreement within `1e-6`, and evaluation on the test slice. Train `mse = 0.008978236324531342`, test `mse = 0.009142985041602781`; the generalization gap is about `0.000165`, below `0.001`.
 
-نتیجه: در حالت native و در حالت `--engine vm` هر ۱۰ تست پاس می‌شوند و `blood lint` صفر هشدار دارد.
+All 10 tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
 
-## بنچمارک
+## 5. Benchmark protocol
 
-مشخصات مسئله برای همهٔ زبان‌ها یکی است:
+The problem is identical in every language:
 
-- مقدار `N = 100000` نقطه، `epochs = 200` و نرخ یادگیری `0.5` است.
-- داده: `x_i = i * 0.00002 - 1.0` و `y_i = 2 * x_i + 1.5` (بدون نویز؛ جواب دقیق `w = 2` و `b = 1.5`).
-- فقط حلقهٔ fit زمان‌گیری می‌شود؛ ساخت داده و محاسبهٔ `mse` نهایی بیرون ساعت است.
-- هر پیاده‌سازی ۵ بار اجرا شد و جدول زیر کمینه، میانه و میانگین را نشان می‌دهد. ستون «کندی» نسبت به سریع‌ترین میانه است.
+- `N = 100000` points, `epochs = 200`, learning rate `0.5`.
+- Data: `x_i = i * 0.00002 - 1.0` and `y_i = 2 * x_i + 1.5` (no noise; exact solution `w = 2`, `b = 1.5`).
+- Only the fit loop is timed. Dataset construction and the final `mse` are outside the clock.
+- Each implementation runs 5 times; the table reports minimum, median, and mean. "Slowdown" is relative to the fastest median.
+- All implementations are single-threaded release builds: `blood build ... --release` and `clang -O3`.
 
-| پیاده‌سازی | کمینه (میلی‌ثانیه) | میانه (میلی‌ثانیه) | میانگین (میلی‌ثانیه) | کندی | `w` | `b` | `mse` |
-| --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| Blood 0.0.25 با `--release` | ۳۳٫۶۶ | ۳۴٫۶۹ | ۳۴٫۹۷ | ۱٫۱x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| C با clang 23.1.7 و `-O3` | ۲۹٫۱۹ | ۳۲٫۰۲ | ۳۲٫۴۵ | ۱٫۰x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| Python + NumPy | ۳۹۱٫۴۲ | ۴۷۱٫۱۸ | ۴۶۹٫۱۲ | ۱۴٫۷x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| Python خالص (CPython 3.11) | ۲۲۷۶٫۳۷ | ۲۳۱۵٫۳۳ | ۲۳۴۱٫۵۲ | ۷۲٫۳x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-
-اعداد بالا از آخرین اجرای `python scripts/compare.py linear_regression --runs 5` روی دستگاه زیر به دست آمده‌اند:
-
-| مورد | مقدار |
+| Item | Value |
 | --- | --- |
-| تاریخ | ۲۰۲۶-۱۲-۲۸ |
-| پردازنده | Intel Core i7-1065G7 (۴ هسته، ۸ رشته) |
-| حافظه | ۱۵٫۷ گیگابایت |
-| سیستم‌عامل | Windows 10 (19045) x64 |
+| Date | 2026-12-28 |
+| CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
+| Memory | 15.7 GB |
+| Operating system | Windows 10 (19045) x64 |
 | Blood | 0.0.25 (`#02fef4fd`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
-**نوسان بین اجراها:** در اجرای قبلی روی همین دستگاه، میانهٔ Blood ۲۹٫۴۴ و میانهٔ C ۲۹٫۷۴ میلی‌ثانیه بود (تقریباً برابر). در اجرای دوم C حدود ۸ درصد جلوتر افتاد. پس نتیجهٔ درست این است که Blood با کد بومی در همین حد بازی می‌کند، نه اینکه یکی دقیقاً چند درصد سریع‌تر است.
+## 6. Results
 
-## نمودارها
+| Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown | `w` | `b` | `mse` |
+| --- | ---: | ---: | ---: | ---: | --- | --- | --- |
+| Blood 0.0.25 (`--release`) | 33.66 | 34.69 | 34.97 | 1.1x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| C (clang 23.1.7, `-O3`) | 29.19 | 32.02 | 32.45 | 1.0x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| Python + NumPy | 391.42 | 471.18 | 469.12 | 14.7x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| Python (CPython 3.11) | 2276.37 | 2315.33 | 2341.52 | 72.3x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
 
-نمودار برازش: نمونهٔ ۴۰۰ نقطه از دادهٔ ساختگی و خط برازش‌خورده که روی خط واقعی `y = 2x + 1.5` افتاده است.
+**Run-to-run variance.** In the previous run on the same machine, the median was 29.44 ms for Blood and 29.74 ms for C (level within noise). In this run C was about 8% ahead. The correct reading is that Blood's native code is in the same performance class as C `-O3`, not that one is precisely a few percent faster.
 
-![برازش خطی روی دادهٔ ساختگی](figures/linear_regression_fit.png)
+Numerical parity holds: every implementation produced the same `w`, `b`, and `mse` (checked to within `1e-12` by `scripts/compare.py`), which means the floating-point evaluation order and rounding are identical.
 
-نمودار هزینه: میانگین مربعات خطا در طول ۲۰۰ دور گرادیان نزولی (محور عمودی لگاریتمی) که از حدود ۳٫۵۸ به `7.86e-32` می‌رسد.
+## 7. Figures
 
-![منحنی MSE در طول آموزش](figures/linear_regression_loss.png)
+Figure 1: a sample of 400 synthetic points and the fitted line, which lies on the true line `y = 2x + 1.5`.
 
-نمودار زمان: میانهٔ زمان fit در چهار پیاده‌سازی (محور افقی لگاریتمی، از داده‌های `results/tmp/compare_linear_regression.json`).
+![Linear regression fit on synthetic data](figures/linear_regression_fit.png)
 
-![مقایسهٔ زمان میانهٔ اجرا](figures/linear_regression_timing.png)
+Figure 2: mean squared error over 200 gradient-descent epochs (logarithmic vertical axis), decreasing from about 3.58 to `7.86e-32`.
 
-## تفسیر
+![MSE per epoch](figures/linear_regression_loss.png)
 
-- **زبان Blood در حد C است.** در اجرای اول میانه‌ها تقریباً برابر بودند (۲۹٫۴ در برابر ۲۹٫۷ میلی‌ثانیه) و در اجرای دوم C حدود ۸ درصد سریع‌تر شد (۳۲٫۰ در برابر ۳۴٫۷). این اختلاف در محدودهٔ نوسان اجرا روی این دستگاه است. کد سادهٔ Blood با `for` روی برش ساختارها به کد بومی‌ای در همان سطح C `-O3` تبدیل شده است.
-- **هم‌خوانی عددی کامل است.** هر چهار پیاده‌سازی همان `w`، همان `b` و همان `mse` را تولید کردند؛ یعنی ترتیب عملیات اعشاری و گرد کردن یکسان بوده است.
-- **فاصله با پایتون زیاد است، ولی این ادعای کلی نیست.** NumPy برای عملیات کوچک و حلقهٔ ۲۰۰ گامی سرباری دارد و Python خالص هم هر نقطه را در مفسر پردازش می‌کند. در مسائل بزرگ‌تر و برداری، NumPy و BLAS فاصله را کم می‌کنند؛ مقایسهٔ منصفانه‌تر در گام‌های بعد می‌آید.
-- **سرعت تنها معیار نیست.** در گزارش‌های بعدی زمان ساخت، اندازهٔ فایل اجرایی، حافظه و راحتی نوشتن کد هم اضافه می‌شود.
+Figure 3: median fit time across the four implementations (logarithmic horizontal axis, data from `results/tmp/compare_linear_regression.json`).
 
-## محدودیت‌ها
+![Median fit time comparison](figures/linear_regression_timing.png)
 
-- فقط یک دستگاه ویندوزی؛ نتیجه به لینوکس یا سخت‌افزار دیگر تعمیم داده نمی‌شود.
-- یک اندازهٔ داده و یک الگوریتم با دادهٔ بدون نویز؛ این یک ریزبنچمارک است، نه ارزیابی کلی زبان.
-- تک‌رشته‌ای و بدون موازی‌سازی.
-- حافظه و اندازهٔ باینری هنوز اندازه‌گیری نشده‌اند.
-- ۵ اجرا بدون گرم‌کردن جداگانه؛ نوسان بین نشست‌ها چند درصد است و ادعای برتری دقیق از آن درنمی‌آید.
-- تست یکپارچگی روی دادهٔ نویزی قطعی است، ولی هیچ‌کدام از این‌ها جای ارزیابی روی دیتاست واقعی را نمی‌گیرد.
+## 8. Discussion
 
-## دستور بازتولید
+- **Blood performs at C level on this loop.** The first run had the two medians level (29.4 ms vs 29.7 ms); the second run put C about 8% ahead (32.0 ms vs 34.7 ms). That spread is within run-to-run noise on this machine. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`.
+- **Numerical parity is exact.** The same `w`, `b`, and `mse` across all four implementations shows identical floating-point operation order and rounding.
+- **The gap to Python is large, but not a general claim.** NumPy carries overhead for small operations and a 200-step Python loop, and pure Python interprets every point. On larger vectorized workloads NumPy and BLAS close the gap; later steps will measure that fairly.
+- **Speed is not the only metric.** Build time, executable size, memory, and developer ergonomics will be added in later reports.
+
+## 9. Limitations
+
+- One Windows machine; the numbers do not generalize to Linux or other hardware.
+- One dataset size and one algorithm on noiseless data. This is a micro-benchmark, not a general evaluation of the language.
+- Single-threaded, no parallelization.
+- Memory use and binary size are not measured yet.
+- Five runs without a separate warm-up; session-to-session variation is a few percent and does not support precise ranking claims.
+- The integration test uses a deterministic noisy dataset, but none of this replaces evaluation on a real dataset.
+
+## 10. Reproducibility
 
 ```powershell
 . .\scripts\env.ps1
@@ -144,8 +147,13 @@ python scripts\compare.py linear_regression --runs 5
 python scripts\plot_linear_regression.py
 ```
 
-فایل‌های مرجع مقایسه:
+Baseline implementations:
 
 - [`benchmarks/python/linear_regression.py`](../../benchmarks/python/linear_regression.py)
 - [`benchmarks/python/linear_regression_numpy.py`](../../benchmarks/python/linear_regression_numpy.py)
 - [`benchmarks/c/linear_regression.c`](../../benchmarks/c/linear_regression.c)
+
+## References
+
+- T. Hastie, R. Tibshirani, and J. Friedman, *The Elements of Statistical Learning*, 2nd ed., Springer, 2009 (linear regression and gradient descent).
+- Blood language repository and documentation: <https://github.com/anomalyco/blood>.

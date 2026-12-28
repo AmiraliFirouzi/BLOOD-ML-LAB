@@ -1,38 +1,38 @@
-# نردبان الگوریتم‌ها و برنامهٔ مقایسه
+# Roadmap: Algorithm Ladder and Comparison Plan
 
-هر گام یک الگوریتم از صفر در `ml/` است، با تست، بنچمارک Blood و مرجع‌های مقایسه‌ای. گام‌ها به‌ترتیب سختی چیده شده‌اند؛ هر گام باید «تعریف انجام‌شده» در [PROJECT.md](PROJECT.md) را داشته باشد تا گام بعد شروع شود.
+Each step is one algorithm implemented from scratch in `ml/`, with tests, a Blood benchmark, comparison baselines, figures, and a report. Steps are ordered by difficulty; a step starts only when the previous one meets the definition of done in [PROJECT.md](PROJECT.md).
 
-| گام | الگوریتم | مفاهیم Blood که تمرین می‌شود | مقایسه با | وضعیت |
+| Step | Algorithm | Blood features exercised | Compared with | Status |
 | --- | --- | --- | --- | --- |
-| ۰ | راه‌اندازی، بررسی زبان و پروژهٔ hello | نصب، `check`، `test` (native و VM)، `lint`، ساختار پکیج | — | انجام شد |
-| ۱ | رگرسیون خطی ساده: گرادیان نزولی و جواب بسته | `loop` با حالت، `fails`، enum خطا، تست‌های عددی | C، Python، NumPy | انجام شد |
-| ۲ | آمار توصیفی و متریک‌ها: میانگین، واریانس، کوواریانس، همبستگی، MSE، MAE، R² | برش‌ها، جمع پایدار (Kahan)، توابع عمومی | C، Python، NumPy | بعدی |
-| ۳ | رگرسیون لجستیک دودویی: sigmoid، آنتروپی متقاطع، دقت | `std.f64.exp`، `Option`، داده‌های ساخت‌یافته | C، Python، NumPy | برنامه‌ریزی‌شده |
-| ۴ | نزدیک‌ترین همسایه‌ها (k-NN) | مرتب‌سازی، فاصله‌ها، مدیریت تساوی | C، Python، NumPy | برنامه‌ریزی‌شده |
-| ۵ | خوشه‌بندی k-Means (Lloyd با بذر قطعی) | `std.rand.seeded`، ساختارهای برداری؛ مقایسه با پکیج آمادهٔ `pkg/kmeans` خود Blood | C، Python، NumPy | برنامه‌ریزی‌شده |
-| ۶ | درخت تصمیم (ID3 یا CART) | enum بازگشتی، `Vec`، `Box` | C، Python، NumPy | برنامه‌ریزی‌شده |
-| ۷ | نایو بیز | `Map`، شمارش، احتمال لگاریتمی | C، Python، NumPy | برنامه‌ریزی‌شده |
-| ۸ | تحلیل مؤلفه‌های اصلی (PCA) با تکرار توانی | جبر خطی عددی، دقت و هم‌گرایی | C، Python، NumPy | برنامه‌ریزی‌شده |
-| ۹ | شبکهٔ عصبی کوچک (MLP) با پس‌انتشار | ماتریس‌ها، لایه‌ها، closures یا ساختارها | C، Python، NumPy | برنامه‌ریزی‌شده |
-| ۱۰ | بهینه‌سازی: SIMD با `std.simd`، `blood bench` و `blood profile` | `@budget`، حافظه، کپی‌های پنهان | C، NumPy، Blood ساده | برنامه‌ریزی‌شده |
-| ۱۱ | خط لولهٔ داده روی یک دیتاست واقعی با `pkg/csv` | پکیج‌های همراه Blood | Python (pandas/NumPy) | برنامه‌ریزی‌شده |
-| ۱۲ | آزمایش مقایسه‌ای FFI: نسخهٔ متصل به BLAS در برابر نسخهٔ خالص | `ffi`، هزینهٔ مرز زبان | C (BLAS) | ایده |
+| 0 | Setup, language survey, hello project | install, `check`, `test` (native and VM), `lint`, package layout | — | done |
+| 1 | Simple linear regression: closed form and gradient descent | stateful `loop`, `fails`, error enums, numerical tests | C, Python, NumPy | done |
+| 2 | Descriptive statistics and metrics: mean, variance, covariance, correlation, MSE, MAE, R² | slices, stable summation (Kahan), generics | C, Python, NumPy | next |
+| 3 | Binary logistic regression: sigmoid, cross-entropy, accuracy | `std.f64.exp`, `Option`, structured data | C, Python, NumPy | planned |
+| 4 | k-nearest neighbours | sorting, distances, tie handling | C, Python, NumPy | planned |
+| 5 | k-means clustering (Lloyd with a fixed seed) | `std.rand.seeded`, vector data; later compare with Blood's own `pkg/kmeans` | C, Python, NumPy | planned |
+| 6 | Decision tree (ID3 or CART) | recursive enums, `Vec`, `Box` | C, Python, NumPy | planned |
+| 7 | Naive Bayes | `Map`, counts, log-probabilities | C, Python, NumPy | planned |
+| 8 | Principal component analysis (PCA) with power iteration | numerical linear algebra, convergence and accuracy | C, Python, NumPy | planned |
+| 9 | Small neural network (MLP) with backpropagation | matrices, layers, closures or structs | C, Python, NumPy | planned |
+| 10 | Optimization: SIMD with `std.simd`, `blood bench` and `blood profile` | `@budget`, memory, hidden clones | C, NumPy, plain Blood | planned |
+| 11 | Data pipeline on a real dataset with `pkg/csv` | Blood's bundled packages | Python (pandas/NumPy) | planned |
+| 12 | FFI comparison: BLAS-backed version versus pure Blood | `ffi`, cost of the language boundary | C (BLAS) | idea |
 
-## مقیاس‌های مقایسه
+## Comparison dimensions
 
-برای هر الگوریتم، علاوه بر زمان اجرا، این کمیت‌ها هم ثبت می‌شوند تا تصویر کامل‌تر باشد:
+For every algorithm, besides runtime, record the following so the picture is complete:
 
-- زمان اجرا: کمینه، میانه و میانگین چند اجرا (فقط بازهٔ محاسبه).
-- هم‌خوانی عددی خروجی‌ها با تلورانس مشخص.
-- تعداد خطوط کد الگوریتم در هر زبان (بدون تست و کامنت).
-- زمان ساخت و اندازهٔ فایل اجرایی برای Blood و C.
-- حافظهٔ اوج مصرفی (در گام‌های بعد اضافه می‌شود).
-- یادداشت کیفی: نحو، خطاهای کامپایلر، دردسرهای مالکیت و ابزارها.
+- Runtime: minimum, median, and mean over several runs (computation region only).
+- Numerical parity of outputs with an explicit tolerance.
+- Lines of algorithm code per language (excluding tests and comments).
+- Build time and executable size for Blood and C.
+- Peak memory (added in later steps).
+- Qualitative notes: syntax, compiler diagnostics, ownership friction, tooling.
 
-## ایده‌های تکمیلی برای مقایسه
+## Ideas for later comparison work
 
-- افزودن Rust و Go به مرجع‌ها وقتی زنجیرهٔ ابزارشان روی این دستگاه نصب شد.
-- سنجش اثر `--release` در برابر `--dev` و اثر `--lto` روی Blood.
-- اجرای همین الگوریتم‌ها روی لینوکس یا WSL برای بررسی تفاوت پلتفرم.
-- تست سقف حافظه و `@budget` روی الگوریتم‌های تخصیص‌بر.
-- گزارش شکست‌ها: هر جا کد Blood با تغییر نسخه شکست، یک یادداشت تاریخ‌دار با پیام خطا و راه‌حل.
+- Add Rust and Go baselines once their toolchains are available on the test machine.
+- Measure the effect of `--release` versus `--dev` and of `--lto` on Blood.
+- Run the same algorithms on Linux or WSL to compare platforms.
+- Test memory limits and `@budget` on allocation-heavy algorithms.
+- Publish failures: every Blood version change that breaks code gets a dated note with the exact error and workaround.
