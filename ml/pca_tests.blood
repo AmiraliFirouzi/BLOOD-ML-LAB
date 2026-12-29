@@ -33,9 +33,10 @@ fn pca_project_error(r: Result<Vec<f64>, PcaError>) -> Option<PcaError> {
 }
 
 /// Deterministic 4D synthetic data: four uniform [-1, 1] streams scaled by
-/// [3, 2, 1, 0.5], mixed with the 4x4 Hadamard matrix (half). Population covariance is
-/// (1/3) * Q * diag(9, 4, 1, 0.25) * Q^T, with eigenvalues 3, 4/3, 1/3, 1/12 and
-/// eigenvectors equal to the columns of Q/2.
+/// [3, 2, 1, 0.5], mixed with the orthogonal Hadamard matrix Q = H/2 where H has ±1
+/// entries. Population covariance is (1/3) * Q * diag(9, 4, 1, 0.25) * Q^T =
+/// (1/12) * H * diag(9, 4, 1, 0.25) * H^T, with eigenvalues 3, 4/3, 1/3, 1/12 and
+/// eigenvectors equal to the columns of Q.
 fn pca_test_hash32(i: u64) -> u64 {
     let h0 = (i * 2654435761 + 1013904223) % 4294967296
     let h1 = h0 ^ (h0 / 65536)

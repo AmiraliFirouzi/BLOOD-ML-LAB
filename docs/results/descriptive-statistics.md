@@ -27,7 +27,7 @@ Numerical safeguards:
 
 - **Two-pass variance.** The mean is computed first and squared deviations are formed around it. A one-pass formula such as `Σx² − n·x̄²` suffers catastrophic cancellation when values are large and close (for example `1000000001 … 1000000004`, where it loses all digits of the variance). A test in `ml/stats_tests.blood` pins this case.
 - **Compensated (Kahan) summation.** Every sum keeps a running compensation term `c`, as in `y = x − c; t = sum + y; c = (t − sum) − y; sum = t`, so rounding error does not accumulate over a million additions.
-- **Explicit failures.** `StatsError` has `Empty`, `TooFew`, `LengthMismatch`, `ZeroVariance`, `NotFinite`; `MetricError` has `Empty`, `LengthMismatch`, `ConstantTarget`, `NotFinite`. Any NaN or infinite input or intermediate result is refused as `NotFinite`; a constant input makes correlation fail with `ZeroVariance` and a constant target makes R² fail with `ConstantTarget`.
+- **Explicit failures.** `StatsError` has `Empty`, `TooFew`, `LengthMismatch`, `ZeroVariance`, `NotFinite`; `MetricError` has `Empty`, `LengthMismatch`, `ConstantTarget`, `NotFinite`. Any NaN or infinite input or intermediate result is refused as `NotFinite`; exact all-equal finite slices are detected before centering (so repeated values such as `0.1` have exactly zero variance/covariance), a constant input makes correlation fail with `ZeroVariance`, and a constant target makes R² fail with `ConstantTarget`.
 
 ## 3. Blood implementation
 
@@ -82,7 +82,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formul
 - `N = 1,024,000` points (exactly 1000 repetitions of a 1024-value pattern, which makes `mean_x = 0` exact).
 - For `i = 0 … N−1`: `x = ((i mod 1024) − 511.5) / 512`, `noise = (((i·37) mod 11) / 10) − 0.5`, `prediction = 2x + 1.5`, `target = prediction + 0.25·noise`.
 - One timed region computes eight quantities: `mean_x`, `var_x`, `std_x`, `cov_xy`, `corr_xy`, `mse`, `mae`, `r2`. Dataset construction is outside the clock.
-- Blood, C, and pure Python run the same Kahan loops in the same evaluation order. NumPy uses vectorized reductions (mean, var, std, corrcoef, sums), so its summation order differs; the parity check allows `1e-12`.
+- Blood, C, and pure Python run the same Kahan loops in the same evaluation order, including the overflow-safe correlation denominator `sqrt(sxx) * sqrt(syy)`. NumPy uses normalized vectorized reductions (`mean`, `var`, `std`, `corrcoef`, sums), so only its summation order can differ; the parity check allows `1e-12` with a relative tolerance for large fields.
 
 | Item | Value |
 | --- | --- |
@@ -107,7 +107,7 @@ Timing (5 runs per implementation):
 
 Slowdown is relative to the fastest median (NumPy, 74.80 ms). This is a fresh 5-run session on the same machine with Blood 0.0.26. In the earlier session NumPy took 74.36 ms, C 72.64 ms, and Blood 84.49 ms (C fastest), so the three native-speed implementations swap places within run-to-run noise; this session also ran slower overall across languages.
 
-Output values (all within `2.2e-16`; the parity gate in `scripts/compare.py` allows `1e-12`):
+Output values (all within `2.8e-17`; the parity gate in `scripts/compare.py` allows `1e-12` absolute or relative):
 
 | Quantity | Value | Max spread across implementations |
 | --- | ---: | ---: |
@@ -115,12 +115,12 @@ Output values (all within `2.2e-16`; the parity gate in `scripts/compare.py` all
 | `var_x` | `0.33333301544189453` | `0` |
 | `std_x` | `0.5773499938874985` | `0` |
 | `cov_xy` | `0.6666658845424651` | `0` |
-| `corr_xy` | `0.9976644530860537` | `2.2e-16` |
+| `corr_xy` | `0.9976644530860539` | `0` |
 | `mse` | `0.0062500036621093765` | `0` |
 | `mae` | `0.06818183593749999` | `2.8e-17` |
 | `r2` | `0.9953343609514451` | `0` |
 
-The only nonzero spreads are `2.2e-16` in `corr_xy` and `2.8e-17` in `mae`, both from NumPy's vectorized summation order; the other six fields are bit-identical across all four languages.
+After aligning the C/Python correlation denominator with Blood's `sqrt(sxx) * sqrt(syy)` form, the only nonzero spread is `2.8e-17` in `mae` from NumPy's vectorized summation order; the other seven fields are bit-identical across all four languages.
 
 ## 7. Figures
 

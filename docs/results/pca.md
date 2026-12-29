@@ -18,9 +18,9 @@ The implementation uses two passes and compensated (Kahan) summation for the mea
 
 **Power iteration with deflation.** For a symmetric covariance matrix, power iteration starts from a vector `v^(0)` and repeats (Trefethen and Bau 1997, Algorithm 27.1)
 
-$$ w = S v^{(t)}, \qquad v^{(t+1)} = \frac{w}{\|w\|_2}, \qquad \lambda = \frac{(v^{(t+1)})^T S v^{(t+1)}}{\|v\|_2^2}. $$
+$$ w = S v^{(t)}, \qquad v^{(t+1)} = \frac{w}{\|w\|_2}, \qquad \lambda = \frac{(v^{(t+1)})^T S v^{(t+1)}}{(v^{(t+1)})^T v^{(t+1)}} = (v^{(t+1)})^T S v^{(t+1)}. $$
 
-The implementation uses a deterministic hash-derived unit starting vector, orthogonalizes each `w` against previously found eigenvectors, stops when `||v^(t+1) - v^(t)||_2 <= tol`, and forms the Rayleigh quotient against the original covariance. After each component it applies Hotelling deflation
+The implementation uses a deterministic hash-derived unit starting vector, applies double modified Gram-Schmidt orthogonalization against previously found eigenvectors, stops when the step change `||v^(t+1) - v^(t)||_2 <= tol`, and forms the Rayleigh quotient against the original covariance. Here `tol` bounds the step change, not the eigenvector residual or angle error. Before each component the residual covariance is checked against the documented numerical-rank threshold `total_variance * tol`; rank-deficient extra components fail with `Degenerate` rather than returning duplicated directions. After each component it applies Hotelling deflation
 
 $$ S \leftarrow S - \lambda_k u_k u_k^T, $$
 
@@ -84,11 +84,11 @@ This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The proje
   - deterministic repeated fits on negative-slope collinear data produce identical eigenvalues, eigenvectors, covariance, and iteration counts with canonical first component `(1/√2, -1/√2)`;
   - a full-rank 2D dataset projected with both components reconstructs every point to within `1e-20` squared error, and the scores have zero mean and diagonal covariance equal to the eigenvalues.
 - **Comprehensive (4):**
-  - *4D reference dataset:* 400 deterministic points give `iterations = 58`, total variance `4.929341271572937`, means `(-0.028630425193114206, -0.007224479799624532, -0.034484408447751774, -0.01926804051036015)`, eigenvalues `(3.110035809862228, 1.4156564273035683)`, ratios `(0.6309232082991537, 0.28718977837211845)`, and eigenvectors pinned to `1e-12`, with unit norms and zero dot product;
+  - *4D reference dataset:* 400 deterministic points give `iterations = 57`, total variance `4.929341271572937`, means `(-0.028630425193114206, -0.007224479799624532, -0.034484408447751774, -0.01926804051036015)`, eigenvalues `(3.110035809862228, 1.4156564273035683)`, ratios `(0.6309232082991537, 0.28718977837211845)`, and eigenvectors pinned to `1e-12`, with unit norms and zero dot product;
   - *spectrum nesting:* fitting 1, 2, 3, and 4 components returns the same leading eigenvalues/ratios at every `k`, strictly decreasing positive eigenvalues, increasing cumulative variance, and cumulative ratio `1.0` at `k = 4`;
   - *order invariance:* reversing 200 rows leaves means, covariance within `1e-12`, eigenvalues/eigenvectors/ratios within `1e-10`, and 100 holdout projections within `1e-10`;
   - *reconstruction:* on 400 points, rank `k = 1, 2, 3` reconstructions have mean squared error equal to `total_variance - Σ_{c<=k} λ_c` within `1e-10`, and error decreases strictly with `k`.
-- **Integration (1):** on 400 training and 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 58 iterations, the pinned mean/variance/eigenvalues-eigenvectors ratios, and projects all 100 holdout points; rank-2 reconstruction MSE on holdout is `0.439669078390605` (within `1e-9`), below `0.5`.
+- **Integration (1):** on 400 training and 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 57 iterations, the pinned mean/variance/eigenvalues-eigenvectors ratios, and projects all 100 holdout points; rank-2 reconstruction MSE on holdout is `0.439669078390605` (within `1e-9`), below `0.5`.
 
 All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
@@ -96,9 +96,9 @@ All 128 project tests pass natively and on the VM engine; `blood lint` reports 0
 
 The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, covariance convention, deterministic initialization, deflation, sign rule, and tolerance in every language; only the fit is timed; release builds; five runs.
 
-- `100,000` points in `d = 4` dimensions. Four independent uniform `[-1, 1]` streams come from the integer mixer `hash32(i + offset)` (`offsets = 17, 100020, 200023, 300026`; `hash32` is the same mixer as previous reports), scaled by `[3, 2, 1, 0.5]`, and mixed by the 4×4 Hadamard matrix `Q/2`:
+- `100,000` points in `d = 4` dimensions. Four independent uniform `[-1, 1]` streams come from the integer mixer `hash32(i + offset)` (`offsets = 17, 100020, 200023, 300026`; `hash32` is the same mixer as previous reports), scaled by `[3, 2, 1, 0.5]`, and mixed by the orthogonal Hadamard matrix `Q = H/2`, where `H` has entries `±1`:
   `x0 = 0.5(w0+w1+w2+w3)`, `x1 = 0.5(w0-w1+w2-w3)`, `x2 = 0.5(w0+w1-w2-w3)`, `x3 = 0.5(w0-w1-w2+w3)`.
-  The exact population covariance of this construction is `S = (1/3) Q diag(9, 4, 1, 0.25) Q^T`, with eigenvalues `3, 4/3, 1/3, 1/12` and eigenvectors the columns of `Q/2`.
+  The exact population covariance of this construction is `S = (1/3) Q diag(9, 4, 1, 0.25) Q^T = (1/12) H diag(9, 4, 1, 0.25) H^T`, with eigenvalues `3, 4/3, 1/3, 1/12` and eigenvectors the columns of `Q = H/2`.
 - `components = 2`, `max_iter = 500`, `tol = 1e-12`. Only `fit_pca` is inside the clock; data construction, projections, and printing are outside.
 - Output fields checked for parity: `iterations`, `total_variance`, four means, ten upper-triangle covariance entries, two eigenvalues, two explained ratios, and eight eigenvector entries (28 fields, tolerance `1e-12`).
 - `--sweep` is an untimed mode printing `components,cumulative_explained_variance` for `components = 1..4` with the same fit settings.
@@ -180,7 +180,7 @@ Figures 1–3 are drawn by `scripts/plot_pca.py` with matplotlib 3.11.2; Figures
 - **C is fastest at 1.50 ms; Blood follows at 2.75 ms (1.83x slower).** Both fit in two Kahan covariance passes and about 58 power-iteration steps. The C baseline uses fixed-size stack arrays, while Blood's generic `Vec` indexing and bounds checks are visible at this millisecond scale; run-to-run dispersion is large enough that the ratio should be read as an implementation observation, not a language ranking.
 - **NumPy is 3.48x slower than C (5.24 ms) and pure Python 329x slower (495.05 ms).** The NumPy baseline vectorizes the covariance product but still runs the per-component power loop in Python/NumPy dispatch; the pure Python baseline performs the `100,000 × 10` upper-triangle Kahan updates in the interpreter, which dominates its ~0.5 s fit.
 - **The power iteration is deterministic and accurate.** All four languages take the same 58 total steps (with `max_iter = 500` and `tol = 1e-12`), recover the same top eigenspace to within `1e-12`, and agree on component ordering, signs, and cumulative variance. Hotelling deflation plus re-orthogonalization keeps the second eigenvector orthogonal to the first.
-- **The synthetic benchmark has an analytic reference.** The Hadamard mixing of four independent uniform streams yields the exact covariance `(1/3) Q diag(9, 4, 1, 0.25) Q^T`; the observed eigenvalues `3.0057` and `1.3359` bracket the expected `3` and `1.3333`, and the observed total variance `4.759` is close to `4.75`. The cumulative ratios match the expected `63.2%, 91.2%, 98.2%, 100%`.
+- **The synthetic benchmark has an analytic reference.** The Hadamard mixing of four independent uniform streams yields the exact covariance `(1/3) Q diag(9, 4, 1, 0.25) Q^T` with orthogonal `Q = H/2`; the observed eigenvalues `3.0057` and `1.3359` bracket the expected `3` and `1.3333`, and the observed total variance `4.759` is close to `4.75`. The cumulative ratios match the expected `63.2%, 91.2%, 98.2%, 100%`.
 - **PCA is sensitive to the covariance convention and to scaling.** This implementation uses population covariance `1/n` (matching Bishop 2006 eq. 12.3), centers features, and does not standardize them; scaling units changes the principal directions. Eigenvectors are defined up to sign except for the deterministic canonical rule used here, and repeated eigenvalues make the individual directions non-unique.
 
 ## 9. Limitations

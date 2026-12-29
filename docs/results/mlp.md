@@ -20,7 +20,7 @@ This is the single-hidden-layer feed-forward model of Bishop (2006, Section 5.1,
 
 $$ L = \frac{1}{n}\sum_{i=1}^{n} \left[ y_i\,\mathrm{softplus}(-z_i) + (1-y_i)\,\mathrm{softplus}(z_i) \right], $$
 
-with `softplus(t) = ln(1 + e^t) = max(t, 0) + ln(1 + e^{-|t|})`, evaluated in the implementation as `max(t, 0) + log1p(exp(-|t|))` to preserve small tail losses. The output is interpreted as `P(y = 1 | x) = p = σ(z)`; predictions use the `0.5` threshold (`z ≥ 0`, with an exact tie predicting `true`).
+with `softplus(t) = ln(1 + e^t) = max(t, 0) + ln(1 + e^{-|t|})`, evaluated in the implementation as `max(t, 0) + log1p(exp(-|t|))` to preserve small tail losses. The output is interpreted as `P(y = 1 | x) = p = σ(z)`; predictions use the logit sign `z ≥ 0` (with an exact tie predicting `true`). Because `σ(z)` can round to exactly `0.5` for tiny negative `z`, `p ≥ 0.5` is not a reliable boundary test in `f64` and the implementation uses the logit sign.
 
 **Backpropagation.** Differentiating the loss for one sample gives `∂L_i/∂z_i = p_i - y_i = δ_i`. With `δ_i` as the output error and `h_{ij}` the hidden activations of sample `i`, the average gradients are
 
@@ -45,7 +45,7 @@ $$ w = \frac{\mathrm{hash32}((\mathrm{seed} \bmod 2^{32})\cdot 1000003 + \mathrm
 
 with indices `0..M-1` for `w1x1`, `M..2M-1` for `w1x2`, and `2M..3M-1` for `w2`; all hidden and output biases start at zero. Nonzero random-like incoming weights break the hidden-unit symmetry while keeping the initial logits near zero.
 
-**Complexity.** One epoch performs `O(n M)` forward and backward scalar operations (about `4M` multiply-adds and `M` exponential evaluations per sample), and memory is `O(M)` parameters plus the training slice. The optimization problem is non-convex, so convergence to a particular local minimum depends on initialization, learning rate, and epoch count. Loss sums in Blood, C, and pure Python use compensated (Kahan) summation; NumPy uses vectorized sums, which differ only at round-off level (Section 6).
+**Complexity.** One epoch performs `O(n M)` forward and backward scalar operations; each sample evaluates `M + 1` sigmoid exponentials and `O(M)` multiply-adds, plus `O(M)` parameter updates per epoch. Memory is `O(M)` parameters plus the training slice. The optimization problem is non-convex, so convergence to a particular local minimum depends on initialization, learning rate, and epoch count. Loss sums in Blood, C, and pure Python use compensated (Kahan) summation; NumPy uses vectorized sums, which differ only at round-off level (Section 6).
 
 ## 3. Blood implementation
 
@@ -105,7 +105,7 @@ This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The proje
   - *Monotonic XOR-like training:* on 80 training / 50 holdout points, 200 epochs with four hidden units, `lr = 2`, seed `7` decrease training loss from `0.6936938764313485` to `0.1621330670919284` at every epoch, reach accuracy `1.0` on both slices, holdout loss `0.15094336331946112`, 25 positive holdout predictions, and match pinned weights and the public `fit_mlp` result;
   - *Duplicate-row invariance:* duplicating each of five points leaves all gradient components within `1e-15`, 50-epoch fitted parameters within `1e-12`, and loss `0.6710403509448748`;
   - *XOR capacity:* on the four XOR corners after 1000 epochs, one hidden unit is capped at accuracy `0.75` (loss `0.6894165210161667`) while four hidden units reach accuracy `1.0` (loss `0.013372837723597378`).
-- **Integration (1):** on 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` gives pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, 50 predicted positives, and `predict` agrees with `probability >= 0.5` on every holdout point.
+- **Integration (1):** on 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` gives pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, and 50 predicted positives.
 
 All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
@@ -116,7 +116,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initializ
 - **Data:** 1,000 training and 400 holdout points in 2D. For row index `i`, quadrant `q = i mod 4` sets the centre: `q = 0 → (-1,-1)` true, `q = 1 → (1,-1)` false, `q = 2 → (-1,1)` false, `q = 3 → (1,1)` true. Two independent uniform streams from the integer mixer give square noise:
   `x1 = cx + 0.6(2u1 - 1)`, `x2 = cy + 0.6(2u2 - 1)`, with `u1 = hash32(i)/2^32`, `u2 = hash32(i + 100003)/2^32`. The four centres form an XOR pattern and the noise boxes overlap near the axes.
 - **Training:** `hidden = 4`, `epochs = 300`, `lr = 2.0`, `seed = 7`; weights initialized from the deterministic hash rule and biases at zero. Only `fit_mlp` (or the matching update loop) is inside the clock; data construction, metrics, and printing are outside.
-- **Parity fields (22):** all 21 parameters (`w1x1_0..3`, `w1x2_0..3`, `b1_0..3`, `w2_0..3`, `b2`) plus `train_loss`, `train_accuracy`, `test_loss`, `test_accuracy`, and `predicted_true`.
+- **Parity fields (22):** all 17 parameters (`w1x1_0..3`, `w1x2_0..3`, `b1_0..3`, `w2_0..3`, `b2`) plus 5 metrics (`train_loss`, `train_accuracy`, `test_loss`, `test_accuracy`, `predicted_true`).
 - **History mode:** `--history` prints `epoch,train_loss` for epochs `0..300` (loss before each update, then the final loss after 300 updates); it is untimed and checked at every epoch by `scripts/prepare_chart_data.py`.
 
 | Item | Value |

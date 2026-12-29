@@ -4,7 +4,7 @@
 
 ## 1. Problem
 
-The third algorithm is binary classification with a linear decision boundary. Each example has two features `(x1, x2)` and a boolean label `y`. The model estimates the probability of the positive class and predicts that class when the probability reaches 0.5. The parameters are learned by full-batch gradient descent on the average binary cross-entropy loss.
+The third algorithm is binary classification with a linear decision boundary. Each example has two features `(x1, x2)` and a boolean label `y`. The model estimates the probability of the positive class and predicts that class by the sign of the linear logit (`z >= 0`, which corresponds to probability at least 0.5 up to rounding). The parameters are learned by full-batch gradient descent on the average binary cross-entropy loss.
 
 ## 2. Mathematics
 
@@ -12,7 +12,7 @@ The third algorithm is binary classification with a linear decision boundary. Ea
 
 $$ p(y = 1 \mid x) = \sigma(z) = \frac{1}{1 + e^{-z}} $$
 
-The decision rule is `predict(x) = true` when `p ≥ 0.5`, which is equivalent to `z ≥ 0` because `σ` is strictly increasing and `σ(0) = 0.5`.
+The decision rule is `predict(x) = true` when `z ≥ 0`. In exact arithmetic this is equivalent to `p ≥ 0.5` because `σ` is strictly increasing and `σ(0) = 0.5`; in `f64`, however, `σ(z)` can round to exactly `0.5` for tiny negative `z` (for example `z = -1e-17`), so the implementation uses the logit sign for prediction and does not claim `predict == (probability >= 0.5)` at machine-precision boundaries.
 
 **Loss.** Average binary cross-entropy over `n` samples:
 
@@ -29,7 +29,7 @@ $$ \frac{\partial L}{\partial w_1} = \frac{1}{n} \sum_i (p_i - y_i)\, x_{1i}, \q
 **Numerical stability.**
 
 - `sigmoid(z)` branches on the sign of `z`: `1 / (1 + e^{−z})` for `z ≥ 0`, and `e^z / (1 + e^z)` for `z < 0`. The exponent argument is never positive, so `exp` cannot overflow (even for `|z| = 1000`).
-- The cross-entropy per sample is evaluated as `y·softplus(−z) + (1−y)·softplus(z)`, where `softplus(z) = max(z, 0) + ln(1 + e^{−|z|})`. This is algebraically identical to `−[y ln σ(z) + (1−y) ln(1−σ(z))]` and avoids `ln(0)` for confident correct predictions.
+- The cross-entropy per sample is evaluated as `y·softplus(−z) + (1−y)·softplus(z)`, where `softplus(z) = max(z, 0) + log1p(e^{−|z|})`. This is algebraically identical to `−[y ln σ(z) + (1−y) ln(1−σ(z))]`, avoids `ln(0)` for confident correct predictions, and preserves the small positive tail (`softplus(−100) ≈ 3.72e-44`) instead of rounding it to zero.
 - All sums use compensated (Kahan) summation.
 
 ## 3. Blood implementation
