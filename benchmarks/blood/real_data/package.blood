@@ -1,0 +1,10 @@
+/// Real tabular dataset pipeline: CSV -> stratified split -> standardization -> PCA ->
+/// two-feature classifiers (logistic regression, Gaussian naive Bayes, k-NN, decision tree, MLP).
+Package {
+    name: "bench.real_data"
+    version: "0.1.0"
+    entry: "bench.real_data.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio, .Env, .Fs]
+    test_caps: []
+}

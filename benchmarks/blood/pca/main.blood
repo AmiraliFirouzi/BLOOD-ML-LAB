@@ -9,6 +9,7 @@
 namespace bench.pca
 
 const N: u64 = 100000
+const LARGE_N: u64 = 5000000
 const DIMS: u64 = 4
 const COMPONENTS: u64 = 2
 const MAX_ITER: u64 = 500
@@ -52,8 +53,10 @@ fn print_sweep(data: [f64]) needs { std.sys.Stdio } fails { std.sys.IoError, ml.
 }
 
 pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.PcaError } {
-    let data = make_data(N)
     let args = std.os.args()
+    let large = args.len() > 0 && args[0] == "--large"
+    let n = if large { LARGE_N } else { N }
+    let data = make_data(n)
     if args.len() > 0 && args[0] == "--sweep" {
         print_sweep(data)?
     } else {
@@ -62,7 +65,7 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.P
         let t1 = std.perf.now_ns()
         let cov = m.covariance
         let ev = m.eigenvectors
-        let msg = "lang=blood n=$N dims=$DIMS components=$COMPONENTS max_iter=$MAX_ITER tol=$TOL iterations=${m.iterations} total_variance=${m.total_variance} mean_0=${m.mean[0]} mean_1=${m.mean[1]} mean_2=${m.mean[2]} mean_3=${m.mean[3]} cov_00=${cov[0]} cov_01=${cov[1]} cov_02=${cov[2]} cov_03=${cov[3]} cov_11=${cov[5]} cov_12=${cov[6]} cov_13=${cov[7]} cov_22=${cov[10]} cov_23=${cov[11]} cov_33=${cov[15]} eigenvalue_0=${m.eigenvalues[0]} eigenvalue_1=${m.eigenvalues[1]} explained_ratio_0=${m.explained_variance_ratio[0]} explained_ratio_1=${m.explained_variance_ratio[1]} eigenvector_0_0=${ev[0]} eigenvector_0_1=${ev[1]} eigenvector_0_2=${ev[2]} eigenvector_0_3=${ev[3]} eigenvector_1_0=${ev[4]} eigenvector_1_1=${ev[5]} eigenvector_1_2=${ev[6]} eigenvector_1_3=${ev[7]} fit_ns=${t1 - t0}\n"
+        let msg = "lang=blood n=$n dims=$DIMS components=$COMPONENTS max_iter=$MAX_ITER tol=$TOL iterations=${m.iterations} total_variance=${m.total_variance} mean_0=${m.mean[0]} mean_1=${m.mean[1]} mean_2=${m.mean[2]} mean_3=${m.mean[3]} cov_00=${cov[0]} cov_01=${cov[1]} cov_02=${cov[2]} cov_03=${cov[3]} cov_11=${cov[5]} cov_12=${cov[6]} cov_13=${cov[7]} cov_22=${cov[10]} cov_23=${cov[11]} cov_33=${cov[15]} eigenvalue_0=${m.eigenvalues[0]} eigenvalue_1=${m.eigenvalues[1]} explained_ratio_0=${m.explained_variance_ratio[0]} explained_ratio_1=${m.explained_variance_ratio[1]} eigenvector_0_0=${ev[0]} eigenvector_0_1=${ev[1]} eigenvector_0_2=${ev[2]} eigenvector_0_3=${ev[3]} eigenvector_1_0=${ev[4]} eigenvector_1_1=${ev[5]} eigenvector_1_2=${ev[6]} eigenvector_1_3=${ev[7]} fit_ns=${t1 - t0}\n"
         std.sys.Stdio.write_out(msg)?
     }
 }

@@ -25,9 +25,9 @@ def hash32(i):
     return h2 ^ (h2 >> 13)
 
 
-def make_data():
+def make_data(n=N):
     data = []
-    for i in range(N):
+    for i in range(n):
         z0 = 2.0 * (hash32(i + 17) / 4294967296.0) - 1.0
         z1 = 2.0 * (hash32(i + 100020) / 4294967296.0) - 1.0
         z2 = 2.0 * (hash32(i + 200023) / 4294967296.0) - 1.0
@@ -156,7 +156,9 @@ def fit_pca(data, components):
 
 
 def main():
-    data = make_data()
+    large = len(sys.argv) > 1 and sys.argv[1] == "--large"
+    n = 5_000_000 if large else N
+    data = make_data(n)
     if len(sys.argv) > 1 and sys.argv[1] == "--sweep":
         for k in range(1, DIMS + 1):
             m = fit_pca(data, k)
@@ -170,7 +172,7 @@ def main():
     cov = m["cov"]
     ev = m["eigenvectors"]
     print(
-        f"lang=python n={N} dims={DIMS} components={COMPONENTS} max_iter={MAX_ITER} "
+        f"lang=python n={n} dims={DIMS} components={COMPONENTS} max_iter={MAX_ITER} "
         f"tol={TOL!r} iterations={m['iterations']} total_variance={m['total']!r} "
         f"mean_0={mean[0]!r} mean_1={mean[1]!r} mean_2={mean[2]!r} mean_3={mean[3]!r} "
         f"cov_00={cov[0]!r} cov_01={cov[1]!r} cov_02={cov[2]!r} cov_03={cov[3]!r} "

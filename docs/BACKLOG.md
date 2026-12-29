@@ -10,14 +10,16 @@ This is the single living register of deferred work, known limitations, and foll
 
 | ID | Item | Source | Priority | Status |
 | --- | --- | --- | --- | --- |
-| GEN-01 | Reports 1–9 were timed in separate 5-run sessions on the same machine; the summary chart combines the report-table medians. Run one fresh 9-benchmark session after all algorithms are frozen for camera-ready tables and figures. | [README](../README.md), reports 1–9 | P1 | open |
+| GEN-01 | Done: all nine benchmarks, the three peak-track benchmarks, three safe-Rust benchmarks, and the two large-input precision runs were executed in one unified 20-run / 2-warm-up session; reports carry the unified tables and dispersion statistics. | [README](../README.md), reports 1–9 | P1 | done |
 | GEN-02 | Timing results cover one Windows 10 machine only. Collect Linux (CI-grade) and macOS numbers and report them separately; macOS workflow has not been run on the full 9-benchmark pipeline yet. | [PROJECT](PROJECT.md) §7, `.github/workflows/` | P1 | open |
-| GEN-03 | Short native fits for naive Bayes (~1 ms) and PCA (~1.5–3 ms) have large relative run-to-run dispersion, and the MLP native timings (~23–32 ms) still show one large C outlier (30.57 ms vs 22.97 ms median). Consider more runs, warm-up, CPU pinning/governor control, or larger datasets for final timing claims. | [Report 7](results/naive-bayes.md), [Report 8](results/pca.md), [Report 9](results/mlp.md) | P1 | open |
-| GEN-04 | No real-world dataset benchmark exists yet; all datasets are deterministic synthetic generators. The roadmap's real-data pipeline (Step 11) should add one and keep the synthetic benchmarks as microbenchmarks. | [ROADMAP](ROADMAP.md) | P1 | open |
-| GEN-05 | Peak memory, binary size, and build time are listed in the roadmap comparison dimensions but not measured in any report yet. | [PROJECT](PROJECT.md) §7, [ROADMAP](ROADMAP.md) | P2 | open |
+| GEN-03 | Done: 20 timed runs after 2 warm-ups with min/Q1/median/Q3/IQR/mean/std/95% CI in every report, plus the 50–200 ms large-input naive Bayes and PCA precision track and paired safe-Rust comparisons. | [Report 7](results/naive-bayes.md), [Report 8](results/pca.md), [system analysis](results/system-analysis.md) | P1 | done |
+| GEN-04 | Done for an initial real-data study: committed CC BY 4.0 WDBC and Ionosphere CSVs with provenance, deterministic split, PCA verification against NumPy, and six-model evaluation; synthetic benchmarks remain as microbenchmarks. | [real data](results/real-data.md), [datasets](../datasets/README.md) | P1 | done |
+| GEN-05 | Done: compile time, executable size, whole-process peak RSS, and LLVM IR/assembly evidence are measured and reported for Blood, C, Rust, and Python/NumPy where applicable. | [system analysis](results/system-analysis.md), `scripts/system_metrics.py` | P2 | done |
 | GEN-06 | Raw `compare_*.json` samples and chart data are gitignored; reports contain summary tables and scripts regenerate raw data. Consider an optional artifact/release bundle for archival reproducibility. | [PROJECT](PROJECT.md) §10 | P3 | open |
 | GEN-07 | References are verified online per step and cited in each report, but there is no unified bibliography file yet. Consolidate if the reports are merged into a paper. | report reference sections | P3 | open |
-| GEN-08 | Windows CI is experimental (`continue-on-error`) and Linux CI uses 3 runs; add scheduled/periodic full 5-run Linux checks and keep the macOS workflow maintained. | `.github/workflows/ci.yml`, `ci-macos.yml` | P2 | open |
+| GEN-08 | Windows CI is experimental (`continue-on-error`) and Linux CI uses 3-run parity smoke commands; add scheduled/periodic full 20-run Linux checks and keep the macOS workflow maintained. | `.github/workflows/ci.yml`, `ci-macos.yml` | P2 | open |
+| GEN-09 | Real-data study uses two PCA components because the current classifiers expose only two features; add d-dimensional classifier APIs, cross-validation, and head-to-head cross-language timing on the real datasets. | [real data](results/real-data.md) | P2 | open |
+| GEN-10 | Blood's validation/overflow checks and extra passes are deliberate contracts; add an opt-in validation-free internal path or ablation to quantify each cause's share of the Blood/C gap beyond the static assembly evidence. | [system analysis](results/system-analysis.md) | P2 | open |
 
 ## Linear regression
 
@@ -48,8 +50,8 @@ This is the single living register of deferred work, known limitations, and foll
 
 | ID | Item | Source | Priority | Status |
 | --- | --- | --- | --- | --- |
-| KN-01 | Brute-force full sort per query (`O(n log n)`); kd-trees, ball trees, and partial selection (`O(n)` selection for small `k`) are not studied. | [Report 4](results/k-nearest-neighbors.md) §9 | P2 | open |
-| KN-02 | The C baseline is slower than Blood partly because `qsort` invokes a function-pointer comparator; add a fairer C baseline with inlined sort/partial selection. | [Report 4](results/k-nearest-neighbors.md) §8 | P2 | open |
+| KN-01 | Blood's library `predict` still stores and sorts all training neighbours per query (`O(n log n)`); kd-trees, ball trees, and a Blood-side partial-selection implementation are not implemented (peak C heap, peak NumPy `argpartition`, and scaling show the headroom). | [Report 4](results/k-nearest-neighbors.md) §8–9, [peak track](results/peak-track.md) | P2 | open |
+| KN-02 | Done: peak-track C bounded max-heap and NumPy `argpartition` baselines remove the `qsort`/`argsort` artifact with identical predictions; scaling study shows the remaining gap is algorithmic. | [peak track](results/peak-track.md), [scaling](results/scaling.md) | P2 | done |
 | KN-03 | High-dimensional degradation and feature scaling are not explored; only two features with equal units are benchmarked. | [Report 4](results/k-nearest-neighbors.md) §9 | P3 | open |
 | KN-04 | Deterministic tie rules (lower index, nearest-label vote tie) are used instead of random tie-breaking; alternative tie policies are not benchmarked. | [k_nearest_neighbors.blood](../ml/k_nearest_neighbors.blood) | P3 | open |
 
@@ -78,7 +80,7 @@ This is the single living register of deferred work, known limitations, and foll
 | --- | --- | --- | --- | --- |
 | NB-01 | Model assumes diagonal class-conditional Gaussian features and two classes; full covariance, multiclass, categorical/mixed features, and missing values are not implemented. | [Report 7](results/naive-bayes.md) §9 | P2 | open |
 | NB-02 | Priors are raw empirical fractions (no Laplace smoothing); the variance floor is a single fixed hyperparameter (`1e-6` in the timed run) with a 10-value sweep only. | [Report 7](results/naive-bayes.md) §9 | P2 | open |
-| NB-03 | Benchmark data deliberately satisfies the naive Bayes assumptions; probability calibration and zero-one-loss behavior on correlated real data (Domingos & Pazzani) are not tested. | [Report 7](results/naive-bayes.md) §8–9 | P1 | open |
+| NB-03 | Benchmark data deliberately satisfies the naive Bayes assumptions; the real-data study now evaluates correlated tabular classification but does not test probability calibration or cross-validated zero-one-loss behavior (Domingos & Pazzani). | [Report 7](results/naive-bayes.md) §8–9, [real data](results/real-data.md) | P1 | open |
 | NB-04 | No ROC/calibration curves or cross-validated comparison with logistic regression and decision trees on shared datasets. | [ROADMAP](ROADMAP.md) | P2 | open |
 
 ## PCA
@@ -89,7 +91,7 @@ This is the single living register of deferred work, known limitations, and foll
 | PCA-02 | Features are centered but not standardized; a correlation-matrix option, whitening, and scale sensitivity studies are not implemented. | [Report 8](results/pca.md) §8–9 | P2 | open |
 | PCA-03 | Over-requesting components beyond the numerical rank now fails deterministically with `Degenerate` using the documented residual/eigenvalue threshold `total_variance * tol`, instead of returning duplicate eigenvectors. Returning deterministic zero-eigenvalue directions with orthonormal completion remains future work; dense storage scales as `d²`. | [Report 8](results/pca.md) §9 | P2 | open |
 | PCA-04 | Power iteration converges linearly and can be slow when top eigenvalues are close; `tol` bounds step change, not eigenvector residual or angle error. Residual-based stopping, shifts, and Rayleigh quotient iteration are future work. | [Report 8](results/pca.md) §9 | P3 | open |
-| PCA-05 | Benchmark is one synthetic 4D uniform-Hadamard dataset; no real high-dimensional data, probabilistic PCA/EM, kernel PCA, sparse PCA, or reconstruction visualization on a realistic dataset. | [Report 8](results/pca.md) §9 | P2 | open |
+| PCA-05 | Real high-dimensional datasets are now standardized and projected in the real-data study; probabilistic PCA/EM, kernel PCA, sparse PCA, and reconstruction visualization on realistic data are still open. | [Report 8](results/pca.md) §9, [real data](results/real-data.md) | P2 | open |
 
 ## Small neural network / MLP
 
@@ -98,7 +100,7 @@ This is the single living register of deferred work, known limitations, and foll
 | MLP-01 | Only a fixed-shallow `2 -> 4 -> 1` sigmoid MLP is implemented; general layer/matrix APIs, deeper networks, tanh/ReLU activations, and multiclass softmax are not covered. | [Report 9](results/mlp.md) §9 | P2 | open |
 | MLP-02 | Training is plain full-batch gradient descent with fixed epochs/learning rate; momentum, Adam, mini-batches, schedules, early stopping, weight decay, and dropout are not implemented or swept. | [Report 9](results/mlp.md) §9 | P2 | open |
 | MLP-03 | One seed, hidden width, and dataset hyperparameter set are benchmarked; no seed variance, hidden-unit sweep, repeated runs, or cross-validation is reported. | [Report 9](results/mlp.md) §8–9 | P2 | open |
-| MLP-04 | Benchmark data are a synthetic, well-separated 2D XOR-like pattern; no real tabular dataset, feature scaling, class-imbalance study, or shared-data comparison against logistic regression, trees, and naive Bayes exists. | [Report 9](results/mlp.md) §9 | P1 | open |
+| MLP-04 | Done for an initial study: MLP is evaluated with logistic regression, naive Bayes, k-NN, and CART on two standardized real tabular datasets through the two-PCA-component pipeline; d-dimensional features, cross-validation, and class-imbalance studies remain future work. | [Report 9](results/mlp.md) §9, [real data](results/real-data.md) | P1 | done |
 | MLP-05 | Sigmoid probabilities saturate and softplus tails underflow for very confident logits; calibration, label noise, and extreme-logit loss behavior are not studied, and the VM test step budget forced smaller test datasets than the benchmark. | [Report 9](results/mlp.md) §9, [notes](notes/2026-12-29-mlp.md) | P3 | open |
 
 ## Documentation and maintenance

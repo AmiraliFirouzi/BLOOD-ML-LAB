@@ -1,0 +1,222 @@
+/// Evaluates the Blood ML library on a real tabular binary-classification CSV.
+///
+/// Usage:
+///   bench.real_data.main <csv-path> <dims> <positive-label-token> <name>
+///
+/// The CSV has a header line, `dims` numeric feature columns, and one label column in the
+/// last position. Deterministic split: every fourth sample of each class (counted in file
+/// order) goes to the holdout set. Features are standardized with the training mean and
+/// population standard deviation, PCA retains two components (whitened by sqrt eigenvalue),
+/// and every two-feature classifier is trained on the training split and scored on the
+/// holdout split. Not timed; this is a real-data functional and accuracy study.
+namespace bench.real_data
+
+const PCA_COMPONENTS: u64 = 2
+const PCA_MAX_ITER: u64 = 1000
+const PCA_TOL: f64 = 1e-10
+const LOGISTIC_EPOCHS: u64 = 300
+const LOGISTIC_LR: f64 = 1.0
+const NB_FLOOR: f64 = 1e-6
+const KNN_K: u64 = 5
+const TREE_DEPTH: u64 = 5
+const TREE_MIN_LEAF: u64 = 5
+const MLP_HIDDEN: u64 = 8
+const MLP_EPOCHS: u64 = 500
+const MLP_LR: f64 = 1.0
+const MLP_SEED: u64 = 7
+
+struct Dataset {
+    features: Vec<f64>
+    labels: Vec<bool>
+    rows: u64
+    dims: u64
+}
+
+fn load_csv(path: str, dims: u64, positive: str) -> Dataset needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = std.sys.Fs.read_text(path)?
+    let features = Vec.new<f64>()
+    let labels = Vec.new<bool>()
+    let first = true
+    for line in text.lines() {
+        let s = line.trim()
+        if s.is_empty() { continue }
+        if first {
+            first = false
+            continue
+        }
+        let parts = s.split(",")
+        if parts.len() != dims + 1 { fail std.Malformed { at: 0 } }
+        for j in 0..dims {
+            features.push(std.num.parse_f64(parts[j].trim())?)
+        }
+        labels.push(parts[dims].trim() == positive)
+    }
+    Dataset { features, labels, rows: labels.len(), dims }
+}
+
+struct Prepared {
+    rows: u64
+    train_samples: Vec<ml.Sample>
+    test_samples: Vec<ml.Sample>
+    pca_ratio_0: f64
+    pca_ratio_1: f64
+    pca_iterations: u64
+    n_train: u64
+    n_test: u64
+}
+
+fn prepare(ds: Dataset) -> Prepared fails { ml.PcaError } {
+    let dims = ds.dims
+    let rows = ds.rows
+    let train_idx = Vec.new<u64>()
+    let test_idx = Vec.new<u64>()
+    let seen_false: u64 = 0
+    let seen_true: u64 = 0
+    for i in 0..rows {
+        if ds.labels[i] {
+            if seen_true % 4 == 0 {
+                test_idx.push(i)
+            } else {
+                train_idx.push(i)
+            }
+            seen_true += 1
+        } else {
+            if seen_false % 4 == 0 {
+                test_idx.push(i)
+            } else {
+                train_idx.push(i)
+            }
+            seen_false += 1
+        }
+    }
+    let n_train = train_idx.len()
+    let n_test = test_idx.len()
+
+    let means = Vec.new<f64>()
+    for _ in 0..dims { means.push(0.0) }
+    for i in train_idx {
+        for j in 0..dims { means[j] += ds.features[i * dims + j] }
+    }
+    for j in 0..dims { means[j] = means[j] / n_train.to_f64() }
+
+    let vars = Vec.new<f64>()
+    for _ in 0..dims { vars.push(0.0) }
+    for i in train_idx {
+        for j in 0..dims {
+            let d = ds.features[i * dims + j] - means[j]
+            vars[j] += d * d
+        }
+    }
+    let stds = Vec.new<f64>()
+    for j in 0..dims {
+        let var = vars[j] / n_train.to_f64()
+        let sd = std.f64.sqrt(var)
+        if sd > 1e-12 { stds.push(sd) } else { stds.push(1.0) }
+    }
+
+    let train_std = Vec.with_capacity<f64>(n_train * dims)
+    for i in train_idx {
+        for j in 0..dims {
+            train_std.push((ds.features[i * dims + j] - means[j]) / stds[j])
+        }
+    }
+    let test_std = Vec.with_capacity<f64>(n_test * dims)
+    for i in test_idx {
+        for j in 0..dims {
+            test_std.push((ds.features[i * dims + j] - means[j]) / stds[j])
+        }
+    }
+
+    let pca = ml.fit_pca(train_std, dims, PCA_COMPONENTS, PCA_MAX_ITER, PCA_TOL)?
+    let train_scores = pca.project(train_std)?
+    let test_scores = pca.project(test_std)?
+    let scale0 = 1.0 / std.f64.sqrt(pca.eigenvalues[0])
+    let scale1 = 1.0 / std.f64.sqrt(pca.eigenvalues[1])
+
+    let train_samples = Vec.with_capacity<ml.Sample>(n_train)
+    for k in 0..n_train {
+        train_samples.push(ml.Sample {
+            x1: train_scores[k * 2] * scale0,
+            x2: train_scores[k * 2 + 1] * scale1,
+            label: ds.labels[train_idx[k]],
+        })
+    }
+    let test_samples = Vec.with_capacity<ml.Sample>(n_test)
+    for k in 0..n_test {
+        test_samples.push(ml.Sample {
+            x1: test_scores[k * 2] * scale0,
+            x2: test_scores[k * 2 + 1] * scale1,
+            label: ds.labels[test_idx[k]],
+        })
+    }
+
+    Prepared {
+        rows,
+        train_samples,
+        test_samples,
+        pca_ratio_0: pca.explained_variance_ratio[0],
+        pca_ratio_1: pca.explained_variance_ratio[1],
+        pca_iterations: pca.iterations,
+        n_train,
+        n_test,
+    }
+}
+
+fn majority_accuracy(train: [ml.Sample], holdout: [ml.Sample]) -> f64 {
+    let n_true: u64 = 0
+    for s in train {
+        if s.label { n_true += 1 }
+    }
+    let majority = n_true * 2 >= train.len()
+    let correct: u64 = 0
+    for s in holdout {
+        if s.label == majority { correct += 1 }
+    }
+    correct.to_f64() / holdout.len().to_f64()
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails {
+    std.sys.IoError,
+    std.Malformed,
+    std.Overflow,
+    ml.PcaError,
+    ml.LogisticError,
+    ml.NaiveBayesError,
+    ml.KnnError,
+    ml.TreeError,
+    ml.MlpError,
+} {
+    let args = std.os.args()
+    if args.len() < 4 { fail std.Malformed { at: 0 } }
+    let path = args[0]
+    let dims = std.num.parse_u64(args[1])?
+    let positive = args[2]
+    let name = args[3]
+
+    let ds = load_csv(path, dims, positive)?
+    let prep = prepare(ds)?
+    let train = prep.train_samples
+    let holdout = prep.test_samples
+
+    let majority = majority_accuracy(train, holdout)
+
+    let logistic = ml.fit_logistic_gradient_descent(train, LOGISTIC_EPOCHS, LOGISTIC_LR)?
+    let logistic_acc = logistic.accuracy(holdout)?
+    let logistic_loss = logistic.log_loss(holdout)?
+
+    let nb = ml.fit_naive_bayes(train, NB_FLOOR)?
+    let nb_acc = nb.accuracy(holdout)?
+    let nb_loss = nb.log_loss(holdout)?
+
+    let knn_acc = ml.accuracy(train, holdout, KNN_K)?
+
+    let tree = ml.fit_decision_tree(train, TREE_DEPTH, TREE_MIN_LEAF)?
+    let tree_acc = tree.accuracy(holdout)?
+
+    let mlp = ml.fit_mlp(train, MLP_HIDDEN, MLP_EPOCHS, MLP_LR, MLP_SEED)?
+    let mlp_acc = mlp.accuracy(holdout)?
+    let mlp_loss = mlp.log_loss(holdout)?
+
+    let msg = "dataset=$name rows=${prep.rows} dims=$dims n_train=${prep.n_train} n_test=${prep.n_test} pca_iterations=${prep.pca_iterations} pca_ratio_0=${prep.pca_ratio_0} pca_ratio_1=${prep.pca_ratio_1} majority_accuracy=$majority logistic_accuracy=$logistic_acc logistic_log_loss=$logistic_loss nb_accuracy=$nb_acc nb_log_loss=$nb_loss knn_accuracy=$knn_acc tree_accuracy=$tree_acc mlp_accuracy=$mlp_acc mlp_log_loss=$mlp_loss\n"
+    std.sys.Stdio.write_out(msg)?
+}

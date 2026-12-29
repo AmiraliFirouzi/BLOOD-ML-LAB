@@ -10,7 +10,7 @@ Outputs (docs/results/figures/blood/):
   k_nearest_neighbors_timing.png    median prediction time per implementation
 
 Usage:
-    python scripts/compare.py k_nearest_neighbors --runs 5
+    python scripts/compare.py k_nearest_neighbors --runs 20 --warmups 2
     python scripts/plot_k_nearest_neighbors.py
 """
 

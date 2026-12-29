@@ -10,7 +10,7 @@ Outputs (docs/results/figures/blood/):
   linear_regression_timing.png  median fit time per implementation
 
 Usage:
-    python scripts/compare.py linear_regression --runs 5
+    python scripts/compare.py linear_regression --runs 20 --warmups 2
     python scripts/plot_linear_regression.py
 """
 

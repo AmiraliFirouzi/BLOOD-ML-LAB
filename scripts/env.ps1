@@ -82,6 +82,14 @@ foreach ($line in $envLines) {
 $env:Path = "$bloodBin;$llvmBin;" + $env:Path
 $env:BLOOD_CC = Join-Path $llvmBin "clang.exe"
 
+# 4) Optional Rust toolchain (outside the repo, installed by rustup).
+$rustHome = Join-Path $env:LOCALAPPDATA "Programs\rust"
+if (-not (Get-Command rustc.exe -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $rustHome "cargo\bin\rustc.exe"))) {
+    if (-not $env:RUSTUP_HOME) { $env:RUSTUP_HOME = Join-Path $rustHome "rustup" }
+    if (-not $env:CARGO_HOME) { $env:CARGO_HOME = Join-Path $rustHome "cargo" }
+    $env:Path = (Join-Path $rustHome "cargo\bin") + ";" + $env:Path
+}
+
 if ($env:BLOOD_ENV_VERBOSE) {
     Write-Host "Blood env ready:"
     Write-Host "  blood  : $bloodBin"

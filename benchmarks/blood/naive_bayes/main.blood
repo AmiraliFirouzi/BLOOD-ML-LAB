@@ -10,6 +10,8 @@ namespace bench.naive_bayes
 
 const N_TRAIN: u64 = 200000
 const N_TEST: u64 = 50000
+const LARGE_N_TRAIN: u64 = 10000000
+const LARGE_N_TEST: u64 = 250000
 const FLOOR: f64 = 1e-6
 const SIGMA: f64 = 1.25
 
@@ -70,9 +72,12 @@ fn print_sweep(train: [ml.Sample], holdout: [ml.Sample]) needs { std.sys.Stdio }
 }
 
 pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.NaiveBayesError } {
-    let train = make_points(0, N_TRAIN)
-    let holdout = make_points(N_TRAIN, N_TEST)
     let args = std.os.args()
+    let large = args.len() > 0 && args[0] == "--large"
+    let n_train = if large { LARGE_N_TRAIN } else { N_TRAIN }
+    let n_test = if large { LARGE_N_TEST } else { N_TEST }
+    let train = make_points(0, n_train)
+    let holdout = make_points(n_train, n_test)
     if args.len() > 0 && args[0] == "--sweep" {
         print_sweep(train, holdout)?
     } else {
@@ -86,7 +91,7 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.N
         for s in holdout {
             if m.predict(s)? { predicted_true += 1 }
         }
-        let msg = "lang=blood n_train=$N_TRAIN n_test=$N_TEST variance_floor=$FLOOR count_false=${m.count_false} count_true=${m.count_true} prior_false=${m.class_false.prior} prior_true=${m.class_true.prior} mean_false_x1=${m.class_false.mean1} mean_false_x2=${m.class_false.mean2} mean_true_x1=${m.class_true.mean1} mean_true_x2=${m.class_true.mean2} var_false_x1=${m.class_false.var1} var_false_x2=${m.class_false.var2} var_true_x1=${m.class_true.var1} var_true_x2=${m.class_true.var2} train_accuracy=$train_accuracy test_accuracy=$test_accuracy test_log_loss=$test_log_loss predicted_true=$predicted_true fit_ns=${t1 - t0}\n"
+        let msg = "lang=blood n_train=$n_train n_test=$n_test variance_floor=$FLOOR count_false=${m.count_false} count_true=${m.count_true} prior_false=${m.class_false.prior} prior_true=${m.class_true.prior} mean_false_x1=${m.class_false.mean1} mean_false_x2=${m.class_false.mean2} mean_true_x1=${m.class_true.mean1} mean_true_x2=${m.class_true.mean2} var_false_x1=${m.class_false.var1} var_false_x2=${m.class_false.var2} var_true_x1=${m.class_true.var1} var_true_x2=${m.class_true.var2} train_accuracy=$train_accuracy test_accuracy=$test_accuracy test_log_loss=$test_log_loss predicted_true=$predicted_true fit_ns=${t1 - t0}\n"
         std.sys.Stdio.write_out(msg)?
     }
 }

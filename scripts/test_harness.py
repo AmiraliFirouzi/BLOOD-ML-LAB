@@ -40,6 +40,16 @@ def main():
     assert not compare.values_agree([1.0, float("inf")])
     assert not compare.values_agree([1.0, math.nan])
 
+    stats = compare.dispersion_stats([1.0, 2.0, 3.0, 4.0, 5.0])
+    assert stats["min_ms"] == 1.0 and stats["max_ms"] == 5.0
+    assert stats["median_ms"] == 3.0 and abs(stats["mean_ms"] - 3.0) < 1e-15
+    assert stats["q1_ms"] == 2.0 and stats["q3_ms"] == 4.0 and stats["iqr_ms"] == 2.0
+    assert abs(stats["stdev_ms"] - 2.5 ** 0.5) < 1e-15
+    assert stats["ci95_low_ms"] < stats["mean_ms"] < stats["ci95_high_ms"]
+    single = compare.dispersion_stats([7.5])
+    assert single["min_ms"] == single["max_ms"] == single["median_ms"] == 7.5
+    assert single["iqr_ms"] == 0.0 and single["stdev_ms"] == 0.0
+
     expect_failure(SystemExit, lambda: prepare_chart_data.parse_number("nan", "test"))
     expect_failure(SystemExit, lambda: prepare_chart_data.parse_number("inf", "test"))
     print("harness self-test: ok")

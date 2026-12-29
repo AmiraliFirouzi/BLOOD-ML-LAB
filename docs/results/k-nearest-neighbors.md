@@ -1,6 +1,6 @@
 # Report 4: k-Nearest-Neighbours Classification
 
-**Date:** 2026-12-29 · **Algorithm:** brute-force k-nearest-neighbours classifier with squared Euclidean distance and majority vote · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-30 · **Algorithm:** brute-force k-nearest-neighbours classifier with squared Euclidean distance and majority vote · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -87,7 +87,7 @@ All 143 project tests pass natively and on the VM engine; `blood lint` reports 0
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and rules in every language, only the timed region inside the clock, at least five runs, release builds.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and rules in every language, only the timed region inside the clock, 20 timed runs after 2 untimed warm-ups in one unified session, release builds.
 
 - `2400` training points (indices `0 … 2399`) and `600` query points (indices `2400 … 2999`), `k = 5`.
 - For each index `i`: `label = (i is even)`. Two uniform values come from an integer mixer: `h0 = (i · 2654435761 + 1013904223) mod 2³²`, `h1 = h0 xor (h0 div 2¹⁶)`, `h2 = (h1 · 1597334677 + 3812015801) mod 2³²`, `u = (h2 xor (h2 div 2¹³)) / 2³²`; `u1` uses `i` and `u2` uses `i + 100003`. Then `x = c + 1.4 · (2u − 1)` with `c = +0.75` for the true class and `−0.75` for the false class.
@@ -96,7 +96,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and rules 
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-29 |
+| Date | 2026-12-30 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
@@ -106,14 +106,14 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and rules 
 
 ## 6. Results
 
-Timing (5 runs per implementation):
+Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
 
-| Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown |
-| --- | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (`--release`) | 157.60 | 169.33 | 171.82 | 1.11x |
-| C (clang 23.1.7, `-O3`) | 221.12 | 276.42 | 261.20 | 1.81x |
-| Python + NumPy | 115.17 | 152.98 | 170.41 | 1.00x |
-| Python (CPython 3.11) | 908.35 | 1070.83 | 1064.48 | 7.00x |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `accuracy` | `predicted_true` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blood 0.0.26 (--release) | 134.04 | 152.10 | 160.03 | 173.64 | 21.54 | 161.39 | 13.94 | [155.28, 167.50] | 1.67x | 0.8666666666666667 | 284 |
+| C (clang 23.1.7, -O3) | 212.55 | 219.81 | 229.33 | 267.18 | 47.37 | 251.11 | 43.05 | [232.24, 269.97] | 2.39x | 0.8666666666666667 | 284 |
+| Python + NumPy | 89.00 | 93.52 | 95.81 | 98.07 | 4.55 | 96.55 | 5.47 | [94.15, 98.94] | 1.00x | 0.8666666666666667 | 284 |
+| Python (CPython 3.11) | 718.05 | 771.35 | 808.11 | 822.82 | 51.47 | 825.24 | 99.52 | [781.62, 868.85] | 8.43x | 0.8666666666666667 | 284 |
 
 Output values (identical in all four implementations; the parity gate in `scripts/compare.py` allows `1e-12` and the observed spread is exactly `0`):
 
@@ -142,7 +142,7 @@ Figure 4: holdout accuracy for every odd `k` from 1 to 29, one curve per impleme
 
 ![Accuracy for each implementation across k](figures/blood/k_nearest_neighbors_k_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples span `0.931x-1.132x` its median (169.33 ms), C's `0.800x-1.036x` (276.42 ms), pure Python's `0.848x-1.126x` (1070.83 ms), and NumPy's `0.753x-1.861x` around `152.98 ms` (one high run at 284.66 ms).
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples span `0.838x–1.173x` its median (`160.03 ms`), C's `0.927x–1.511x` (`229.33 ms`), NumPy's `0.929x–1.172x` (`95.81 ms`), and pure Python's `0.889x–1.433x` (`808.11 ms`).
 
 ![Run-to-run timing distribution](figures/blood/runtime_k_nearest_neighbors.png)
 
@@ -150,22 +150,22 @@ Figures 1-3 and 5 are drawn by `scripts/plot_k_nearest_neighbors.py` with matplo
 
 ## 8. Discussion
 
-- **NumPy is fastest here (152.98 ms).** Each query needs a vector of 2,400 squared distances and an `argsort`; both run inside NumPy's C loops, and the per-query Python overhead (600 iterations) is small compared with the `O(n log n)` sorting work. Blood is close behind at 169.33 ms (1.11x). NumPy's run-to-run spread is also the widest in this session (`0.753x-1.861x` its median, Figure 5), so its median advantage over Blood is smaller than that dispersion.
-- **Blood is faster than the C baseline (169 ms vs 276 ms) in this experiment.** The C baseline sorts with the standard-library `qsort`, which calls a comparison function through a pointer for every comparison; Blood's generic `sort_by` is specialized per element type by the compiler. This measures the baseline implementations, not an inherent C limitation: a C baseline with an inlined sort or a partial selection of the `k` smallest distances would be faster. A fairer C baseline is a natural follow-up experiment.
-- **Pure Python is 7.00x slower than NumPy** (1070.83 ms) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
+- **NumPy exact is fastest in the main table (`95.81 ms`).** Each query needs a vector of 2,400 squared distances and an `argsort`; both run inside NumPy's C loops, and the per-query Python overhead (600 iterations) is small compared with the `O(n log n)` sorting work. Blood follows at `160.03 ms` (`1.67x`, IQR `21.54 ms`) and C at `229.33 ms` (`2.39x`, IQR `47.37 ms`); NumPy's IQR is `4.55 ms` and its samples span `0.929x–1.172x` its median.
+- **The exact-parity C baseline is still dominated by `qsort`'s function-pointer comparator; the peak track fixes that.** In the [peak track](peak-track.md), C with a bounded max-heap takes `2.91 ms` (`70.6x` faster than Blood's unchanged full-sort implementation in that session) and NumPy `argpartition` takes `34.27 ms`, both with identical predictions (`accuracy = 0.8667`, `predicted_true = 284`). Blood's library still sorts all neighbours per query; adding partial selection to Blood is tracked as follow-up work.
+- **Pure Python is `8.43x` slower than the fastest median** (`808.11 ms`) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
 - **The empirical accuracy agrees with theory.** The Bayes accuracy of the overlapping uniform squares is `≈ 0.892`; the `k = 5` holdout accuracy `0.8667` on 600 queries is within about 0.025 of it, the original accuracy-versus-`k` curve stays in `[0.860, 0.877]`, and the extended sweep over odd `k = 1..29` stays in `[0.8600, 0.8867]`. All four implementations agree exactly at every `k` (Figure 4).
-- **Across the first four reports**, Blood and C remain within a small factor of each other on every workload (except the k-NN C baseline's slow `qsort`), while NumPy ranges from 13.2x slower than C (Report 1) to fastest (Report 2) to 5.19x slower than C (Report 3) to fastest overall (Report 4). Report 5 adds k-means, where C leads Blood by 2.13x and NumPy is 49.9x slower than C because its exact-parity baseline keeps sequential Python loops. Report 6 adds the decision tree, where Blood and C are level and NumPy keeps the exact rational candidate loop in Python. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all nine benchmarks in one chart.
+- **Across the first four reports**, the ordering depends on the workload: Report 1 has NumPy `14.18x` behind the fastest native median; Report 2 has NumPy within `6%` of C and ahead of Blood; Report 3 has NumPy `4.18x` behind the fastest median; Report 4 is the only one where NumPy exact leads, and the peak track shows Blood's full-sort implementation is algorithmically behind optimized C/NumPy. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all nine benchmarks in one chart.
 
 ## 9. Limitations
 
 - One Windows machine; results do not generalize to other hardware or operating systems.
 - Synthetic overlapping uniform squares generated from an integer mixer, not a real dataset.
-- Brute-force full sort per query (`O(n log n)` per query); spatial indexes (kd-trees, ball trees) and partial selection are not studied here.
+- Blood's library implementation is brute-force full sort per query (`O(n log n)` per query); spatial indexes (kd-trees, ball trees) and a Blood partial-selection implementation are not included. The [peak track](peak-track.md) adds bounded-heap C and `argpartition` NumPy baselines, and the [scaling study](scaling.md) shows the resulting gap grows with `n`.
 - Only two features and two classes; k-NN degrades in high dimensions (Hastie et al. 2009, Section 2.5), which this benchmark does not explore.
-- The C baseline pays for `qsort`'s function-pointer comparator; see the discussion above.
-- Five runs without a separate warm-up; run-to-run variance is a few percent for Blood, C, and pure Python, and was larger for NumPy in this session (Figure 5).
+- The exact-parity C baseline pays for `qsort`'s function-pointer comparator; the peak track shows bounded-heap C is about `70.6x` faster than Blood on this workload with identical predictions.
+- Twenty timed runs after two warm-ups are reported with dispersion and 95% CI; the exact-parity table retains the C `qsort` and NumPy `argsort` baselines as the numerical reference.
 - History and sweep runs are single untimed runs; they check parity and the accuracy curve, not speed.
-- Memory use and binary size are not measured yet.
+- Compile time, executable size, and peak RSS are reported in the [system analysis](system-analysis.md).
 
 ## 10. Reproducibility
 
@@ -177,7 +177,7 @@ blood test ml tests/integration --engine vm
 blood lint
 blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
-python scripts\compare.py k_nearest_neighbors --runs 5
+python scripts\compare.py k_nearest_neighbors --runs 20 --warmups 2
 python scripts\plot_k_nearest_neighbors.py
 # after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py

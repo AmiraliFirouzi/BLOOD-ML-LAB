@@ -15,23 +15,24 @@ Each step is one algorithm implemented from scratch in `ml/`, with tests, a Bloo
 | 8 | Principal component analysis (PCA) with power iteration | numerical linear algebra, convergence and accuracy | C, Python, NumPy | done |
 | 9 | Small neural network (MLP) with backpropagation | structs, vector parameters, finite-difference checks | C, Python, NumPy | done |
 | 10 | Optimization: SIMD with `std.simd`, `blood bench` and `blood profile` | `@budget`, memory, hidden clones | C, NumPy, plain Blood | next |
-| 11 | Data pipeline on a real dataset with `pkg/csv` | Blood's bundled packages | Python (pandas/NumPy) | planned |
+| 11 | Data pipeline on a real dataset with `pkg/csv` | Blood-native CSV pipeline, PCA + five classifiers on WDBC/Ionosphere (no bundled CSV package yet) | Python (pandas/NumPy) | partial |
 | 12 | FFI comparison: BLAS-backed version versus pure Blood | `ffi`, cost of the language boundary | C (BLAS) | idea |
 
 ## Comparison dimensions
 
 For every algorithm, besides runtime, record the following so the picture is complete:
 
-- Runtime: minimum, median, and mean over several runs (computation region only), plus the raw per-run samples as a normalized distribution chart.
+- Runtime: 20 timed runs after 2 warm-ups (computation region only), reporting min, Q1, median, Q3, IQR, mean, standard deviation, approximate 95% CI of the mean, and raw per-run samples as a normalized distribution chart; short native fits also get a 50–200 ms large-input precision run.
 - Numerical parity of outputs with an explicit tolerance, checked at the final output and (for iterative or sweep algorithms) at every epoch or parameter value.
+- Idiomatic/peak baselines where exact-parity constraints distort a baseline, plus safe Rust on the three largest Blood/C gaps, codegen/IR evidence, cache-level scaling sweeps, and two real dataset pipelines.
 - Lines of algorithm code per language (excluding tests and comments).
-- Build time and executable size for Blood and C.
-- Peak memory (added in later steps).
+- Build time and executable size for Blood, C, and Rust; whole-process peak RSS across implementations.
 - Qualitative notes: syntax, compiler diagnostics, ownership friction, tooling.
 
 ## Ideas for later comparison work
 
-- Add Rust and Go baselines once their toolchains are available on the test machine.
+- Add Go and Julia baselines; safe Rust is done for k-means, PCA, and MLP.
+- Add d-dimensional classifier APIs (currently two-feature) for full-feature real-data comparisons and k/NN/k-means/PCA scaling on Linux.
 - Measure the effect of `--release` versus `--dev` and of `--lto` on Blood.
 - Run the same algorithms on Linux or WSL to compare platforms.
 - Test memory limits and `@budget` on allocation-heavy algorithms.

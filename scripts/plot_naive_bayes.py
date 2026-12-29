@@ -10,7 +10,7 @@ Outputs (docs/results/figures/blood/):
   naive_bayes_timing.png    median fit time per implementation
 
 Usage:
-    python scripts/compare.py naive_bayes --runs 5
+    python scripts/compare.py naive_bayes --runs 20 --warmups 2
     python scripts/plot_naive_bayes.py
 """
 

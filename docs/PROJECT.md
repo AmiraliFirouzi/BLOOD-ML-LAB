@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.12, 2026-12-29
+Version 0.13, 2026-12-30
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -25,8 +25,9 @@ What this project is not:
 | Algorithm library | One Blood package named `ml` in `ml/` |
 | Blood benchmark | One package per benchmark in `benchmarks/blood/<name>/`, named `bench.<name>` |
 | Integration tests | Separate package in `tests/integration/` depending on `ml` |
-| Comparison languages (first stage) | Blood, C (clang), Python, Python + NumPy |
-| Datasets | Deterministic and reproducible; generated in code when a formula is enough |
+| Comparison languages (first stage) | Blood, C (clang), Python, Python + NumPy; a safe Rust baseline covers k-means, PCA, and MLP, and an idiomatic/peak track covers k-NN, k-means, and CART where exact-parity constraints distorted baseline speed |
+| Datasets | Deterministic and reproducible synthetic generators for the nine fixed-size benchmarks; two committed public real tabular datasets (CC BY 4.0, provenance in `datasets/README.md`) for the pipeline study |
+| Timing protocol | 20 timed runs after 2 untimed warm-ups per implementation in one session, reporting min, Q1, median, Q3, IQR, mean, standard deviation, and approximate 95% CI of the mean in addition to all raw samples; short native fits (naive Bayes, PCA) have a supplementary large-input timing track |
 | Toolchains | Outside the repository: Blood in `%LOCALAPPDATA%\Programs\Blood` (Windows) or `~/.local/blood` (Linux/macOS); LLVM in `%LOCALAPPDATA%\blood-lab\llvm` or `BLOOD_LLVM_BIN` |
 | Plots | Data, fit, and contour figures by Python matplotlib scripts (`plot_<name>.py`, versions pinned in `requirements.txt`); cross-language histories, parity, sweeps, runtime distributions, and the cross-algorithm summary by the Blood `charts` package with hemocharts; output in `docs/results/figures/blood/` |
 | Charts dependency | `hemocharts` 0.1.0 (MIT) and `hemocharts.svg` pinned by commit `82cee462831bbc43eb2f7b8a2c2420613a3d2427` in `package.lock`; fetched with `blood pkg fetch` |
@@ -58,22 +59,32 @@ benchmarks/
   blood/<name>/          package `bench.<name>`, depends on `ml` via .Path
     package.blood
     main.blood           prints one key=value line containing fit_ns; optional untimed --history/--sweep
-  python/                pure-Python and NumPy baselines (same untimed modes)
-  c/                     portable C11 baselines (same untimed modes)
+  blood/scaling/         package `bench.scaling`: k-NN/k-means/PCA n and d scaling study
+  blood/real_data/       package `bench.real_data`: CSV -> split -> standardize -> PCA -> classifiers
+  python/                pure-Python and NumPy baselines (same untimed modes), plus *_peak.py idiomatic baselines and scaling.py
+  c/                     portable C11 baselines, k_nearest_neighbors_peak.c (bounded-heap k-NN), and scaling.c
+  rust/                  safe Rust baselines for k_means, pca, and mlp
 charts/
   package.blood          package `charts`: hemocharts + hemocharts.svg dependencies, caps [.Fs]
   main.blood             renders the hemocharts PNGs from results/tmp/chart_data/
+datasets/
+  README.md              provenance, license, and checksums for the two real tabular datasets
+  wdbc.csv, ionosphere.csv  committed CC BY 4.0 CSV files (description, features, label)
 scripts/
-  env.ps1                loads Blood + LLVM + vcvars64 environment in PowerShell (Windows)
-  env.sh                 loads PATH in Linux/macOS shells
+  env.ps1                loads Blood + LLVM + vcvars64 (and optional Rust) environment in PowerShell (Windows)
+  env.sh                 loads PATH in Linux/macOS shells (including optional Rust)
   blood-run.ps1          runs blood inside that environment (no param block, arguments pass verbatim)
   blood.cmd              Windows wrapper for blood-run.ps1
-  build-benchmarks.ps1   builds all benchmark binaries into results/tmp/ (Windows)
+  build-benchmarks.ps1   builds Blood + C + peak + scaling + real-data (+ Rust if available) binaries into results/tmp/ (Windows)
   build-benchmarks.sh    same on Linux and macOS
-  compare.py             runs each implementation N times, prints a Markdown table, checks numerical parity, saves JSON with raw samples
-  test_harness.py        self-test for non-finite token rejection and the parity tolerance helper
+  compare.py             runs each implementation N times with warm-ups, prints a Markdown table with dispersion, checks parity, saves JSON
+  test_harness.py        self-test for non-finite token rejection, parity tolerance, and dispersion statistics
   check_docs.py          documentation hygiene: links, macros, test/version counts, obsolete-claim guards
   prepare_chart_data.py  collects histories and sweeps, validates parity, writes results/tmp/chart_data/ and chart_checks.json
+  system_metrics.py      compile time, binary size, and whole-process peak RSS measurements
+  scaling_study.py       runs the scaling binaries/NumPy script, validates parity per size, writes results/tmp/scaling.json
+  real_data_study.py     runs the Blood real-data pipeline, verifies PCA ratios against NumPy eigenvalues, writes real_data.json
+  plot_supplement.py     builds peak-track, Rust, system-metrics, scaling, and real-data figures
   plot_style.py          shared Blood dark palette, title/axes styling, and timing bars for matplotlib
   plot_<name>.py         builds the matplotlib report figures from the same data and algorithm
 docs/
@@ -138,7 +149,7 @@ An algorithm is done when all of the following exist:
 3. `blood check`, `blood test ml tests/integration` (native and VM), and `blood lint` are clean.
 4. A Blood benchmark in `benchmarks/blood/<name>/` that times only the computation and prints one `key=value` line containing `fit_ns`. Iterative algorithms also support an untimed `--history` mode, and parameter-sweep algorithms an untimed `--sweep` mode, in every implementation.
 5. Baseline implementations in `benchmarks/python/` and `benchmarks/c/` (and later other languages) with the same dataset, hyperparameters, and update rule, including the same untimed modes.
-6. A run of `scripts/build-benchmarks.*`, `python scripts/compare.py <name> --runs 5`, `python scripts/plot_<name>.py`, and, with comparison JSONs for all benchmarks in the quick start present, `python scripts/prepare_chart_data.py` and `blood run charts.main`; the table and figures are recorded in `docs/results/<name>.md` with date, machine, and tool versions.
+6. A run of `scripts/build-benchmarks.*`, `python scripts/compare.py <name> --runs 20 --warmups 2`, `python scripts/plot_<name>.py`, and, with comparison JSONs for all benchmarks present, `python scripts/prepare_chart_data.py` and `blood run charts.main`; the table and figures are recorded in `docs/results/<name>.md` with date, machine, and tool versions.
 7. Any surprising language behaviour or API break is recorded in a dated `docs/notes/` file.
 
 ## 7. Benchmark methodology
@@ -146,18 +157,23 @@ An algorithm is done when all of the following exist:
 - **Time only the target region.** Dataset construction, program start-up, output, and final metric computation stay outside the clock. Blood uses `std.perf.now_ns()`, Python uses `time.perf_counter_ns()`, C uses `timespec_get`.
 - **Equal data and algorithm.** All languages use the exact same dataset (same formula and evaluation order), learning rate, and epoch count. Any difference in summation order (for example NumPy vector reductions) is noted in the report.
 - **Release builds.** `blood build ... --release` for Blood, `clang -O3` for C, single-threaded, no parallelization.
-- **Number of runs.** At least 5 runs per implementation; report minimum, median, and mean. A single run is not a result, and a few-percent difference between runs or sessions is noise, not proof of superiority.
+- **Number of runs and dispersion.** 20 timed runs per implementation after 2 untimed warm-up runs, executed in one unified session across all benchmarks on an otherwise idle machine; report minimum, Q1, median, Q3, IQR, mean, sample standard deviation, and approximate 95% CI of the mean alongside every raw sample. A single run is not a result, and a few-percent difference between runs or sessions is noise, not proof of superiority. CI smoke runs use 3 timed runs for parity only and do not replace report tables.
+- **Short-fit precision track.** For benchmarks whose native fits are only a few milliseconds (naive Bayes and PCA), also time a larger deterministic input (`--large`: naive Bayes 10M train / 250k holdout; PCA 5M x 4) in 20 runs with 2 warm-ups so native fits reach roughly 50-200 ms. Pure Python is omitted from the large track because its standard-size fit is already above 50 ms and generator/scaling costs dominate.
+- **Two baseline tracks.** The *exact-parity* track reproduces the scalar implementations' tie rules, summation order, and outputs within `1e-12`. The *idiomatic/peak* track removes artificial constraints from baselines where they distorted the comparison (C k-NN bounded max-heap instead of `qsort` of every point; NumPy k-NN `argpartition` with exact tie fallback; vectorized NumPy k-means++/inertia; vectorized NumPy CART candidate scoring), while verifying that accuracy/predictions/tree outputs still agree within the parity tolerance. Blood stays on its library implementation unless stated; both tracks are reported side by side.
+- **Modern memory-safe peer.** Safe Rust baselines (`rustc -C opt-level=3`, default bounds checks, no `unsafe`) cover the three workloads with the largest Blood/C gaps (k-means, PCA, MLP) with the same data, update rules, and parity gate, to separate memory-safety/bounds-check cost from Blood's optimizer/codegen maturity.
+- **Root-cause evidence.** `scripts/system_metrics.py` reports compile time, binary size, and whole-process peak RSS; `docs/results/system-analysis.md` records LLVM IR/assembly evidence (compiler flags, trap/bounds-check sites, finite-validation checks, extra passes, vectorization, FMA contraction) instead of attributing gaps by speculation.
+- **Scaling and real data.** `benchmarks/blood/scaling`, `benchmarks/c/scaling.c`, and `benchmarks/python/scaling.py` measure k-NN, k-means, and PCA across `n` and `d` spanning cache/working-set levels with parity checks; `benchmarks/blood/real_data` runs a deterministic real-data pipeline on two committed CC BY 4.0 tabular datasets with PCA verified against an independent NumPy reference.
 - **Numerical parity.** Output parameters (`w`, `b`, `mse`, ...) are compared across languages with a tolerance of `1e-12`. If parity fails, the timing number is meaningless.
 - **Cross-language histories.** For iterative training, every implementation prints the loss at epochs 0..E (before each update and after the last) in an untimed `--history` run. `scripts/prepare_chart_data.py` checks parity at every epoch, not only the final value, and records the largest absolute and relative spreads.
 - **Parameter sweeps.** Algorithms with a discrete hyperparameter (for example k in k-NN) provide an untimed `--sweep` run that prints `k,metric,...`; all implementations must agree at every point.
 - **Every timed sample is kept.** `scripts/compare.py` writes each run's `samples_ms` to its JSON so the runtime-distribution figures are built from the raw samples, not only summary statistics.
-- **Honest reporting.** Every result is published with reproduction commands, date, and machine; benchmark limitations (single machine, clean data, single thread, no memory measurement) are stated in the report.
-- **Baseline languages.** C is always present as the native-speed ceiling, pure Python as the simple reference, and NumPy as the conventional data-science reference. Comparing against pure Python alone is misleading.
+- **Honest reporting.** Every result is published with reproduction commands, date, and machine; benchmark limitations (single machine, clean data, single thread, validation differences between Blood and baselines) are stated in the report.
+- **Baseline languages.** C is always present as the native-speed ceiling, pure Python as the simple reference, and NumPy as the conventional data-science reference; safe Rust is added for selected workloads and the `peak` track shows optimized baselines. Comparing against pure Python alone is misleading.
 
 ## 8. Figures
 
 - Every result report includes at least one figure: fit or prediction on the data, a loss or accuracy curve over training, and a timing chart when a comparison exists. For iterative algorithms it also includes a per-language cost-history chart and a per-epoch parity chart; for sweeps, a per-language sweep chart; and every report includes a run-to-run timing distribution chart. A cross-algorithm summary chart lives in the README.
-- Algorithm and data figures are generated by `scripts/plot_<name>.py` with matplotlib from the same data and algorithm. Cross-language and summary figures are rendered in Blood by the `charts` package with hemocharts from `results/tmp/chart_data/` written by `scripts/prepare_chart_data.py`. Both write PNGs to `docs/results/figures/blood/` as `<name>_<subject>.png`.
+- Algorithm and data figures are generated by `scripts/plot_<name>.py` with matplotlib from the same data and algorithm. Cross-language and summary figures are rendered in Blood by the `charts` package with hemocharts from `results/tmp/chart_data/` written by `scripts/prepare_chart_data.py`. Supplementary peak, Rust, system, scaling, and real-data figures are generated by `scripts/plot_supplement.py`. All write PNGs to `docs/results/figures/blood/` as `<name>_<subject>.png`.
 - Each figure appears in the report with a short caption explaining what it shows and which script rendered it.
 - Figure labels stay in English.
 - Figures share the Blood visual identity: near-black `#090909` canvas, charcoal grid `#23211e`, off-white text `#e8e6e1`, blood-red accent `#ff4057`, and the language palette Blood `#ff4057`, C `#e3e1dd`, NumPy `#ffe6a3`, Python `#ff8fb1`. The matplotlib scripts share `scripts/plot_style.py`; the Blood `charts` package configures the same palette on `hemocharts.Theme.blood()`.
@@ -222,3 +238,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-29 | Independent evaluation remediation: exact-constant/degenerate checks for statistics, metrics, naive Bayes, and PCA; centered closed-form OLS and `mse_checked`; PCA rank-deficiency threshold, double Gram-Schmidt, and 57-iteration documentation; seed reduction modulo `2^32` in hash helpers; `log1p` logistic softplus and cancellation-safe naive Bayes log loss across languages; logit/log-score prediction convention; hardened non-finite/all-run parity harness with self-test; model validation; 15 new tests (143 total) and corrected reports/backlog. Version 0.12.0, 48 figures. |
 | 2026-12-29 | Documentation and structure cleanup: added `docs/README.md` documentation index, reorganized README key results into a compact setup+table+takeaways layout with grouped documentation and a short quick start, moved the full nine-benchmark reproduction pipeline to `docs/SETUP.md`, and simplified the repository layout section. Version 0.12.1. |
 | 2026-12-29 | Documentation hygiene follow-up: removed stale raw-normal-equation and outdated benchmark-count claims from reports, updated PCA/naive Bayes limitation wording, added `scripts/check_docs.py` (relative links, macros, registry/counts, versions, obsolete claims) and wired it into Linux/macOS CI. Version 0.12.2. |
+| 2026-12-30 | Reviewer-response additions (v0.13.0): 20-run/2-warm-up protocol with Q1/Q3/IQR/std/95% CI in one unified session; large-input naive Bayes/PCA precision track; peak/idiomatic baselines for k-NN, k-means, CART; safe Rust baselines for k-means, PCA, MLP; system/codegen analysis; n/d scaling study; real-data pipeline on committed CC BY 4.0 WDBC and Ionosphere CSVs; 55 figures, tests unchanged at 143. |

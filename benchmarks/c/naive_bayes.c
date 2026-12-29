@@ -179,8 +179,9 @@ static double floor_at(uint64_t i) {
 }
 
 int main(int argc, char **argv) {
-    const size_t n_train = 200000;
-    const size_t n_test = 50000;
+    int large = argc > 1 && strcmp(argv[1], "--large") == 0;
+    const size_t n_train = large ? 10000000 : 200000;
+    const size_t n_test = large ? 250000 : 50000;
     Sample *train = (Sample *)malloc(n_train * sizeof(Sample));
     Sample *test = (Sample *)malloc(n_test * sizeof(Sample));
     if (!train || !test) {

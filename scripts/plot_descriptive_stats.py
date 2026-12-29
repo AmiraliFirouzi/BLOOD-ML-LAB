@@ -10,7 +10,7 @@ Outputs (docs/results/figures/blood/):
   descriptive_stats_timing.png        median time per implementation
 
 Usage:
-    python scripts/compare.py descriptive_stats --runs 5
+    python scripts/compare.py descriptive_stats --runs 20 --warmups 2
     python scripts/plot_descriptive_stats.py
 """
 

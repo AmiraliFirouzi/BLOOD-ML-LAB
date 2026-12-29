@@ -30,15 +30,15 @@ NumPy, Python. The charts package (`charts/main.blood`, rendered with hemocharts
 files and writes PNGs into docs/results/figures/blood/.
 
 Usage:
-    python scripts/compare.py linear_regression --runs 5
-    python scripts/compare.py descriptive_stats --runs 5
-    python scripts/compare.py logistic_regression --runs 5
-    python scripts/compare.py k_nearest_neighbors --runs 5
-    python scripts/compare.py k_means --runs 5
-    python scripts/compare.py decision_tree --runs 5
-    python scripts/compare.py naive_bayes --runs 5
-    python scripts/compare.py pca --runs 5
-    python scripts/compare.py mlp --runs 5
+    python scripts/compare.py linear_regression --runs 20 --warmups 2
+    python scripts/compare.py descriptive_stats --runs 20 --warmups 2
+    python scripts/compare.py logistic_regression --runs 20 --warmups 2
+    python scripts/compare.py k_nearest_neighbors --runs 20 --warmups 2
+    python scripts/compare.py k_means --runs 20 --warmups 2
+    python scripts/compare.py decision_tree --runs 20 --warmups 2
+    python scripts/compare.py naive_bayes --runs 20 --warmups 2
+    python scripts/compare.py pca --runs 20 --warmups 2
+    python scripts/compare.py mlp --runs 20 --warmups 2
     python scripts/prepare_chart_data.py
     blood run charts.main
 """

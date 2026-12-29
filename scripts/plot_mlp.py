@@ -10,7 +10,7 @@ Outputs (docs/results/figures/blood/):
   mlp_timing.png            median fit time per implementation
 
 Usage:
-    python scripts/compare.py mlp --runs 5
+    python scripts/compare.py mlp --runs 20 --warmups 2
     python scripts/plot_mlp.py
 """
 

@@ -1,0 +1,9 @@
+/// Scaling study: k-NN, k-means, and PCA across working-set sizes (n and d).
+Package {
+    name: "bench.scaling"
+    version: "0.1.0"
+    entry: "bench.scaling.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio]
+    test_caps: []
+}

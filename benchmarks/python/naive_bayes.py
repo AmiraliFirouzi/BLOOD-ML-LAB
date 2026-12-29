@@ -138,8 +138,11 @@ def evaluate(model, data):
 
 
 def main():
-    train = make_points(0, N_TRAIN)
-    test = make_points(N_TRAIN, N_TEST)
+    large = len(sys.argv) > 1 and sys.argv[1] == "--large"
+    n_train = 10_000_000 if large else N_TRAIN
+    n_test = 250_000 if large else N_TEST
+    train = make_points(0, n_train)
+    test = make_points(n_train, n_test)
     if len(sys.argv) > 1 and sys.argv[1] == "--sweep":
         for floor in FLOORS:
             m = fit_naive_bayes(train, floor)
@@ -156,7 +159,7 @@ def main():
     pf, mf1, mf2, vf1, vf2 = m["class_false"]
     pt, mt1, mt2, vt1, vt2 = m["class_true"]
     print(
-        f"lang=python n_train={N_TRAIN} n_test={N_TEST} variance_floor={FLOOR!r} "
+        f"lang=python n_train={n_train} n_test={n_test} variance_floor={FLOOR!r} "
         f"count_false={m['count_false']} count_true={m['count_true']} "
         f"prior_false={pf!r} prior_true={pt!r} "
         f"mean_false_x1={mf1!r} mean_false_x2={mf2!r} "

@@ -1,6 +1,6 @@
 # Report 5: k-Means Clustering with Lloyd's Algorithm and Seeded k-Means++
 
-**Date:** 2026-12-29 · **Algorithm:** Lloyd's k-means clustering with seeded k-means++ initialization · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-30 · **Algorithm:** Lloyd's k-means clustering with seeded k-means++ initialization · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -98,7 +98,7 @@ All 143 project tests pass natively and on the VM engine; `blood lint` reports 0
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, seeding, update rule, tie handling, and empty-cluster rule in every language, only the timed region inside the clock, five runs, release builds.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, seeding, update rule, tie handling, and empty-cluster rule in every language, only the timed region inside the clock, 20 timed runs after 2 untimed warm-ups in one unified session, release builds.
 
 - `N = 12,000` two-dimensional points (`2,000` per cluster) around six centers `(0,0)`, `(8,0)`, `(16,0)`, `(0,8)`, `(8,8)`, and `(16,8)`. For sample `i`, `c = i mod 6`, `u1 = hash32(i) / 2³²`, `u2 = hash32(i + 100003) / 2³²` with the integer mixer `h0 = (i·2654435761 + 1013904223) mod 2³²`, `h1 = h0 xor (h0 div 2¹⁶)`, `h2 = (h1·1597334677 + 3812015801) mod 2³²`, `u = (h2 xor (h2 div 2¹³)) / 2³²`; `x = center_x + 4·(2u1 − 1)`, `y = center_y + 4·(2u2 − 1)`.
 - `k = 6`, `max_iter = 50`, `seed = 7`. Each language replicates Blood's SplitMix64 stream (`std.rand.seeded` and its rejection rule for `below(n)`) and the same k-means++ scan.
@@ -107,7 +107,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, seeding, 
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-29 |
+| Date | 2026-12-30 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
@@ -117,14 +117,14 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, seeding, 
 
 ## 6. Results
 
-Timing (5 runs per implementation):
+Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
 
-| Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown | `iterations` | `inertia` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (`--release`) | 9.60 | 11.20 | 11.45 | 2.13x | 36 | `127698.20244749759` |
-| C (clang 23.1.7, `-O3`) | 4.48 | 5.27 | 5.94 | 1.00x | 36 | `127698.20244749759` |
-| Python + NumPy | 258.23 | 263.01 | 270.28 | 49.94x | 36 | `127698.20244749759` |
-| Python (CPython 3.11) | 2373.19 | 2531.47 | 2659.51 | 480.72x | 36 | `127698.20244749759` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `iterations` | `inertia` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blood 0.0.26 (--release) | 7.67 | 8.20 | 8.42 | 8.86 | 0.66 | 8.62 | 0.87 | [8.24, 9.00] | 2.00x | 36 | 127698.20244749759 |
+| C (clang 23.1.7, -O3) | 3.84 | 4.07 | 4.21 | 4.38 | 0.32 | 4.29 | 0.46 | [4.09, 4.49] | 1.00x | 36 | 127698.20244749759 |
+| Python + NumPy | 158.66 | 168.01 | 177.30 | 192.50 | 24.48 | 184.09 | 21.21 | [174.79, 193.39] | 42.09x | 36 | 127698.20244749759 |
+| Python (CPython 3.11) | 1789.49 | 1832.54 | 2202.65 | 2504.05 | 671.51 | 2268.44 | 466.51 | [2063.98, 2472.90] | 522.88x | 36 | 127698.20244749759 |
 
 Output values: all four implementations produce identical `iterations`, `inertia`, and 12 centroid coordinates — the maximum spread is exactly `0` for all 14 fields (the parity gate allows `1e-12`):
 
@@ -141,7 +141,7 @@ Output values: all four implementations produce identical `iterations`, `inertia
 
 The 36-entry inertia history is also bit-identical across all four languages (first `186480.9156760544`, last `127698.20244749759`; Section 7 shows it). The final inertia `127,698.20` is within `0.24%` of the `128,000` expected for six independent uniform `8 × 8` squares.
 
-**Run-to-run variance.** This session showed larger timing dispersion than earlier reports: Blood's five samples ranged from `9.60` to `14.25 ms` around an `11.20 ms` median, C's from `4.48` to `8.30 ms` around `5.27 ms`, NumPy's from `258` to `298 ms`, and pure Python's from `2373` to `2994 ms` (Figure 5). The robust readings are the order of magnitude and the exact numerical parity; the precise 2.13x Blood/C ratio can move within this noise.
+**Run-to-run variance.** Twenty timed runs after two warm-ups in the unified session: Blood median `8.42 ms` (IQR `0.66`, 95% CI `[8.24, 9.00]`, samples `0.911x–1.401x` its median), C `4.21 ms` (IQR `0.32`, CI `[4.09, 4.49]`, `0.911x–1.430x`), NumPy `177.30 ms` (IQR `24.48`, `0.895x–1.332x`), and pure Python `2202.65 ms` (IQR `671.51`, `0.812x–1.582x`; Figure 5). The Blood/C median ratio is `2.00x`, consistent with the earlier session's `2.13x`; the robust readings are the order of magnitude and the exact numerical parity, while the precise ratio moves within this dispersion.
 
 ## 7. Figures
 
@@ -161,7 +161,7 @@ Figure 4: the same inertia history for all four implementations, rendered in Blo
 
 ![Per-language inertia history](figures/blood/k_means_history.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood ranges from `0.857x` to `1.273x` its median, C from `0.850x` to `1.575x`, NumPy from `0.982x` to `1.131x`, and pure Python from `0.937x` to `1.183x`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood ranges from `0.911x` to `1.401x` its median, C from `0.911x` to `1.430x`, NumPy from `0.895x` to `1.332x`, and pure Python from `0.812x` to `1.582x`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_k_means.png)
 
@@ -169,9 +169,9 @@ Figures 1–3 are drawn by `scripts/plot_k_means.py` with matplotlib 3.11.2; Fig
 
 ## 8. Discussion
 
-- **C is fastest (5.27 ms); Blood is 2.13x slower (11.20 ms).** This is the largest Blood/C gap among the nine reports (the others are 1.00x-1.83x between Blood and C, and the k-NN C baseline is slower than Blood because of `qsort`). The k-means inner loop is a tight double loop over `Vec` slices with bounds-checked indexing and a helper call per centroid; `clang -O3` sees raw pointers and can keep values in registers. The gap is an implementation observation on this workload, not a language-wide claim; checking hoisted bounds checks or slice iteration in the inner loop is a natural follow-up experiment.
-- **NumPy is 49.9x slower than C and 23.5x slower than Blood (263.0 ms).** Unlike k-NN, where `argsort` kept the whole loop inside NumPy's C code, k-means++ weighted selection and the inertia sum are sequential Python loops in this baseline to match the scalar addition order bit-for-bit. An earlier fully vectorized `.sum()` version was identical in every output except a `5.8e-11` inertia rounding difference (relative `4.6e-16`), which would still pass a relative test but not the project's absolute `1e-12` gate on inertia `≈ 1.3e5`. The vectorized path also allocates `n × k × d` distance arrays on every iteration. NumPy's result here is therefore a statement about the exact-parity implementation, not about NumPy's ceiling.
-- **Pure Python is 481x slower than C (2531.5 ms).** The `36 × 12,000 × 6` distance evaluations run in the interpreter; this is the largest pure-Python/C ratio of the nine benchmarks (the next-largest are 329x for PCA, 123x for naive Bayes, 81x for linear regression, and 67x for MLP), as expected for nested scalar loops.
+- **C is fastest (`4.21 ms`); Blood is `2.00x` slower (`8.42 ms`).** The [system analysis](system-analysis.md) shows why this gap is not just "generic loops": Blood checks `is_finite` on every point-centroid distance inside every Lloyd iteration, its `fit_kmeans` assembly contains 25 `__blood_trap_bounds` and 4 overflow-trap call sites, and `-ffp-contract=off` leaves no FMA despite the AVX2-capable target. In the paired [Rust comparison](rust-comparison.md), safe Rust (default bounds checks, no explicit finite checks) timed `6.65 ms` vs C `7.26 ms` and Blood `15.80 ms`, so default memory safety alone does not reproduce the gap.
+- **The exact-parity NumPy baseline is `42.09x` slower than C and `21.05x` slower than Blood (`177.30 ms`).** Its k-means++ weighted selection and inertia sum are sequential Python loops to match the scalar addition order bit-for-bit; an earlier fully vectorized `.sum()` version was identical in every output except a `5.8e-11` inertia rounding difference (relative `4.6e-16`). The [peak track](peak-track.md) removes those loops and brings NumPy down to `99.47 ms` (still `24.4x` C), so this is a property of per-iteration NumPy dispatch, not a fairness artifact of the parity track.
+- **Pure Python is `522.88x` slower than C (`2202.65 ms`).** The `36 × 12,000 × 6` distance evaluations run in the interpreter; this is the largest pure-Python/C ratio of the nine benchmarks (the next-largest are `302.49x` for PCA, `131.47x` for naive Bayes, `80.00x` for linear regression, and `69.43x` for MLP), as expected for nested scalar loops.
 - **Numerical parity is exact at every step.** All 14 benchmark outputs and all 36 history values agree to the last bit across the four languages. This required matching Blood's SplitMix64 stream (including the rejection rule in `below(n)`), the k-means++ scan order, tie handling, empty-cluster recovery, and summation order; the effort paid off in deterministic parity rather than tolerance-only agreement.
 - **Determinism and convergence.** The same seed reproduces the same clustering; the objective is non-increasing over the 36 iterations (checked by a test and visible in Figure 2); the final inertia matches the analytic expectation for the generating uniform squares to `0.24%`.
 
@@ -180,9 +180,9 @@ Figures 1–3 are drawn by `scripts/plot_k_means.py` with matplotlib 3.11.2; Fig
 - One Windows machine; results do not generalize to other hardware or operating systems.
 - Synthetic uniform square clusters with a fixed `k = 6`, one seed, and one dataset size; Lloyd's algorithm finds local minima, and seed/k sweeps or multiple restarts are not studied here.
 - The benchmark uses only the squared Euclidean metric and a single (Lloyd) variant; mini-batch k-means, `f32`, other initializations, and the `pkg/kmeans` package comparison are not benchmarked in this report.
-- Run-to-run timing dispersion in this session was noticeable (Figure 5), with five runs and no separate warm-up.
+- Twenty timed runs after two warm-ups are reported with dispersion and 95% CI; see the [peak track](peak-track.md) for the vectorized NumPy baseline and the [system analysis](system-analysis.md) for the validation/codegen explanation of the Blood/C gap.
 - The integration test adapts the unsupervised task to a train/holdout split by fitting on training points and scoring assigned holdout points; there is no notion of holdout labels in the algorithm itself.
-- Memory use and binary size are not measured yet.
+- Compile time, executable size, peak RSS, and Rust comparison are reported in the [system analysis](system-analysis.md) and [Rust comparison](rust-comparison.md).
 
 ## 10. Reproducibility
 
@@ -194,7 +194,7 @@ blood test ml tests/integration
 blood test ml tests/integration --engine vm
 blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
-python scripts\compare.py k_means --runs 5
+python scripts\compare.py k_means --runs 20 --warmups 2
 python scripts\plot_k_means.py
 # after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py

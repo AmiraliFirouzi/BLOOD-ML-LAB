@@ -1,6 +1,6 @@
 # Report 9: Two-Layer Multilayer Perceptron with Backpropagation
 
-**Date:** 2026-12-29 · **Algorithm:** two-layer MLP (2 inputs → 4 sigmoid hidden units → 1 sigmoid output) trained by full-batch backpropagation on binary cross-entropy · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-30 · **Algorithm:** two-layer MLP (2 inputs → 4 sigmoid hidden units → 1 sigmoid output) trained by full-batch backpropagation on binary cross-entropy · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -112,7 +112,7 @@ All 143 project tests pass natively and on the VM engine; `blood lint` reports 0
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initialization, sigmoid/softplus formulas, Kahan gradient sums in Blood, C, and pure Python, full-batch update order, and hyperparameters across all languages; only the fit is timed; release builds; five runs.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initialization, sigmoid/softplus formulas, Kahan gradient sums in Blood, C, and pure Python, full-batch update order, and hyperparameters across all languages; only the fit is timed; release builds; 20 timed runs after 2 untimed warm-ups in one unified session.
 
 - **Data:** 1,000 training and 400 holdout points in 2D. For row index `i`, quadrant `q = i mod 4` sets the centre: `q = 0 → (-1,-1)` true, `q = 1 → (1,-1)` false, `q = 2 → (-1,1)` false, `q = 3 → (1,1)` true. Two independent uniform streams from the integer mixer give square noise:
   `x1 = cx + 0.6(2u1 - 1)`, `x2 = cy + 0.6(2u2 - 1)`, with `u1 = hash32(i)/2^32`, `u2 = hash32(i + 100003)/2^32`. The four centres form an XOR pattern and the noise boxes overlap near the axes.
@@ -123,7 +123,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initializ
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-29 |
+| Date | 2026-12-30 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
@@ -133,14 +133,14 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initializ
 
 ## 6. Results
 
-Timing (5 runs per implementation):
+Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
 
-| Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown | `train_loss` | `train_accuracy` | `test_loss` | `test_accuracy` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (`--release`) | 28.66 | 32.00 | 31.09 | 1.39x | `0.06433039058617848` | `1.0` | `0.06805713865979322` | `0.9975` |
-| C (clang 23.1.7, `-O3`) | 21.90 | 22.97 | 24.28 | 1.00x | `0.06433039058617845` | `1.0` | `0.0680571386597932` | `0.9975` |
-| Python + NumPy | 76.49 | 81.25 | 82.03 | 3.54x | `0.06433039058617848` | `1.0` | `0.06805713865979322` | `0.9975` |
-| Python (CPython 3.11) | 1528.12 | 1538.48 | 1574.35 | 66.97x | `0.06433039058617845` | `1.0` | `0.06805713865979322` | `0.9975` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `train_loss` | `train_accuracy` | `test_loss` | `test_accuracy` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blood 0.0.26 (--release) | 36.37 | 38.21 | 40.81 | 43.70 | 5.48 | 41.29 | 3.85 | [39.60, 42.98] | 1.47x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
+| C (clang 23.1.7, -O3) | 25.51 | 26.31 | 27.85 | 32.52 | 6.21 | 30.28 | 5.40 | [27.92, 32.65] | 1.00x | 0.06433039058617845 | 1 | 0.0680571386597932 | 0.9975 |
+| Python + NumPy | 77.94 | 79.60 | 82.78 | 94.51 | 14.91 | 91.82 | 20.64 | [82.77, 100.86] | 2.97x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
+| Python (CPython 3.11) | 1599.84 | 1707.37 | 1933.58 | 2108.31 | 400.93 | 1932.93 | 255.48 | [1820.96, 2044.90] | 69.43x | 0.06433039058617845 | 1.0 | 0.0680571386597932 | 0.9975 |
 
 Output values: all 22 fields agree across the four implementations within `1e-12` (observed maximum spread `2.66e-15` in `w2_0`). Fitted Blood parameters:
 
@@ -156,7 +156,7 @@ Output values: all 22 fields agree across the four implementations within `1e-12
 
 The untimed 301-point training histories agree across languages: maximum absolute spread is `6.66e-16` at epoch 196 and maximum relative spread is `1.55e-15` at epoch 211 (parity chart is scaled by `10^16`, so `15.50` in figure units); 189 of 301 epochs show a nonzero (round-off) relative spread.
 
-**Run-to-run variance.** Blood's five samples ranged from `28.66` to `33.17 ms` around `32.00 ms`; C's from `21.90` to `30.57 ms` around `22.97 ms` (one high sample); NumPy's from `76.49` to `91.13 ms` around `81.25 ms`; pure Python's from `1528.12` to `1689.54 ms` around `1538.48 ms` (Figure 6). Normalized to each median, Blood spans `0.896x–1.036x`, C `0.953x–1.331x`, NumPy `0.941x–1.122x`, and pure Python `0.993x–1.098x`. The fit is long enough that the native timings are not dominated by startup noise, but the single C outlier is larger than the Blood/C difference and is kept visibly in the box plot.
+**Run-to-run variance.** Twenty timed runs after two warm-ups in the unified session: Blood median `40.81 ms` (IQR `5.48`, 95% CI `[39.60, 42.98]`, samples `0.891x–1.211x` its median), C `27.85 ms` (IQR `6.21`, CI `[27.92, 32.65]`, `0.916x–1.498x`), NumPy `82.78 ms` (IQR `14.91`, `0.941x–1.951x`), and pure Python `1933.58 ms` (IQR `400.93`, `0.827x–1.219x`; Figure 6). The fit is long enough that native timings are not dominated by startup noise, but the C and NumPy distributions have high upper tails (`1.50x` and `1.95x` their medians) and remain visibly wider than Blood's in the box plot.
 
 ## 7. Figures
 
@@ -188,8 +188,8 @@ Figures 1–3 are drawn by `scripts/plot_mlp.py` with matplotlib 3.11.2; Figures
 
 ## 8. Discussion
 
-- **C is fastest at 22.97 ms; Blood follows at 32.00 ms (1.39x slower).** Both native implementations execute the same scalar `O(300 × 1,000 × 4)` epoch loop with Kahan-compensated gradients and `exp` calls. Blood's bounds-checked `Vec` indexing and generic vector loops are the visible overhead at tens of milliseconds; the gap is an implementation observation, not a language ranking. The single 30.57 ms C sample raises its mean and is visible in Figure 6.
-- **NumPy is 3.54x slower than C (81.25 ms) and pure Python 66.97x slower (1538.48 ms).** NumPy vectorizes each epoch into a handful of `1,000 × 4` matrix products, but 300 epochs of tiny `exp` and outer-product dispatches cost more than expected for a width-4 network. Pure Python evaluates 1.2 million hidden-unit sigmoid/gradient updates in the interpreter, which dominates its time.
+- **C is fastest at `27.85 ms`; Blood follows at `40.81 ms` (`1.47x` slower).** Both native implementations execute the same scalar `O(300 × 1,000 × 4)` epoch loop with Kahan-compensated gradients and `exp` calls. The [system analysis](system-analysis.md) shows that Blood checks finiteness of sample features, all four hidden preactivations, and the logit for every sample in every epoch, re-validates the model each epoch, and carries 11 bounds-trap call sites in `mlp_gradient`; C has no such checks and safe Rust has one cold bounds-check site. The paired [Rust comparison](rust-comparison.md) timed safe Rust `29.17 ms`, C `30.83 ms`, and Blood `44.48 ms`, so bounds checks alone do not explain the gap.
+- **NumPy is `2.97x` slower than C (`82.78 ms`) and pure Python `69.43x` slower (`1933.58 ms`).** NumPy vectorizes each epoch into a handful of `1,000 × 4` matrix products, but 300 epochs of tiny `exp` and outer-product dispatches cost more than expected for a width-4 network. Pure Python evaluates 1.2 million hidden-unit sigmoid/gradient updates in the interpreter, which dominates its time.
 - **Backpropagation is correct and deterministic.** The finite-difference check validates all nine gradient components of a two-hidden-unit network, and the tiny-network hand calculation validates the hidden delta and both layer updates. All four implementations reach the same 22 output values within `2.66e-15`, and their 301-epoch training histories differ by at most `6.66e-16` absolute (`1.55e-15` relative). NumPy's vectorized summation order is the source of the tiny round-off differences; every discrete prediction is identical (`predicted_true = 201`).
 - **The hidden layer solves the XOR-like pattern.** Training loss decreases monotonically, reaching `0.0643` on train and `0.0681` on holdout; accuracy is `1.0` on all 1,000 training points and `0.9975` (399/400) on holdout. The fitted boundary in Figure 2 has the expected two-arm XOR shape. The one-unit capacity test in the suite confirms the nonlinear requirement: one sigmoid hidden unit is capped at `0.75` on the four XOR corners, while four hidden units reach `1.0`.
 - **The benchmark data are synthetic and generous.** The uniform noise half-width `0.6` leaves the four centres well separated, so near-perfect accuracy is expected once the hidden units break symmetry. The loss curve has a long flat plateau near `ln 2` before the symmetry-breaking descent around epochs 160–220; this is a property of small-initialization sigmoid networks and full-batch gradient descent, not evidence about harder data.
@@ -199,9 +199,9 @@ Figures 1–3 are drawn by `scripts/plot_mlp.py` with matplotlib 3.11.2; Figures
 - Only a fixed-shallow `2 → 4 → 1` sigmoid network is implemented in the benchmark; there is no general layer/matrix API, arbitrary depth, tanh/ReLU activations, multiclass softmax output, or convolutional/regularized layer.
 - Training is plain full-batch gradient descent with fixed `epochs = 300` and `lr = 2`; there is no momentum, Adam, mini-batching, learning-rate schedule, early stopping, weight decay, dropout, or convergence criterion. A bad learning rate can diverge to `Overflow` (tested), and small-initialization symmetry breaking can require hundreds of epochs.
 - One deterministic seed, one hidden width, one dataset, and one set of hyperparameters are benchmarked; no seed/variance study, hidden-width sweep, or cross-validation is reported. The test suite's 80/50 and 200/100 scales are smaller than the benchmark to keep the VM engine within its test step budget.
-- The synthetic four-cluster problem is easy and 2D; no real tabular dataset, feature scaling, class imbalance, or comparison against the project's logistic regression, decision tree, and naive Bayes models on the same held-out data is included.
+- The synthetic four-cluster problem is easy and 2D; the separate [real-data study](real-data.md) evaluates MLP alongside logistic regression, decision tree, naive Bayes, and k-NN on standardized WDBC and Ionosphere through a two-PCA-component pipeline, but d-dimensional features, class imbalance, and cross-validation remain open.
 - Sigmoid probabilities saturate to `0`/`1` and softplus tails underflow to zero for extremely confident logits; log loss becomes exactly zero once the matching tail falls below the smallest positive `f64`. The benchmark does not measure calibration.
-- One Windows machine, five runs without separate warm-up, and short native timings with visible dispersion (Figure 6); no memory, binary-size, or build-time measurement yet. Deferred work is tracked in [`docs/BACKLOG.md`](../BACKLOG.md).
+- One Windows machine; 20 timed runs after 2 warm-ups are reported with dispersion and 95% CI (Figure 6). Compile time, binary size, peak RSS, and codegen/validation findings are in the [system analysis](system-analysis.md); safe Rust timing is in the [Rust comparison](rust-comparison.md). Deferred work is tracked in [`docs/BACKLOG.md`](../BACKLOG.md).
 
 ## 10. Reproducibility
 
@@ -213,7 +213,7 @@ blood test ml tests/integration
 blood test ml tests/integration --engine vm
 blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
-python scripts\compare.py mlp --runs 5
+python scripts\compare.py mlp --runs 20 --warmups 2
 python scripts\plot_mlp.py
 # after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py

@@ -10,7 +10,7 @@ Outputs (docs/results/figures/blood/):
   decision_tree_timing.png    median fit time per implementation
 
 Usage:
-    python scripts/compare.py decision_tree --runs 5
+    python scripts/compare.py decision_tree --runs 20 --warmups 2
     python scripts/plot_decision_tree.py
 """
 

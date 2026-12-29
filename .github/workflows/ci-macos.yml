@@ -36,34 +36,46 @@ jobs:
           blood test ml tests/integration
           blood test ml tests/integration --engine vm
           blood lint
-      - name: Build benchmark binaries (Blood + C)
+      - name: Build benchmark binaries (Blood + C + optional Rust)
         run: sh scripts/build-benchmarks.sh
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
       - name: Install Python dependencies
         run: pip install -r requirements.txt
-      - name: Compare and plot
+      - name: Compare, verify, and plot
         run: |
           python scripts/test_harness.py
           python scripts/check_docs.py
-          python scripts/compare.py linear_regression --runs 3
+          python scripts/compare.py linear_regression --runs 3 --warmups 0
           python scripts/plot_linear_regression.py
-          python scripts/compare.py descriptive_stats --runs 3
+          python scripts/compare.py descriptive_stats --runs 3 --warmups 0
           python scripts/plot_descriptive_stats.py
-          python scripts/compare.py logistic_regression --runs 3
+          python scripts/compare.py logistic_regression --runs 3 --warmups 0
           python scripts/plot_logistic_regression.py
-          python scripts/compare.py k_nearest_neighbors --runs 3
+          python scripts/compare.py k_nearest_neighbors --runs 3 --warmups 0
           python scripts/plot_k_nearest_neighbors.py
-          python scripts/compare.py k_means --runs 3
+          python scripts/compare.py k_means --runs 3 --warmups 0
           python scripts/plot_k_means.py
-          python scripts/compare.py decision_tree --runs 3
+          python scripts/compare.py decision_tree --runs 3 --warmups 0
           python scripts/plot_decision_tree.py
-          python scripts/compare.py naive_bayes --runs 3
+          python scripts/compare.py naive_bayes --runs 3 --warmups 0
           python scripts/plot_naive_bayes.py
-          python scripts/compare.py pca --runs 3
+          python scripts/compare.py pca --runs 3 --warmups 0
           python scripts/plot_pca.py
-          python scripts/compare.py mlp --runs 3
+          python scripts/compare.py mlp --runs 3 --warmups 0
           python scripts/plot_mlp.py
+          python scripts/compare.py k_nearest_neighbors_peak --runs 3 --warmups 0
+          python scripts/compare.py k_means_peak --runs 3 --warmups 0
+          python scripts/compare.py decision_tree_peak --runs 3 --warmups 0
+          if [ -x results/tmp/k_means_rust ]; then
+            python scripts/compare.py k_means_rust --runs 3 --warmups 0
+            python scripts/compare.py pca_rust --runs 3 --warmups 0
+            python scripts/compare.py mlp_rust --runs 3 --warmups 0
+          else
+            echo "rustc unavailable; skipping Rust parity commands"
+          fi
+          python scripts/real_data_study.py
+          python scripts/scaling_study.py
           python scripts/prepare_chart_data.py
           blood run charts.main

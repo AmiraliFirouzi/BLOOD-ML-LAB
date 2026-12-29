@@ -31,8 +31,10 @@ blood test ml tests/integration
 blood test ml tests/integration --engine vm
 blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
-python scripts\compare.py <name> --runs 5
+python scripts\compare.py <name> --runs 20 --warmups 2
 python scripts\plot_<name>.py
+python scripts\test_harness.py
+python scripts\check_docs.py
 # after compare.py has been run for every benchmark in the README quick start:
 python scripts\prepare_chart_data.py
 blood run charts.main

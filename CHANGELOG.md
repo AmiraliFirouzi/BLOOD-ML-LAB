@@ -2,6 +2,26 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.13.0] - 2026-12-30
+
+### Added
+
+- Timing protocol upgrade: `scripts/compare.py` now defaults to 20 timed runs after 2 untimed warm-ups, reports min/Q1/median/Q3/IQR/mean/sample standard deviation/95% CI of the mean, records session metadata in JSON, and keeps all raw samples. `scripts/test_harness.py` covers the new dispersion helpers. The nine reports and README use one unified 20-run session.
+- Large-input precision track (`--large`) for naive Bayes (10M train / 250k holdout) and PCA (5M x 4) in Blood, C, pure Python, and NumPy, plus `naive_bayes_large` and `pca_large` compare entries.
+- Idiomatic/peak baseline track with `benchmarks/c/k_nearest_neighbors_peak.c`, `benchmarks/python/k_nearest_neighbors_peak.py`, `benchmarks/python/k_means_peak.py`, and `benchmarks/python/decision_tree_peak.py`; `/docs/results/peak-track.md`.
+- Safe Rust baselines (`benchmarks/rust/{k_means,pca,mlp}.rs`, no `unsafe`) and `/docs/results/rust-comparison.md`; optional Rust discovery in `scripts/env.*` and build scripts.
+- System metrics: `scripts/system_metrics.py` (compile time, executable size, whole-process peak RSS) and `/docs/results/system-analysis.md` with LLVM IR/assembly evidence on validation checks, bounds traps, vectorization, and FMA contraction.
+- Scaling study (`benchmarks/blood/scaling`, `benchmarks/c/scaling.c`, `benchmarks/python/scaling.py`, `scripts/scaling_study.py`) and `/docs/results/scaling.md` across `n` and `d`, crossing cache/working-set levels.
+- Real-data pipeline (`benchmarks/blood/real_data`, package `bench.real_data`) and two committed CC BY 4.0 datasets (`datasets/wdbc.csv`, `datasets/ionosphere.csv`, provenance in `datasets/README.md`), verified by `scripts/real_data_study.py` and reported in `/docs/results/real-data.md`.
+- `scripts/plot_supplement.py` generating seven supplementary figures (`peak_track`, `rust_comparison`, `system_metrics`, `scaling_knn`, `scaling_kmeans`, `scaling_pca`, `real_data_accuracy`); total figures now 55.
+- `docs/notes/2026-12-30-reviewer-response.md` documenting the additions, Blood compiler/manifest findings, and reproduction gotchas.
+
+### Changed
+
+- Updated all nine result reports and README key results to the unified 20-run tables with dispersion/CI and the large-input naive Bayes/PCA checks; outdated "5 runs / no warm-up" claims replaced.
+- `docs/PROJECT.md` methodology/layout, `docs/SETUP.md` pipeline and health checklist, `docs/ROADMAP.md`, `docs/BACKLOG.md` (`GEN-01`/`GEN-03`/`GEN-04`/`GEN-05`, `KN-02`, `MLP-04` done, new `GEN-09`/`GEN-10`), and `docs/README.md` updated for the new studies.
+- Version 0.13.0, 143 tests unchanged, Blood pinned at 0.0.26.
+
 ## [0.12.2] - 2026-12-29
 
 ### Fixed

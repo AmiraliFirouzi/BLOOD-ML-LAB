@@ -1,6 +1,6 @@
 # Report 6: Decision Tree Classification (CART with Gini Impurity)
 
-**Date:** 2026-12-29 · **Algorithm:** binary CART classification tree with Gini impurity, two numeric features, exact split comparison, and explicit depth/leaf-size limits · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-30 · **Algorithm:** binary CART classification tree with Gini impurity, two numeric features, exact split comparison, and explicit depth/leaf-size limits · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -110,7 +110,7 @@ All 143 project tests pass natively and on the VM engine; `blood lint` reports 0
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, Gini criterion, exact rational split comparison, tie rules, threshold fallback, and tree limits in every language; only the fit is timed; dataset construction, final metrics, and printing are outside the clock; five runs with release builds.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, Gini criterion, exact rational split comparison, tie rules, threshold fallback, and tree limits in every language; only the fit is timed; dataset construction, final metrics, and printing are outside the clock; 20 timed runs after 2 untimed warm-ups in one unified session with release builds.
 
 - `10,000` training points (indices `0..9999`) and `2,500` test points (indices `10000..12499`), uniform on `[-3, 3]^2`: for index `i`, `u1 = hash32(i) / 2^32`, `u2 = hash32(i + 100003) / 2^32`, `x1 = 6 u1 - 3`, `x2 = 6 u2 - 3`, `label = (x1 + x2 > 0)`. The integer mixer is `h0 = (i·2654435761 + 1013904223) mod 2^32`, `h1 = h0 xor (h0 div 2^16)`, `h2 = (h1·1597334677 + 3812015801) mod 2^32`, `hash32(i) = h2 xor (h2 div 2^13)`.
 - Tree limits for the timed run: `max_depth = 6`, `min_samples_leaf = 5`. Only `fit_decision_tree` is inside the clock; training and test accuracy, positive predictions, and printing are after the clock.
@@ -119,7 +119,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, Gini crit
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-29 |
+| Date | 2026-12-30 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
@@ -129,14 +129,14 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, Gini crit
 
 ## 6. Results
 
-Timing (5 runs per implementation):
+Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
 
-| Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown | `nodes` | `leaves` | `train_accuracy` | `test_accuracy` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (`--release`) | 13.67 | 13.96 | 14.00 | 1.00x | 61 | 31 | `0.9774` | `0.9732` |
-| C (clang 23.1.7, `-O3`) | 13.47 | 13.93 | 14.72 | 1.00x | 61 | 31 | `0.9774` | `0.9732` |
-| Python + NumPy | 88.40 | 92.97 | 92.24 | 6.67x | 61 | 31 | `0.9774` | `0.9732` |
-| Python (CPython 3.11) | 126.32 | 127.92 | 129.84 | 9.18x | 61 | 31 | `0.9774` | `0.9732` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `nodes` | `leaves` | `train_accuracy` | `test_accuracy` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blood 0.0.26 (--release) | 14.69 | 15.46 | 15.91 | 16.37 | 0.92 | 16.07 | 0.95 | [15.66, 16.49] | 1.00x | 61 | 31 | 0.9774 | 0.9732 |
+| C (clang 23.1.7, -O3) | 15.68 | 15.91 | 16.13 | 16.49 | 0.57 | 16.26 | 0.42 | [16.07, 16.44] | 1.01x | 61 | 31 | 0.9774 | 0.9732 |
+| Python + NumPy | 96.48 | 98.46 | 101.95 | 129.10 | 30.64 | 115.03 | 23.80 | [104.60, 125.46] | 6.41x | 61 | 31 | 0.9774 | 0.9732 |
+| Python (CPython 3.11) | 131.86 | 138.81 | 141.87 | 143.84 | 5.04 | 142.19 | 5.35 | [139.85, 144.54] | 8.92x | 61 | 31 | 0.9774 | 0.9732 |
 
 Output values (the maximum spread is exactly `0` across all four implementations; the parity gate allows `1e-12`):
 
@@ -166,7 +166,7 @@ The untimed depth sweep agrees across all four implementations at every depth (`
 | 9 | 147 | 74 | `0.9970` | `0.9892` |
 | 10 | 151 | 76 | `0.9978` | `0.9892` |
 
-**Run-to-run variance.** Blood's five samples ranged from `13.67` to `14.54 ms` around a `13.96 ms` median; C's from `13.47` to `18.65 ms` around `13.93 ms` (one high outlier, `1.34x` its median, while its other four samples were `13.47–14.08 ms`); NumPy ranged from `88.40` to `94.12 ms` around `92.97 ms`, and pure Python from `126.32` to `137.39 ms` around `127.92 ms` (Figure 5). The Blood and C medians differ by only `0.2%`, far inside this dispersion; the robust results are the order-of-magnitude separation from Python and the exact numerical parity.
+**Run-to-run variance.** Twenty timed runs after two warm-ups in the unified session: Blood median `15.91 ms` (IQR `0.92`, 95% CI `[15.66, 16.49]`, samples `0.924x–1.167x` its median), C `16.13 ms` (IQR `0.57`, CI `[16.07, 16.44]`, `0.972x–1.071x`), NumPy `101.95 ms` (IQR `30.64`, samples `0.946x–1.838x`), and pure Python `141.87 ms` (IQR `5.04`, CI `[139.85, 144.54]`, `0.929x–1.074x`; Figure 5). The Blood and C medians differ by `1.4%`, well inside the overlapping intervals; the robust results are the order-of-magnitude separation from Python/NumPy and the exact numerical parity.
 
 ## 7. Figures
 
@@ -186,7 +186,7 @@ Figure 4: holdout accuracy by `max_depth` for the four implementations, rendered
 
 ![Depth sweep for all implementations](figures/blood/decision_tree_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood spans `0.980x–1.042x` its median, C spans `0.967x–1.339x` with one outlier, NumPy spans `0.951x–1.012x`, and pure Python spans `0.987x–1.074x`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood spans `0.924x–1.167x` its median, C spans `0.972x–1.071x`, NumPy spans `0.946x–1.838x`, and pure Python spans `0.929x–1.074x`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_decision_tree.png)
 
@@ -194,9 +194,8 @@ Figures 1–3 are drawn by `scripts/plot_decision_tree.py` with matplotlib 3.11.
 
 ## 8. Discussion
 
-- **Blood and C are level on this benchmark (13.96 ms vs 13.93 ms, 0.2% apart).** Both spend most of the fit sorting candidate splits and partitioning index arrays at every node; C's `qsort` comparator is called through a function pointer, while Blood's generic `sort_by` is specialized for the element type. The measured difference is inside run-to-run noise, so the supported statement is that the straightforward recursive Blood implementation is in the same native performance class as `clang -O3` here.
-- **NumPy is 6.67x slower than C (92.97 ms) and 1.38x faster than pure Python.** `lexsort`, group-boundary detection (`flatnonzero`), cumulative label counts, and boolean-mask partitioning run inside NumPy, but the per-candidate loop that computes exact Python-integer numerators and compares rationals still runs in the interpreter, and every node allocates small arrays. That exact-parity design measures this baseline, not NumPy's ceiling.
-- **Pure Python is 9.18x slower than C (127.92 ms).** Sorting, grouping, and split scanning all execute in the interpreter; for a tree of 61 nodes with 31 leaves the ratio is smaller than k-means's 481x nested-loop gap but still clear. The NumPy and Python ratios also show that vectorized array work only helps the parts that stay inside the compiled kernels.
+- **Blood and C are level on this benchmark (`15.91 ms` vs `16.13 ms`, `1.4%` apart).** Both spend most of the fit sorting candidate splits and partitioning index arrays at every node; C's `qsort` comparator is called through a function pointer, while Blood's generic `sort_by` is specialized for the element type. The difference is inside run-to-run noise, so the supported statement is that the recursive Blood implementation is in the same native performance class as `clang -O3` here.
+- **The exact-parity NumPy baseline is `6.41x` slower than Blood (`101.95 ms`), and pure Python `8.92x` slower (`141.87 ms`).** In NumPy, `lexsort`, group-boundary detection, cumulative counts, and boolean-mask partitioning run inside compiled kernels, but the per-candidate exact-rational loop still runs in Python. The [peak track](peak-track.md) vectorizes candidate scoring and brings NumPy down to `21.97 ms` (`1.49x` Blood) with the identical 61-node/31-leaf tree, so the exact-parity timing measures the baseline, not NumPy's ceiling. Sorting, grouping, and split scanning in pure Python all execute in the interpreter; the `8.92x` gap is smaller than k-means's `522.88x` nested-loop gap but still clear.
 - **Deeper trees approximate the diagonal boundary better on this noise-free dataset.** The main depth-6 tree reaches `0.9774` training and `0.9732` holdout accuracy with a `0.0042` gap; depth 10 reaches `0.9978`/`0.9892` with 151 nodes, and holdout accuracy is still rising at the sweep limit. At depth 3 holdout accuracy `0.8736` is slightly above training accuracy `0.8732`; that is finite-sample fluctuation, not a general rule. Because the labels are noise-free and no pruning is applied, this sweep does not identify a universal optimal depth.
 - **Exact rational scoring gives bit-level parity.** All eight benchmark fields and all ten sweep rows are identical across the four languages, including thresholds such as `-0.3175624399445951`, because split comparisons use integer arithmetic, tie order is fully specified, and the midpoint fallback handles adjacent float values without changing the intended partition.
 - **Greedy growth is a real limitation.** The four-point XOR test needs depth 3 because no depth-1 split can separate one class; in larger noisy XOR-like data, greedy CART can spend early splits on small impurity reductions near the margin and miss globally better partitions. Pruning, cross-validation, and cost-complexity tuning are left for later work.
@@ -205,8 +204,8 @@ Figures 1–3 are drawn by `scripts/plot_decision_tree.py` with matplotlib 3.11.
 
 - Binary classification only, with exactly two numeric features (`x1`, `x2`); multiclass labels, categorical features, missing values, class weights, and probability output are not implemented.
 - The tree is grown greedily and is not pruned; `max_depth` and `min_samples_leaf` are fixed hyperparameters, not tuned by cross-validation. The depth sweep goes only to `max_depth = 10`.
-- The benchmark uses one deterministic, noise-free synthetic distribution on one Windows machine, with no separate warm-up; timing dispersion and a C outlier are visible in Figure 5. Memory use and binary size are not measured yet.
-- The NumPy baseline intentionally keeps the exact rational candidate search in Python to satisfy the `1e-12` parity gate, so its timing is not a fully vectorized NumPy implementation.
+- The benchmark uses one deterministic, noise-free synthetic distribution on one Windows machine; timing dispersion is reported with 20 runs and 2 warm-ups in Figure 5, and compile time/binary size/peak RSS are in the [system analysis](system-analysis.md).
+- The exact-parity NumPy baseline intentionally keeps the exact rational candidate search in Python to satisfy the `1e-12` parity gate, so its timing is not a fully vectorized NumPy implementation; the [peak track](peak-track.md) adds a vectorized NumPy CART that reaches native speed with the identical tree.
 - The exact `u64` split score supports datasets whose counts fit checked 64-bit arithmetic; larger inputs are refused with `Overflow` rather than silently wrapping. This checked-overflow guarantee applies to the Blood library; the C/Python benchmark baselines target the fixed benchmark scale (`n <= 10,000`) and do not emulate that overflow path (`DT-04`).
 
 ## 10. Reproducibility
@@ -219,7 +218,7 @@ blood test ml tests/integration
 blood test ml tests/integration --engine vm
 blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
-python scripts\compare.py decision_tree --runs 5
+python scripts\compare.py decision_tree --runs 20 --warmups 2
 python scripts\plot_decision_tree.py
 # after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py

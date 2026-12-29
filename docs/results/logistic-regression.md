@@ -1,6 +1,6 @@
 # Report 3: Binary Logistic Regression with Full-Batch Gradient Descent
 
-**Date:** 2026-12-29 · **Algorithm:** binary logistic regression with two features · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-30 · **Algorithm:** binary logistic regression with two features · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -93,7 +93,7 @@ All 143 project tests pass natively and on the VM engine; `blood lint` reports 0
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formulas in every language, only the timed region inside the clock, at least five runs, release builds.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formulas in every language, only the timed region inside the clock, 20 timed runs after 2 untimed warm-ups in one unified session, release builds.
 
 - `N = 20,000` samples. For `i = 0 … N−1`: `label = (i is even)`; two multiplicative hashes give uniform values `u1 = ((i · 2654435761) mod 2³²) / 2³²` and `u2 = (((i+1) · 2246822519) mod 2³²) / 2³²`; `x1 = c + (2u1 − 1)` and `x2 = c + (2u2 − 1)`, where `c = +0.75` for the positive class and `−0.75` for the negative class. The classes overlap, so the loss has a finite minimizer.
 - `epochs = 100`, learning rate `0.5`.
@@ -101,7 +101,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formul
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-29 |
+| Date | 2026-12-30 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
@@ -111,14 +111,14 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formul
 
 ## 6. Results
 
-Timing (5 runs per implementation):
+Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
 
-| Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown |
-| --- | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (`--release`) | 36.01 | 39.63 | 39.03 | 1.02x |
-| C (clang 23.1.7, `-O3`) | 35.47 | 38.68 | 37.99 | 1.00x |
-| Python + NumPy | 143.91 | 200.88 | 206.25 | 5.19x |
-| Python (CPython 3.11) | 1211.81 | 1228.48 | 1283.02 | 31.76x |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `w1` | `log_loss` | `accuracy` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blood 0.0.26 (--release) | 25.82 | 26.62 | 27.97 | 38.80 | 12.18 | 32.49 | 7.93 | [29.01, 35.96] | 1.00x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+| C (clang 23.1.7, -O3) | 28.83 | 31.80 | 37.66 | 41.25 | 9.45 | 37.01 | 5.98 | [34.39, 39.64] | 1.35x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+| Python + NumPy | 85.72 | 99.80 | 116.80 | 123.24 | 23.44 | 115.02 | 20.00 | [106.26, 123.78] | 4.18x | 2.61303946021486 | 0.10032318097221404 | 0.9688 |
+| Python (CPython 3.11) | 993.91 | 1020.01 | 1093.44 | 1156.18 | 136.17 | 1098.96 | 80.43 | [1063.71, 1134.21] | 39.10x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
 
 Output values (all four implementations agree within `4.4e-16`; `scripts/compare.py` enforces `1e-12`):
 
@@ -154,7 +154,7 @@ Figure 5: maximum relative difference across the four implementations at each ep
 
 ![Per-epoch parity of the four implementations](figures/blood/logistic_regression_history_parity.png)
 
-Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples span `0.909x-1.025x` its median (39.63 ms), C's `0.917x-1.047x` (38.68 ms), NumPy's `0.716x-1.403x` (200.88 ms), and pure Python's `0.986x-1.164x` (1228.48 ms).
+Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples span `0.923x–1.796x` its median (`27.97 ms`), C's `0.766x–1.338x` (`37.66 ms`), NumPy's `0.734x–1.314x` (`116.80 ms`), and pure Python's `0.909x–1.123x` (`1093.44 ms`).
 
 ![Run-to-run timing distribution](figures/blood/runtime_logistic_regression.png)
 
@@ -162,19 +162,19 @@ Figures 1–3 and 6 are drawn by `scripts/plot_logistic_regression.py` with matp
 
 ## 8. Discussion
 
-- **Blood is 1.02x slower than C here** (39.63 ms vs 38.68 ms). The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains. This is a similar small gap to Report 2 (Blood 1.18x slower than C) and Report 1 (1.05x slower than C); C's `-O3` output remains the native ceiling, and Blood stays in the same order of magnitude.
-- **NumPy is 5.19x slower than C and 5.07x slower than Blood on this workload** (200.88 ms). Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate. With a much larger `N` this overhead would amortize; that is a hypothesis for a later experiment, not a claim made here.
-- **Pure Python is 31.8x slower than C** (1228.48 ms), and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The new history check strengthens this: at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5), though NumPy's vectorized summation differs from the Kahan/sequential sum at 38 epochs by one or two last-place units, and C and pure Python differ from Blood at five epochs.
-- **The first three benchmarks tell one story.** Report 1 (many small per-epoch loops) had NumPy 12.5x behind Blood; Report 2 (large one-shot reductions) had NumPy ahead of Blood and level with C; Report 3 (a medium-sized iterative loop with `exp`) puts NumPy 5.19x behind C and between Blood and pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all nine benchmarks.
+- **Blood has the lowest median this session (`27.97 ms`), ahead of C (`37.66 ms`, `1.35x`), but dispersion is wide.** Blood's samples span `0.923x–1.796x` its median (IQR `12.18 ms`) and C's `0.766x–1.338x` (IQR `9.45 ms`); the mean CIs (`[29.01, 35.96]` vs `[34.39, 39.64]`) overlap, so the safe statement is that Blood and C are in the same native performance class, not that Blood is reliably faster. The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains.
+- **NumPy is `4.18x` slower than the fastest median and `3.10x` slower than C** (`116.80 ms` vs `37.66 ms`). Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate.
+- **Pure Python is `39.10x` slower than the fastest median** (`1093.44 ms`), and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The history check shows at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5), though NumPy's vectorized summation differs from the Kahan/sequential sum at 38 epochs by one or two last-place units, and C and pure Python differ from Blood at five epochs.
+- **The first three benchmarks tell one story.** Report 1 (many small per-epoch loops) had NumPy `14.18x` behind the fastest median (Blood/C); Report 2 (large one-shot reductions) had NumPy nearly level with C and ahead of Blood; Report 3 (a medium-sized iterative loop with `exp`) puts NumPy `4.18x` behind the fastest median and ahead of pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all nine benchmarks.
 
 ## 9. Limitations
 
 - One Windows machine; results do not generalize to other hardware or operating systems.
-- Synthetic overlapping uniform clusters generated from two multiplicative linear congruential hashes, not a real classification dataset; no feature scaling or regularization is studied. The hash pair has a one-dimensional lattice structure modulo `2^32`; it is deterministic and sufficient for these broad overlapping clusters, but replacing it with the `hash32` mixer is tracked as future work (`LOG-04` in the backlog).
+- Synthetic overlapping uniform clusters generated from two multiplicative linear congruential hashes, not a real classification dataset; the separate [real-data study](real-data.md) exercises logistic regression on WDBC and Ionosphere, while this report remains a synthetic benchmark with no feature scaling or regularization. The hash pair has a one-dimensional lattice structure modulo `2^32`; it is deterministic and sufficient for these broad overlapping clusters, but replacing it with the `hash32` mixer is tracked as future work (`LOG-04` in the backlog).
 - Fixed hyperparameters (`epochs = 100`, `lr = 0.5`) chosen for stable convergence; no learning-rate sweep is reported. Separable data (not the benchmark data) would make the weights grow without bound, as usual for unregularized logistic regression.
-- Five runs without a separate warm-up; run-to-run variance is a few percent, with individual outliers visible in Figure 6.
+- Twenty timed runs after two warm-ups are reported with dispersion and 95% CI; run-to-run variance is still a few percent and small ordering differences remain noise.
 - History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.
-- Memory use and binary size are not measured yet.
+- Compile time, executable size, and peak RSS are reported in the [system analysis](system-analysis.md).
 
 ## 10. Reproducibility
 
@@ -186,7 +186,7 @@ blood test ml tests/integration --engine vm
 blood lint
 blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
-python scripts\compare.py logistic_regression --runs 5
+python scripts\compare.py logistic_regression --runs 20 --warmups 2
 python scripts\plot_logistic_regression.py
 # after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py

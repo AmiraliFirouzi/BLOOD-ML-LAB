@@ -28,8 +28,8 @@ def hash32(ii):
     return h2 ^ (h2 // np.int64(8192))
 
 
-def make_data():
-    ii = np.arange(N, dtype=np.int64)
+def make_data(n=N):
+    ii = np.arange(n, dtype=np.int64)
     z0 = 2.0 * (hash32(ii + np.int64(17)).astype(np.float64) / 4294967296.0) - 1.0
     z1 = 2.0 * (hash32(ii + np.int64(100020)).astype(np.float64) / 4294967296.0) - 1.0
     z2 = 2.0 * (hash32(ii + np.int64(200023)).astype(np.float64) / 4294967296.0) - 1.0
@@ -114,7 +114,9 @@ def fit_pca(x, components):
 
 
 def main():
-    x = make_data()
+    large = len(sys.argv) > 1 and sys.argv[1] == "--large"
+    n = 5_000_000 if large else N
+    x = make_data(n)
     if len(sys.argv) > 1 and sys.argv[1] == "--sweep":
         for k in range(1, DIMS + 1):
             m = fit_pca(x, k)
@@ -127,7 +129,7 @@ def main():
     cov = m["cov"]
     ev = m["eigenvectors"]
     print(
-        f"lang=numpy n={N} dims={DIMS} components={COMPONENTS} max_iter={MAX_ITER} "
+        f"lang=numpy n={n} dims={DIMS} components={COMPONENTS} max_iter={MAX_ITER} "
         f"tol={TOL!r} iterations={m['iterations']} total_variance={m['total']!r} "
         f"mean_0={float(mean[0])!r} mean_1={float(mean[1])!r} "
         f"mean_2={float(mean[2])!r} mean_3={float(mean[3])!r} "

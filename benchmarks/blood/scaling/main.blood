@@ -1,0 +1,123 @@
+/// Scaling study across input sizes (not part of the nine fixed-size benchmarks).
+/// Prints one `key=value` line per scenario with `fit_ns` for the timed region only.
+/// k-NN: n_train in {1000, 4000, 16000, 64000, 256000, 512000}, 200 fixed queries, k=5.
+/// k-means: n in {12000, 48000, 192000, 768000, 3072000}, d=2, k=6, seed=7.
+/// PCA: n in {25000, 100000, 400000, 1600000, 6400000} at d=4, plus d in {4,16,64,256}
+/// at n=10000; two components, max_iter=500, tol=1e-10.
+namespace bench.scaling
+
+const KNN_QUERY_START: u64 = 9000000
+const KNN_N_QUERY: u64 = 200
+const KNN_K: u64 = 5
+const KMEANS_DIMS: u64 = 2
+const KMEANS_K: u64 = 6
+const KMEANS_MAX_ITER: u64 = 50
+const KMEANS_SEED: u64 = 7
+const PCA_COMPONENTS: u64 = 2
+const PCA_MAX_ITER: u64 = 500
+const PCA_TOL: f64 = 1e-10
+const PCA_D_SIZE_N: u64 = 10000
+
+fn hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+fn make_knn_points(start: u64, n: u64) -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let label = i % 2 == 0
+        let u1 = hash32(i).to_f64() / 4294967296.0
+        let u2 = hash32(i + 100003).to_f64() / 4294967296.0
+        let c: f64 = if label { 0.75 } else { -0.75 }
+        pts.push(ml.Sample {
+            x1: c + 1.4 * (2.0 * u1 - 1.0),
+            x2: c + 1.4 * (2.0 * u2 - 1.0),
+            label,
+        })
+    }
+    pts
+}
+
+fn make_kmeans_data(n: u64) -> Vec<f64> {
+    let data = Vec.with_capacity<f64>(n * KMEANS_DIMS)
+    for i in 0..n {
+        let c = i % KMEANS_K
+        let cx = (c % 3).to_f64() * 8.0
+        let cy = (c / 3).to_f64() * 8.0
+        let u1 = hash32(i).to_f64() / 4294967296.0
+        let u2 = hash32(i + 100003).to_f64() / 4294967296.0
+        data.push(cx + 4.0 * (2.0 * u1 - 1.0))
+        data.push(cy + 4.0 * (2.0 * u2 - 1.0))
+    }
+    data
+}
+
+fn make_pca_data(n: u64, dims: u64) -> Vec<f64> {
+    let inv_sqrt = 1.0 / std.f64.sqrt(dims.to_f64())
+    let data = Vec.with_capacity<f64>(n * dims)
+    for i in 0..n {
+        let z0 = 2.0 * (hash32(i + 17).to_f64() / 4294967296.0) - 1.0
+        let z1 = 2.0 * (hash32(i + 100020).to_f64() / 4294967296.0) - 1.0
+        for j in 0..dims {
+            let e = 2.0 * (hash32(i + (j + 1) * 100003 + 37).to_f64() / 4294967296.0) - 1.0
+            let v: f64 = if j % 2 == 0 { inv_sqrt } else { -inv_sqrt }
+            data.push(3.0 * inv_sqrt * z0 + 2.0 * v * z1 + 0.5 * e)
+        }
+    }
+    data
+}
+
+fn run_knn() needs { std.sys.Stdio } fails { std.sys.IoError, ml.KnnError } {
+    let queries = make_knn_points(KNN_QUERY_START, KNN_N_QUERY)
+    let sizes = [1000u64, 4000, 16000, 64000, 256000, 512000]
+    for n in sizes {
+        let train = make_knn_points(0, n)
+        let t0 = std.perf.now_ns()
+        let preds = ml.predict_all(train, queries, KNN_K)?
+        let t1 = std.perf.now_ns()
+        let predicted_true: u64 = 0
+        let correct: u64 = 0
+        for i in 0..preds.len() {
+            if preds[i] { predicted_true += 1 }
+            if preds[i] == queries[i].label { correct += 1 }
+        }
+        let accuracy = correct.to_f64() / KNN_N_QUERY.to_f64()
+        std.sys.Stdio.write_out("lang=blood algo=knn n_train=$n n_query=$KNN_N_QUERY k=$KNN_K accuracy=$accuracy predicted_true=$predicted_true fit_ns=${t1 - t0}\n")?
+    }
+}
+
+fn run_kmeans() needs { std.sys.Stdio } fails { std.sys.IoError, ml.KMeansError } {
+    let sizes = [12000u64, 48000, 192000, 768000, 3072000]
+    for n in sizes {
+        let data = make_kmeans_data(n)
+        let t0 = std.perf.now_ns()
+        let m = ml.fit_kmeans(data, KMEANS_DIMS, KMEANS_K, KMEANS_MAX_ITER, KMEANS_SEED)?
+        let t1 = std.perf.now_ns()
+        std.sys.Stdio.write_out("lang=blood algo=kmeans n=$n dims=$KMEANS_DIMS k=$KMEANS_K iterations=${m.iterations} inertia=${m.inertia} fit_ns=${t1 - t0}\n")?
+    }
+}
+
+fn run_pca_one(tag: str, n: u64, dims: u64) needs { std.sys.Stdio } fails { std.sys.IoError, ml.PcaError } {
+    let data = make_pca_data(n, dims)
+    let t0 = std.perf.now_ns()
+    let m = ml.fit_pca(data, dims, PCA_COMPONENTS, PCA_MAX_ITER, PCA_TOL)?
+    let t1 = std.perf.now_ns()
+    std.sys.Stdio.write_out("lang=blood algo=$tag n=$n dims=$dims components=$PCA_COMPONENTS iterations=${m.iterations} total_variance=${m.total_variance} ratio_0=${m.explained_variance_ratio[0]} fit_ns=${t1 - t0}\n")?
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, ml.KnnError, ml.KMeansError, ml.PcaError } {
+    run_knn()?
+    run_kmeans()?
+    let pca_ns = [25000u64, 100000, 400000, 1600000, 6400000]
+    for n in pca_ns {
+        run_pca_one("pca_n", n, 4)?
+    }
+    let pca_ds = [4u64, 16, 64, 256]
+    for dims in pca_ds {
+        run_pca_one("pca_d", PCA_D_SIZE_N, dims)?
+    }
+}

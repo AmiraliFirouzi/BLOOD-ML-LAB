@@ -1,6 +1,6 @@
 # Report 8: Principal Component Analysis with Power Iteration
 
-**Date:** 2026-12-29 · **Algorithm:** PCA via population covariance, deterministic power iteration, orthogonalization, and Hotelling deflation · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-30 · **Algorithm:** PCA via population covariance, deterministic power iteration, orthogonalization, and Hotelling deflation · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -96,7 +96,7 @@ All 143 project tests pass natively and on the VM engine; `blood lint` reports 0
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, covariance convention, deterministic initialization, deflation, sign rule, and tolerance in every language; only the fit is timed; release builds; five runs.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, covariance convention, deterministic initialization, deflation, sign rule, and tolerance in every language; only the fit is timed; release builds; 20 timed runs after 2 untimed warm-ups in one unified session.
 
 - `100,000` points in `d = 4` dimensions. Four independent uniform `[-1, 1]` streams come from the integer mixer `hash32(i + offset)` (`offsets = 17, 100020, 200023, 300026`; `hash32` is the same mixer as previous reports), scaled by `[3, 2, 1, 0.5]`, and mixed by the orthogonal Hadamard matrix `Q = H/2`, where `H` has entries `±1`:
   `x0 = 0.5(w0+w1+w2+w3)`, `x1 = 0.5(w0-w1+w2-w3)`, `x2 = 0.5(w0+w1-w2-w3)`, `x3 = 0.5(w0-w1-w2+w3)`.
@@ -107,7 +107,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, covarianc
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-29 |
+| Date | 2026-12-30 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
@@ -117,14 +117,14 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, covarianc
 
 ## 6. Results
 
-Timing (5 runs per implementation):
+Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
 
-| Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown | `iterations` | `eigenvalue_0` | `eigenvalue_1` | `explained_ratio_0` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (`--release`) | 2.25 | 2.75 | 2.87 | 1.83x | 58 | `3.0057431409468673` | `1.335850358640677` | `0.631560531013613` |
-| C (clang 23.1.7, `-O3`) | 1.28 | 1.50 | 1.56 | 1.00x | 58 | `3.0057431409468673` | `1.335850358640677` | `0.631560531013613` |
-| Python + NumPy | 3.96 | 5.24 | 5.32 | 3.48x | 58 | `3.005743140946868` | `1.3358503586406771` | `0.6315605310136131` |
-| Python (CPython 3.11) | 483.63 | 495.05 | 494.62 | 329.13x | 58 | `3.0057431409468673` | `1.335850358640677` | `0.631560531013613` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `iterations` | `eigenvalue_0` | `eigenvalue_1` | `explained_ratio_0` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blood 0.0.26 (--release) | 2.99 | 3.13 | 3.27 | 3.49 | 0.36 | 3.63 | 0.93 | [3.22, 4.04] | 1.82x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
+| C (clang 23.1.7, -O3) | 1.53 | 1.61 | 1.80 | 2.23 | 0.62 | 1.97 | 0.46 | [1.77, 2.17] | 1.00x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
+| Python + NumPy | 4.09 | 4.45 | 4.83 | 5.37 | 0.92 | 5.04 | 0.78 | [4.70, 5.38] | 2.69x | 58 | 3.005743140946868 | 1.3358503586406771 | 0.6315605310136131 |
+| Python (CPython 3.11) | 474.68 | 523.82 | 543.21 | 637.00 | 113.18 | 598.40 | 115.56 | [547.76, 649.05] | 302.49x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
 
 Output values: all 28 fields agree across the four implementations within `1e-12` (observed maximum spread `8.88e-16` in `cov_11`); the two eigenvectors are unit length and orthogonal to `1e-12`:
 
@@ -151,7 +151,19 @@ The untimed component sweep agrees across languages (maximum cumulative-ratio sp
 | 3 | `0.9824903754407922` |
 | 4 | `1.0` |
 
-**Run-to-run variance.** Blood's five samples ranged from `2.25` to `3.92 ms` around `2.75 ms`; C's from `1.28` to `2.16 ms` around `1.50 ms`; NumPy's from `3.96` to `7.01 ms` around `5.24 ms`; pure Python's from `483.63` to `505.26 ms` around `495.05 ms` (Figure 5). The native fit region is 1.5–2.8 ms, so dispersion is proportionally large (each normalized range is shown in the figure caption). The robust observations are the order-of-magnitude separation from pure Python and the exact parity of the fitted eigensystem.
+**Run-to-run variance.** Twenty timed runs after two warm-ups in the unified session: Blood median `3.27 ms` (IQR `0.36`, mean CI `[3.22, 4.04]`, samples `0.912x–2.032x` its median), C `1.80 ms` (IQR `0.62`, CI `[1.77, 2.17]`, `0.853x–1.721x`), NumPy `4.83 ms` (IQR `0.92`, `0.846x–1.400x`), and pure Python `543.21 ms` (IQR `113.18`, `0.874x–1.757x`; Figure 5). The native fit region is only 1.8–3.3 ms, so relative dispersion is large; the 5M-point large-input section below brings the native fits to 60–158 ms, while the exact parity of the fitted eigensystem and the order-of-magnitude separation from pure Python remain robust.
+
+## Large-Input Precision Run
+
+The standard 100k x 4 PCA fit takes only 1-3 ms in native code. A supplementary 20-run / 2-warm-up run uses 5,000,000 x 4 points (`--large`) for Blood, C, and NumPy so the native fits are in the 50-200 ms range. Pure Python is omitted from this large track because its standard-size fit is already ~0.5 s. All 28 parity fields (iterations, moments, covariance, eigenvalues/eigenvectors, ratios) agree within the `1e-12` gate.
+
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `iterations` | `eigenvalue_0` | `eigenvalue_1` | `explained_ratio_0` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blood 0.0.26 (--release) | 152.72 | 155.20 | 157.69 | 159.23 | 4.03 | 157.73 | 3.23 | [156.31, 159.15] | 2.64x | 58 | 3.001453798028157 | 1.333905774273242 | 0.6315983553217634 |
+| C (clang 23.1.7, -O3) | 56.30 | 58.67 | 59.70 | 61.01 | 2.34 | 59.74 | 2.09 | [58.82, 60.65] | 1.00x | 58 | 3.001453798028157 | 1.333905774273242 | 0.6315983553217634 |
+| Python + NumPy | 151.63 | 157.39 | 162.30 | 167.58 | 10.19 | 165.15 | 13.25 | [159.35, 170.96] | 2.72x | 58 | 3.001453798028158 | 1.3339057742732432 | 0.6315983553217641 |
+
+Medians: Blood `157.69 ms` (IQR `4.03`, 95% CI `[156.31, 159.15]`), C `59.70 ms` (IQR `2.34`, 95% CI `[58.82, 60.65]`), NumPy `162.30 ms` (IQR `10.19`). Blood/C = `2.64x`, NumPy/C = `2.72x`. All 28 parity fields (iterations, moments, covariance, eigenvalues, ratios, and eigenvectors) pass the `1e-12` absolute/relative gate on every one of the 20 runs.
 
 ## 7. Figures
 
@@ -171,7 +183,7 @@ Figure 4: cumulative explained variance for `components = 1..4` across the four 
 
 ![Component sweep for all implementations](figures/blood/pca_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood spans `0.818x–1.424x` its median, C `0.848x–1.436x`, NumPy `0.756x–1.338x`, and pure Python `0.977x–1.021x`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood spans `0.912x–2.032x` its median, C `0.853x–1.721x`, NumPy `0.846x–1.400x`, and pure Python `0.874x–1.757x`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_pca.png)
 
@@ -179,8 +191,8 @@ Figures 1–3 are drawn by `scripts/plot_pca.py` with matplotlib 3.11.2; Figures
 
 ## 8. Discussion
 
-- **C is fastest at 1.50 ms; Blood follows at 2.75 ms (1.83x slower).** Both fit in two Kahan covariance passes and about 58 power-iteration steps. The C baseline uses fixed-size stack arrays, while Blood's generic `Vec` indexing and bounds checks are visible at this millisecond scale; run-to-run dispersion is large enough that the ratio should be read as an implementation observation, not a language ranking.
-- **NumPy is 3.48x slower than C (5.24 ms) and pure Python 329x slower (495.05 ms).** The NumPy baseline vectorizes the covariance product but still runs the per-component power loop in Python/NumPy dispatch; the pure Python baseline performs the `100,000 × 10` upper-triangle Kahan updates in the interpreter, which dominates its ~0.5 s fit.
+- **C is fastest (`1.80 ms`); Blood follows at `3.27 ms` (`1.82x` slower).** The gap is not merely bounds checks: the [system analysis](system-analysis.md) shows that Blood runs a full finiteness scan and a column-wise constant-column scan before the Kahan mean and covariance passes (four passes of data work versus two in C/Rust), plus per-iteration overflow checks; at 5M points the Blood/C ratio is `2.64x` (`157.69` vs `59.70 ms`) with much tighter relative dispersion. The [Rust comparison](rust-comparison.md) is also informative: safe Rust took `2.81 ms` vs C `1.66 ms` and Blood `3.78 ms` in the paired run, so Rust's default bounds checks still cost on this small-d loop but are not the whole Blood gap.
+- **NumPy is `2.69x` slower than C (`4.83 ms`) and pure Python `302.49x` slower (`543.21 ms`).** The NumPy baseline vectorizes the covariance product but still runs the per-component power loop in Python/NumPy dispatch; the pure Python baseline performs the `100,000 × 10` upper-triangle Kahan updates in the interpreter, which dominates its ~0.54 s fit.
 - **The power iteration is deterministic and accurate.** All four languages take the same 58 total steps (with `max_iter = 500` and `tol = 1e-12`), recover the same top eigenspace to within `1e-12`, and agree on component ordering, signs, and cumulative variance. Hotelling deflation plus re-orthogonalization keeps the second eigenvector orthogonal to the first.
 - **The synthetic benchmark has an analytic reference.** The Hadamard mixing of four independent uniform streams yields the exact covariance `(1/3) Q diag(9, 4, 1, 0.25) Q^T` with orthogonal `Q = H/2`; the observed eigenvalues `3.0057` and `1.3359` bracket the expected `3` and `1.3333`, and the observed total variance `4.759` is close to `4.75`. The cumulative ratios match the expected `63.2%, 91.2%, 98.2%, 100%`.
 - **PCA is sensitive to the covariance convention and to scaling.** This implementation uses population covariance `1/n` (matching Bishop 2006 eq. 12.3), centers features, and does not standardize them; scaling units changes the principal directions. Eigenvectors are defined up to sign except for the deterministic canonical rule used here, and repeated eigenvalues make the individual directions non-unique.
@@ -190,8 +202,8 @@ Figures 1–3 are drawn by `scripts/plot_pca.py` with matplotlib 3.11.2; Figures
 - Only dense covariance PCA with power iteration and Hotelling deflation is implemented; SVD-based PCA, QR/Jacobi eigensolvers, incremental/streaming PCA, probabilistic PCA/EM, kernel PCA, sparse PCA, whitening, and correlation-matrix scaling are not implemented.
 - Requesting more components than the numerical positive rank of the covariance fails with `Degenerate` when the residual/eigenvalue is at or below `total_variance * tol` (or `NoConvergence` if `max_iter` is exhausted first) rather than returning arbitrary zero-eigenvalue directions; the covariance `d × d` matrix is stored densely, so very high-dimensional data are not addressed.
 - Power iteration converges slowly when the top two eigenvalues are close; `max_iter` and `tol` are fixed at 500 and `1e-12` for the benchmark, with no adaptive restart or acceleration.
-- The benchmark uses one synthetic 4D uniform-Hadamard dataset; no real high-dimensional dataset, missing values, or feature scaling is studied. One Windows machine, five runs without separate warm-up, and short native timings with visible dispersion (Figure 5).
-- Memory use, binary size, and cross-platform timings are not measured yet. Deferred work and known limitations across all steps are tracked in [`docs/BACKLOG.md`](../BACKLOG.md).
+- The main benchmark uses one synthetic 4D uniform-Hadamard dataset; the large-input section adds 5M x 4, the [scaling study](scaling.md) adds `n` and `d` sweeps, and the [real-data study](real-data.md) standardizes and projects two 30+/34-feature tabular datasets. Missing values and other real-data preprocessing are not studied. One Windows machine; 20 timed runs after 2 warm-ups are reported with dispersion and 95% CI (Figure 5).
+- Compile time, binary size, peak RSS, and Rust/safe-codegen comparisons are in the [system analysis](system-analysis.md), [Rust comparison](rust-comparison.md), and [peak track](peak-track.md); cross-platform timings remain future work. Deferred work and known limitations across all steps are tracked in [`docs/BACKLOG.md`](../BACKLOG.md).
 
 ## 10. Reproducibility
 
@@ -203,7 +215,7 @@ blood test ml tests/integration
 blood test ml tests/integration --engine vm
 blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
-python scripts\compare.py pca --runs 5
+python scripts\compare.py pca --runs 20 --warmups 2
 python scripts\plot_pca.py
 # after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
