@@ -51,6 +51,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from compare import values_agree
+
 ROOT = Path(__file__).resolve().parent.parent
 TMP = ROOT / "results/tmp"
 CHART_DIR = TMP / "chart_data"
@@ -79,6 +81,13 @@ def commands(name):
 def run_lines(cmd, flag):
     proc = subprocess.run(cmd + [flag], cwd=ROOT, capture_output=True, text=True, check=True)
     return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+
+def parse_number(text, context):
+    value = float(text)
+    if not math.isfinite(value):
+        raise SystemExit(f"{context}: non-finite numeric value {text!r}")
+    return value
 
 
 def lang_from_label(label):
@@ -145,7 +154,7 @@ def collect_history(name):
             parts = row.split(",")
             if len(parts) != 2:
                 raise SystemExit(f"{name}/{lang}: bad history row {row!r}")
-            parsed.append((int(parts[0]), float(parts[1])))
+            parsed.append((int(parts[0]), parse_number(parts[1], f"{name}/{lang}")))
         if [e for e, _ in parsed] != list(range(epochs + 1)):
             raise SystemExit(f"{name}/{lang}: expected epochs 0..{epochs}, got {len(parsed)} rows")
         histories[lang] = [loss for _, loss in parsed]
@@ -209,7 +218,7 @@ def collect_kmeans_history():
             parts = row.split(",")
             if len(parts) != 2:
                 raise SystemExit(f"{name}/{lang}: bad history row {row!r}")
-            parsed.append((int(parts[0]), float(parts[1])))
+            parsed.append((int(parts[0]), parse_number(parts[1], f"{name}/{lang}")))
         if [e for e, _ in parsed] != list(range(1, len(parsed) + 1)):
             raise SystemExit(f"{name}/{lang}: expected iterations 1..T, got {len(parsed)} rows")
         histories[lang] = [loss for _, loss in parsed]
@@ -279,7 +288,7 @@ def collect_sweep():
             parts = row.split(",")
             if len(parts) != 3:
                 raise SystemExit(f"{name}/{lang}: bad sweep row {row!r}")
-            parsed.append((int(parts[0]), float(parts[1]), int(parts[2])))
+            parsed.append((int(parts[0]), parse_number(parts[1], f"{name}/{lang}"), int(parts[2])))
         expected_ks = list(range(1, K_MAX + 1, 2))
         if [k for k, _, _ in parsed] != expected_ks:
             raise SystemExit(f"{name}/{lang}: expected k={expected_ks}, got {[k for k, _, _ in parsed]}")
@@ -292,8 +301,8 @@ def collect_sweep():
         if len(set(preds)) != 1:
             raise SystemExit(f"{name}: predicted_true differs at k={rows['blood'][i][0]}: {preds}")
         max_acc_spread = max(max_acc_spread, max(accs) - min(accs))
-    if max_acc_spread > 1e-12:
-        raise SystemExit(f"{name}: accuracy differs across languages by {max_acc_spread:.3g}")
+        if not values_agree(accs):
+            raise SystemExit(f"{name}: accuracy differs across languages by {max_acc_spread:.3g}")
 
     for lang in LANGS:
         lines = "\n".join(f"{k},{acc!r}" for k, acc, _ in rows[lang]) + "\n"
@@ -321,7 +330,8 @@ def collect_decision_tree_sweep():
             parts = row.split(",")
             if len(parts) != 5:
                 raise SystemExit(f"{name}/{lang}: bad sweep row {row!r}")
-            parsed.append((int(parts[0]), float(parts[1]), float(parts[2]), int(parts[3]), int(parts[4])))
+            parsed.append((int(parts[0]), parse_number(parts[1], f"{name}/{lang}"),
+                           parse_number(parts[2], f"{name}/{lang}"), int(parts[3]), int(parts[4])))
         expected_depths = list(range(1, 11))
         if [p[0] for p in parsed] != expected_depths:
             raise SystemExit(f"{name}/{lang}: expected depths {expected_depths}, got {[p[0] for p in parsed]}")
@@ -334,7 +344,7 @@ def collect_decision_tree_sweep():
         test_accs = [rows[lang][i][2] for lang in LANGS]
         train_spread = max(train_accs) - min(train_accs)
         test_spread = max(test_accs) - min(test_accs)
-        if train_spread > 1e-12 or test_spread > 1e-12:
+        if not values_agree(train_accs) or not values_agree(test_accs):
             raise SystemExit(f"{name}: accuracy spread at depth {rows['blood'][i][0]}: {train_spread:.3g}, {test_spread:.3g}")
         max_train_spread = max(max_train_spread, train_spread)
         max_test_spread = max(max_test_spread, test_spread)
@@ -379,8 +389,10 @@ def collect_naive_bayes_sweep():
             parts = row.split(",")
             if len(parts) != 5:
                 raise SystemExit(f"{name}/{lang}: bad sweep row {row!r}")
-            parsed.append((float(parts[0]), float(parts[1]), float(parts[2]),
-                           float(parts[3]), int(parts[4])))
+            parsed.append((parse_number(parts[0], f"{name}/{lang}"),
+                           parse_number(parts[1], f"{name}/{lang}"),
+                           parse_number(parts[2], f"{name}/{lang}"),
+                           parse_number(parts[3], f"{name}/{lang}"), int(parts[4])))
         if [p[0] for p in parsed] != expected_floors:
             raise SystemExit(f"{name}/{lang}: expected floors {expected_floors}, got {[p[0] for p in parsed]}")
         rows[lang] = parsed
@@ -392,7 +404,7 @@ def collect_naive_bayes_sweep():
         for col, label in ((1, "train_accuracy"), (2, "test_accuracy"), (3, "test_log_loss")):
             vals = [rows[lang][i][col] for lang in LANGS]
             spread = max(vals) - min(vals)
-            if spread > 1e-12:
+            if not values_agree(vals):
                 raise SystemExit(
                     f"{name}: {label} spread at floor {expected_floors[i]}: {spread:.3g}"
                 )
@@ -441,7 +453,7 @@ def collect_pca_sweep():
             parts = row.split(",")
             if len(parts) != 2:
                 raise SystemExit(f"{name}/{lang}: bad sweep row {row!r}")
-            parsed.append((int(parts[0]), float(parts[1])))
+            parsed.append((int(parts[0]), parse_number(parts[1], f"{name}/{lang}")))
         expected_components = [1, 2, 3, 4]
         if [p[0] for p in parsed] != expected_components:
             raise SystemExit(f"{name}/{lang}: expected components {expected_components}, got {[p[0] for p in parsed]}")
@@ -450,7 +462,7 @@ def collect_pca_sweep():
     for i in range(len(rows["blood"])):
         vals = [rows[lang][i][1] for lang in LANGS]
         spread = max(vals) - min(vals)
-        if spread > 1e-12:
+        if not values_agree(vals):
             raise SystemExit(f"{name}: cumulative ratio spread at components {i + 1}: {spread:.3g}")
         max_spread = max(max_spread, spread)
     for lang in LANGS:

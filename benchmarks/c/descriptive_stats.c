@@ -83,7 +83,7 @@ static double correlation(const double *a, const double *b, size_t n) {
         cyy = (t_yy - syy) - term_yy;
         syy = t_yy;
     }
-    return sxy / sqrt(sxx * syy);
+    return sxy / (sqrt(sxx) * sqrt(syy));
 }
 
 static double mse(const double *p, const double *y, size_t n) {

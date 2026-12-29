@@ -75,7 +75,7 @@ def correlation(a, b):
         t = syy + term
         cyy = (t - syy) - term
         syy = t
-    return sxy / math.sqrt(sxx * syy)
+    return sxy / (math.sqrt(sxx) * math.sqrt(syy))
 
 
 def mse(predictions, targets):

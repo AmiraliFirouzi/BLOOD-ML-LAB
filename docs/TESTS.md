@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 88 | `blood test ml tests/integration --tag unit` | all pass |
+| Unit (`unit`) | 92 | `blood test ml tests/integration --tag unit` | all pass |
 | Comprehensive (`comprehensive`) | 39 | `blood test ml tests/integration --tag comprehensive` | all pass |
 | Integration (`integration`) | 9 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 136 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 136 of 136 in both modes; `blood lint` reports 0 findings |
+| Total | 140 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 140 of 140 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -83,11 +83,12 @@ Unit and comprehensive test file: `ml/logistic_regression_tests.blood`
 | LG-U2 | `sigmoid is stable for large inputs and refuses non-finite values` | unit | `sigmoid(±1000)` is exactly `1.0` and `0.0`, `sigmoid(-40)` is positive and below `1e-16`, and `±∞`/`NaN` return `LogisticError.NotFinite`. |
 | LG-U3 | `batch gradient matches hand computation at the zero model` | unit | On two samples with the zero model, the gradient is exactly `(-0.25, 0.5, 0.0)`. |
 | LG-U4 | `batch gradient matches hand computation at a non-zero model` | unit | On four samples with `w1 = 0.5, w2 = -0.25, b = 0.1`, the gradient is `(-0.30757406737828125, -0.10334560527066747, 0.03935354861390661)`. |
-| LG-U5 | `probability, log loss and accuracy match hand computation` | unit | Probabilities `0.6456563062257954`, `0.46257015465625045`, `0.5866175789173301`, threshold predictions, `log_loss = 0.5531960503709317` and `accuracy = 1.0` on four hand-computed samples. |
+| LG-U5 | `probability, log loss and accuracy match hand computation` | unit | Probabilities `0.6456563062257954`, `0.46257015465625045`, `0.5866175789173301`, logit-sign predictions, `log_loss = 0.5531960503709317` and `accuracy = 1.0` on four hand-computed samples. |
 | LG-U6 | `the 0.5 threshold classifies a tie as positive` | unit | A zero model on `(0, 0)` gives probability exactly `0.5`, predicts true, and scores 1.0 / 0.0 against true / false labels. |
 | LG-U7 | `empty data is refused` | unit | `batch_gradient`, fit, `log_loss` and `accuracy` return `LogisticError.Empty` on empty input. |
 | LG-U8 | `logistic bad options are refused` | unit | Fit returns `LogisticError.BadOption` for `epochs = 0`, zero rate, negative rate and `NaN` rate. |
 | LG-U9 | `logistic non-finite inputs or results are refused` | unit | `NaN` samples, overflowing scores and overflowing updates return `LogisticError.NotFinite` instead of a value. |
+| LG-U10 | `large-logit loss keeps its tail and predict uses the logit sign` | unit | Logit `±100` gives matching-label loss positive and below `1e-40` and opposite-label loss `100.0`; at `b = -1e-17`, `0`, `+1e-17`, probability is `0.5` while `predict` is `false`, `true`, `true`. |
 | LG-C1 | `batch gradient matches central finite differences of log loss` | comprehensive | On 12 deterministic samples the analytic gradient matches the central difference `(L(θ+h) − L(θ−h)) / 2h` with `h = 1e-5` in all three components within `1e-6`; gradient `w1 = 0.03872425235684429` and loss `0.6617269328787071` are pinned to `1e-12`. |
 | LG-C2 | `gradient descent converges on linearly separable data` | comprehensive | On 80 points in two clean clusters, 300 epochs (rate `0.5`) reach accuracy `1.0`, loss `0.0025759088843933142`, `w1 = 2.562839212805907`, `w2 = 2.562530783016317`, `b = 0.005528040892714558` (tolerance `1e-6`); zero-model loss is `ln 2`. |
 | LG-C3 | `gradient descent cannot fit XOR` | comprehensive | On a five-point non-separable XOR set (one corner duplicated), 1000 epochs reach only accuracy `0.4` and loss `0.6490719764115097` (tolerance `1e-6`); the loss stays between `0.6` and `0.7`. |
@@ -188,8 +189,10 @@ Unit and comprehensive test file: `ml/naive_bayes_tests.blood`
 | NB-U6 | `fit refuses empty data, bad options, one class and non-finite features` | unit | `fit_naive_bayes` returns `Empty` on empty input, `BadOption` for zero/negative/NaN/infinite floor, `OneClass` when only one label is present, `NotFinite` for NaN/`±inf` features, and `Overflow` for overflowing sums and squared deviations. |
 | NB-U7 | `evaluation refuses invalid input and overflowing log densities` | unit | `accuracy` and `log_loss` return `Empty` on empty input; `predict`/`probability`/`accuracy`/`log_loss` return `NotFinite` for NaN or infinite samples and `Overflow` when a far query overflows a `1e-300` variance floor. |
 | NB-U8 | `separated clusters are classified perfectly with small log loss` | unit | Four copies each of `(-2,-2)` and `(2,2)` with floor `1.0` give accuracy `1.0` and log loss between `0` and `1e-5`. |
-| NB-U9 | `accuracy and log loss agree with direct probabilities` | unit | On 50 deterministic queries, `predict` equals `probability >= 0.5`, and `accuracy` and `log_loss` match direct probability-based sums within `1e-12`/`1e-15`. |
+| NB-U9 | `accuracy and log loss agree with direct probabilities` | unit | On 50 deterministic queries, `predict` matches `probability >= 0.5` whenever the probability is not exactly `0.5`, and `accuracy` and `log_loss` match direct probability-based sums within `1e-12`/`1e-15`. |
 | NB-U10 | `non-exact constant features are clamped to the variance floor` | unit | Classes with repeated `0.1`/`0.2` coordinates return variances exactly equal to the floor for floors `1e-100`, `1e-6`, and `2.0`; a mixed constant/varying feature clamps only the constant feature to `1e-6` and leaves the varying variance at `1.0`. |
+| NB-U11 | `log_loss avoids cancellation at extreme finite log joints` | unit | With identical classes (`prior = 0.5`, unit variances) and sample `(1e154, 1e154)`, both finite log joints are about `-1e308`; `log_loss` returns `ln 2` within `1e-12` for either label and their average. |
+| NB-U12 | `predict uses the log-score sign when probability rounds to 0.5` | unit | A manually constructed two-class model with finite log scores differing by one ulp has `probability == 0.5` but `predict == false`. |
 | NB-C1 | `reference Gaussian dataset matches fitted parameters and holdout metrics` | comprehensive | On 400 train / 100 holdout deterministic points, class counts `200`/`200`, priors `0.5`, eight means/variances, train accuracy `0.865`, holdout accuracy `0.88`, log losses `0.3193337484897338`/`0.26349859514059665`, holdout positives `54`, and proximity to Bayes accuracy `0.8710504823538303` are checked. |
 | NB-C2 | `variance floors preserve the symmetric boundary and increase log loss` | comprehensive | Floors `1e-6`, `2.0`, and `8.0` keep holdout accuracy `0.88` and the same predictions while holdout log loss rises through `0.26349859514059665`, `0.2761158243381587`, and `0.48849347248935915`; variances equal the floor when it dominates. |
 | NB-C3 | `training order does not change predictions or metrics` | comprehensive | Reversing 200 training points preserves all fitted means/variances within `1e-12`, all holdout predictions, accuracy, and log loss within `1e-12`. |
@@ -248,6 +251,7 @@ Unit and comprehensive test file: `ml/mlp_tests.blood`
 | MLP-U9 | `MLP non-finite inputs and overflowing evaluations are refused` | unit | NaN/infinite samples return `NotFinite` across fit, gradient, probability, predict, loss and accuracy; a constructed `w1x1 = 2` model on `x1 = 1e308` returns `Overflow` in probability, predict, loss, accuracy and gradient. |
 | MLP-U10 | `overflowing MLP updates are reported instead of returning a model` | unit | `fit_mlp` with `x = 100`, four hidden units, `lr = 1e308`, and two epochs returns `MlpError.Overflow` instead of a non-finite model. |
 | MLP-U11 | `init_mlp wraps large seeds modulo 2^32 without overflow` | unit | Seeds `10000`, `10000 + 2^32`, and `u64::MAX` initialize without trapping; `10000` and `10000 + 2^32` produce identical weights, pinned values match the modulo-`2^32` reference, and `fit_mlp(..., seed = 10000)` succeeds. |
+| MLP-U12 | `predict uses the logit sign when probability rounds to 0.5` | unit | At output biases `-1e-17`, `0`, `+1e-17`, the network probability is `0.5` while `predict` is `false`, `true`, `true`. |
 | MLP-C1 | `MLP gradient matches central finite differences of log loss` | comprehensive | On eight deterministic points with a two-hidden-unit model, all nine analytic gradient components match central differences (`h = 1e-5`) within `1e-6` and pinned analytic gradients within `1e-12`; loss is `0.6840013682575068`. |
 | MLP-C2 | `XOR-like four-cluster data trains monotonically and generalizes` | comprehensive | On 80 training / 50 holdout points, 200 full-batch epochs (`lr = 2`, four hidden units) decrease loss monotonically from `0.6936938764313485` to `0.1621330670919284`, reach accuracy `1.0` on both slices, holdout loss `0.15094336331946112`, 25 positive predictions, and match pinned weights/`fit_mlp` output. |
 | MLP-C3 | `duplicating every training row leaves gradient and fitted model unchanged` | comprehensive | Duplicating each of five points leaves all nine gradient components within `1e-15`, fitted parameters after 50 epochs within `1e-12`, and loss `0.6710403509448748` unchanged. |
@@ -257,7 +261,7 @@ Integration test file: `tests/integration/mlp_pipeline_tests.blood`
 
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
-| MLP-I1 | `MLP pipeline: train on four clusters and evaluate on the held-out slice` | integration | On 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` returns pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, 50 predicted positives, and `predict` agrees with `probability >= 0.5` on every holdout point. |
+| MLP-I1 | `MLP pipeline: train on four clusters and evaluate on the held-out slice` | integration | On 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` returns pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, and 50 predicted positives. |
 
 ## How to register a new test
 

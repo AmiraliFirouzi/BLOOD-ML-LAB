@@ -220,6 +220,23 @@ test "one epoch of fit_mlp equals one simultaneous gradient step" {
 }
 
 @tag("unit")
+test "predict uses the logit sign when probability rounds to 0.5" {
+    let sample = Sample { x1: 0.0, x2: 0.0, label: false }
+    let tiny_neg = Mlp {
+        hidden: 1, w1x1: [0.0], w1x2: [0.0], b1: [0.0], w2: [0.0], b2: -1e-17,
+    }
+    let zero = Mlp {
+        hidden: 1, w1x1: [0.0], w1x2: [0.0], b1: [0.0], w2: [0.0], b2: 0.0,
+    }
+    let tiny_pos = Mlp {
+        hidden: 1, w1x1: [0.0], w1x2: [0.0], b1: [0.0], w2: [0.0], b2: 1e-17,
+    }
+    assert tiny_neg.probability(sample)? == 0.5 && tiny_neg.predict(sample)? == false
+    assert zero.probability(sample)? == 0.5 && zero.predict(sample)? == true
+    assert tiny_pos.probability(sample)? == 0.5 && tiny_pos.predict(sample)? == true
+}
+
+@tag("unit")
 test "softplus loss stays finite and nonnegative for large logits" {
     let pos = mlp_tiny(0.0, 100.0)
     let neg = mlp_tiny(0.0, -100.0)

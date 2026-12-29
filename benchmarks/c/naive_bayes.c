@@ -163,9 +163,10 @@ static void evaluate(const Model *m, const Sample *data, size_t n,
         }
         double hi = lt > lf ? lt : lf;
         double lo = lt > lf ? lf : lt;
-        double log_norm = hi + log1p(exp(lo - hi));
         double chosen = data[i].label ? lt : lf;
-        kahan_add(&total, &c, log_norm - chosen);
+        double tail = log1p(exp(lo - hi));
+        double loss = chosen == hi ? tail : (hi - chosen) + tail;
+        kahan_add(&total, &c, loss);
     }
     *accuracy = (double)correct / (double)n;
     *log_loss = total / (double)n;

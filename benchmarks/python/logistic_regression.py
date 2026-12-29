@@ -23,7 +23,7 @@ def sigmoid(z):
 
 
 def softplus(z):
-    return max(z, 0.0) + math.log(1.0 + math.exp(-abs(z)))
+    return max(z, 0.0) + math.log1p(math.exp(-abs(z)))
 
 
 def make_data():

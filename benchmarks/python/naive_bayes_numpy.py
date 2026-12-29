@@ -100,9 +100,9 @@ def evaluate(model, x1, x2, labels):
     positive = int(np.sum(pred))
     hi = np.maximum(lt, lf)
     lo = np.minimum(lt, lf)
-    log_norm = hi + np.log1p(np.exp(lo - hi))
     chosen = np.where(labels, lt, lf)
-    loss = float(np.mean(log_norm - chosen))
+    tail = np.log1p(np.exp(lo - hi))
+    loss = float(np.mean(np.where(chosen == hi, tail, (hi - chosen) + tail)))
     return correct / len(labels), loss, positive
 
 

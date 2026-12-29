@@ -349,8 +349,8 @@ test "accuracy and log loss agree with direct probabilities" {
     for s in queries {
         let p = m.probability(s)?
         assert nb_approx(m.probability(s)?, p, 0.0)
-        let predicted = p >= 0.5
-        assert m.predict(s)? == predicted
+        let predicted = m.predict(s)?
+        if p != 0.5 { assert predicted == (p >= 0.5) }
         if predicted == s.label { correct += 1 }
         let loss = if s.label { -std.f64.ln(p) } else { -std.f64.ln(1.0 - p) }
         sum_loss += loss
@@ -358,6 +358,53 @@ test "accuracy and log loss agree with direct probabilities" {
     let direct_loss = sum_loss / 50.0
     assert nb_approx(m.log_loss(queries)?, direct_loss, 1e-12)
     assert nb_approx(m.accuracy(queries)?, correct.to_f64() / 50.0, 1e-15)
+}
+
+@tag("unit")
+test "log_loss avoids cancellation at extreme finite log joints" {
+    let cls = GaussianClass { prior: 0.5, mean1: 0.0, mean2: 0.0, var1: 1.0, var2: 1.0 }
+    let m = NaiveBayes {
+        class_false: cls
+        class_true: cls
+        count_false: 1
+        count_true: 1
+        variance_floor: 1e-6
+    }
+    let far_true: Vec<Sample> = [Sample { x1: 1e154, x2: 1e154, label: true }]
+    let far_both: Vec<Sample> = [
+        Sample { x1: 1e154, x2: 1e154, label: true },
+        Sample { x1: 1e154, x2: 1e154, label: false },
+    ]
+    assert nb_approx(m.log_loss(far_true)?, std.f64.ln(2.0), 1e-12)
+    assert nb_approx(m.log_loss(far_both)?, std.f64.ln(2.0), 1e-12)
+}
+
+@tag("unit")
+test "predict uses the log-score sign when probability rounds to 0.5" {
+    let cls_false = GaussianClass {
+        prior: 0.9001200112784618
+        mean1: 0.0
+        mean2: 0.0
+        var1: 0.21248724572183028
+        var2: 0.21248724572183028
+    }
+    let cls_true = GaussianClass {
+        prior: 0.9001200112784619
+        mean1: 0.0
+        mean2: 0.0
+        var1: 0.21248724572183034
+        var2: 0.21248724572183034
+    }
+    let m = NaiveBayes {
+        class_false: cls_false
+        class_true: cls_true
+        count_false: 1
+        count_true: 1
+        variance_floor: 1e-6
+    }
+    let s = Sample { x1: 0.0, x2: 0.0, label: false }
+    assert m.probability(s)? == 0.5
+    assert m.predict(s)? == false
 }
 
 @tag("comprehensive")

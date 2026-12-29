@@ -26,6 +26,7 @@ Exits non-zero when the numerical parity check fails.
 
 import argparse
 import json
+import math
 import os
 import re
 import statistics
@@ -164,11 +165,41 @@ def parse_kv(line):
         if "=" not in token:
             continue
         key, value = token.split("=", 1)
+        if re.fullmatch(r"[+-]?\d+", value):
+            out[key] = int(value)
+            continue
         try:
-            out[key] = float(value)
+            parsed = float(value)
         except ValueError:
             out[key] = value
+            continue
+        if not math.isfinite(parsed):
+            raise RuntimeError(f"non-finite value for {key}: {value}")
+        out[key] = parsed
     return out
+
+
+def values_agree(values, atol=1e-12, rtol=1e-12):
+    """True when all numeric values are finite and close within combined tolerance."""
+    if not values:
+        return True
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+        if not math.isfinite(float(value)):
+            return False
+    if all(isinstance(value, int) for value in values):
+        return len(set(values)) == 1
+    base = float(values[0])
+    return all(
+        abs(float(value) - base) <= max(atol, rtol * max(abs(float(value)), abs(base)))
+        for value in values[1:]
+    )
+
+
+def numeric_spread(values):
+    nums = [float(value) for value in values]
+    return max(nums) - min(nums)
 
 
 def run_once(cmd):
@@ -192,17 +223,16 @@ def main():
     rows = []
     for label, cmd in spec["implementations"]:
         samples = []
-        first = None
+        runs_values = []
         for _ in range(args.runs):
             kv = run_once(cmd)
             if "fit_ns" not in kv:
                 raise RuntimeError(f"{label}: output has no fit_ns: {kv}")
-            if first is None:
-                first = kv
+            runs_values.append(kv)
             samples.append(kv["fit_ns"] / 1e6)
-        rows.append((label, samples, first))
+        rows.append((label, samples, runs_values[0], runs_values))
 
-    fastest = min(statistics.median(samples) for _, samples, _ in rows)
+    fastest = min(statistics.median(samples) for _, samples, _, _ in rows)
 
     print(f"### Benchmark: `{args.benchmark}` ({args.runs} runs, timed region only, milliseconds)\n")
     header = "| Implementation | Min | Median | Mean | Slowdown | " + " | ".join(f"`{f}`" for f in fields) + " |"
@@ -210,7 +240,7 @@ def main():
     print(header)
     print(align)
     report = []
-    for label, samples, first in rows:
+    for label, samples, first, _ in rows:
         med = statistics.median(samples)
         values = " | ".join(str(first.get(f)) for f in fields)
         print(
@@ -238,18 +268,31 @@ def main():
 
     mismatches = []
     for field in spec["parity_fields"]:
-        values = [first[field] for _, _, first in rows if field in first]
-        if len(values) != len(rows):
+        values = []
+        missing = False
+        for _, _, _, runs_values in rows:
+            for kv in runs_values:
+                if field not in kv:
+                    missing = True
+                    break
+                values.append(kv[field])
+            if missing:
+                break
+        if missing:
             mismatches.append(f"{field} (missing)")
-        elif max(values) - min(values) > 1e-12:
-            mismatches.append(f"{field} (spread {max(values) - min(values):.3g})")
+        elif not values_agree(values):
+            if all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in values):
+                mismatches.append(f"{field} (spread {numeric_spread(values):.3g})")
+            else:
+                mismatches.append(f"{field} (incomparable values)")
 
     if mismatches:
-        print(f"\n**Parity:** MISMATCH across implementations: {', '.join(mismatches)}.")
+        print(f"\n**Parity:** MISMATCH across implementations/runs: {', '.join(mismatches)}.")
         sys.exit(1)
     print(
         f"\n**Parity:** all {len(spec['parity_fields'])} output fields "
-        f"({', '.join(spec['parity_fields'])}) agree across all implementations (|diff| <= 1e-12)."
+        f"({', '.join(spec['parity_fields'])}) agree across all implementations and runs "
+        f"(finite values, |diff| <= max(1e-12, 1e-12 * max(|a|, |b|)))."
     )
 
 

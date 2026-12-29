@@ -4,7 +4,9 @@
 /// Loss: average binary cross-entropy
 ///   L = -(1/n) * sum( y_i * ln(p_i) + (1 - y_i) * ln(1 - p_i) ),
 /// evaluated in the numerically stable form y_i * softplus(-z_i) + (1 - y_i) * softplus(z_i),
-/// where softplus(z) = ln(1 + exp(z)) = max(z, 0) + ln(1 + exp(-|z|)).
+/// where softplus(z) = ln(1 + exp(z)) = max(z, 0) + log1p(exp(-|z|)).
+/// Prediction uses the logit sign `z >= 0`; the sigmoid probability can round to exactly
+/// 0.5 for tiny negative logits, so `probability >= 0.5` is not a reliable boundary test.
 /// Gradient of the average loss:
 ///   dL/dw1 = (1/n) * sum( (p_i - y_i) * x1_i )
 ///   dL/dw2 = (1/n) * sum( (p_i - y_i) * x2_i )
@@ -50,10 +52,10 @@ pub fn sigmoid(z: f64) -> f64 fails { LogisticError } {
     }
 }
 
-/// softplus(z) = ln(1 + exp(z)), evaluated stably as max(z, 0) + ln(1 + exp(-|z|)).
+/// softplus(z) = ln(1 + exp(z)), evaluated stably as max(z, 0) + log1p(exp(-|z|)).
 priv fn softplus(z: f64) -> f64 {
     let m = std.f64.max(z, 0.0)
-    m + std.f64.ln(1.0 + std.f64.exp(-std.f64.abs(z)))
+    m + std.f64.log1p(std.f64.exp(-std.f64.abs(z)))
 }
 
 /// Linear score z = w1*x1 + w2*x2 + b.
@@ -66,9 +68,12 @@ pub fn LogisticRegression.probability(m: LogisticRegression, s: Sample) -> f64 f
     sigmoid(score(m, s))?
 }
 
-/// Predicted class with threshold 0.5: true when the probability is at least 0.5.
+/// Predicted class by the logit sign: true when `w1*x1 + w2*x2 + b >= 0`.
+/// The probability can round to 0.5 near the boundary, so prediction does not compare it to 0.5.
 pub fn LogisticRegression.predict(m: LogisticRegression, s: Sample) -> bool fails { LogisticError } {
-    m.probability(s)? >= 0.5
+    let z = score(m, s)
+    if !std.f64.is_finite(z) { fail .NotFinite }
+    z >= 0.0
 }
 
 /// Gradient of the average cross-entropy loss over `data`:

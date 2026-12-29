@@ -129,9 +129,10 @@ def evaluate(model, data):
             correct += 1
         hi = lt if lt > lf else lf
         lo = lf if lt > lf else lt
-        log_norm = hi + math.log1p(math.exp(lo - hi))
         chosen = lt if label else lf
-        total, comp = kahan_add(total, comp, log_norm - chosen)
+        tail = math.log1p(math.exp(lo - hi))
+        loss = tail if chosen == hi else (hi - chosen) + tail
+        total, comp = kahan_add(total, comp, loss)
     n = float(len(data))
     return correct / n, total / n, positive
 

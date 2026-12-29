@@ -37,7 +37,7 @@ static double sigmoid(double z) {
 
 static double softplus(double z) {
     double m = z > 0.0 ? z : 0.0;
-    return m + log(1.0 + exp(-fabs(z)));
+    return m + log1p(exp(-fabs(z)));
 }
 
 typedef struct {
