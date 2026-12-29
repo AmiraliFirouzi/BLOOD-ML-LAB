@@ -49,8 +49,8 @@ Cross-algorithm summary: median time of each implementation divided by the faste
 
 ## Verification at a glance
 
-- **128 Blood tests**: 82 `@tag("unit")`, 37 `@tag("comprehensive")`, and 9 `@tag("integration")` (train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
-- All 128 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
+- **143 Blood tests**: 95 `@tag("unit")`, 39 `@tag("comprehensive")`, and 9 `@tag("integration")` (train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
+- All 143 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
 - Cross-language parity: every reported output field agrees across Blood, C, Python, and NumPy within `1e-12` (the largest observed spread is `2.7e-15`). Per-epoch training histories agree too: the largest absolute spread is `1.02e-14` for linear regression (relative spread at most `1.33e-12` while the loss approaches `1e-20`), `1.11e-16` for logistic regression, and `6.66e-16` for MLP (relative spread at most `1.55e-15`); the k-NN sweep (`k = 1..29`) is exact at every `k`; k-means produces bit-identical centroids, inertia, and all 36 iteration values; the decision tree's 8 output fields and all 10 depth-sweep rows agree exactly (`0` spread); naive Bayes matches on all 16 fields and its 10-floor sweep log losses agree within `1.11e-16` (discrete predictions exact); PCA matches on all 28 fields within `8.88e-16` and its 4-component sweep within `2.22e-16`; the MLP matches on all 22 fields within `2.66e-15` and all 301 training-history points within `6.66e-16`.
 - **48 figures**: 27 matplotlib figures from the nine `plot_<name>.py` scripts and 21 hemocharts figures rendered in Blood by the `charts` package from `scripts/prepare_chart_data.py` data.
 - CI workflow in `.github/workflows/ci.yml`: Linux is blocking and Windows (experimental Blood support) runs with `continue-on-error`; macOS checks live in `.github/workflows/ci-macos.yml` (weekly and manual) because GitHub's arm64 macOS runners can be unavailable for long periods. CI fetches the pinned Blood packages (`blood pkg fetch`) and regenerates all figures, including the hemocharts ones.
@@ -88,6 +88,7 @@ blood check
 blood test ml tests/integration             # native tests through clang
 blood test ml tests/integration --engine vm # VM tests, no clang needed
 blood lint
+python scripts\test_harness.py              # parity-harness self-test
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py linear_regression --runs 5
 python scripts\plot_linear_regression.py
@@ -116,6 +117,7 @@ blood run charts.main
 . ./scripts/env.sh
 blood pkg fetch             # hemocharts is pinned in package.lock
 blood check && blood test ml tests/integration && blood test ml tests/integration --engine vm && blood lint
+python scripts/test_harness.py
 sh scripts/build-benchmarks.sh
 python scripts/compare.py linear_regression --runs 5
 python scripts/plot_linear_regression.py
@@ -153,6 +155,7 @@ blood run charts.main
 - [docs/notes/2026-12-29-naive-bayes.md](docs/notes/2026-12-29-naive-bayes.md) — Gaussian naive Bayes implementation notes on Blood 0.0.26
 - [docs/notes/2026-12-29-pca.md](docs/notes/2026-12-29-pca.md) — PCA and power-iteration implementation notes on Blood 0.0.26
 - [docs/notes/2026-12-29-mlp.md](docs/notes/2026-12-29-mlp.md) — two-layer MLP and backpropagation implementation notes on Blood 0.0.26
+- [docs/notes/2026-12-29-evaluation-fixes.md](docs/notes/2026-12-29-evaluation-fixes.md) — independent-evaluation remediation notes: exact constants, PCA rank checks, hash overflow, log tails, parity guards
 - [docs/results/linear-regression.md](docs/results/linear-regression.md) — Report 1: linear regression, with plots
 - [docs/results/descriptive-statistics.md](docs/results/descriptive-statistics.md) — Report 2: descriptive statistics and regression metrics
 - [docs/results/logistic-regression.md](docs/results/logistic-regression.md) — Report 3: binary logistic regression with gradient descent

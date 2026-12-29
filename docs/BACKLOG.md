@@ -23,8 +23,8 @@ This is the single living register of deferred work, known limitations, and foll
 
 | ID | Item | Source | Priority | Status |
 | --- | --- | --- | --- | --- |
-| LR-01 | The closed-form fitter uses raw normal-equation sums; large-offset nearly constant `x` can lose precision through cancellation. Switch to a centered two-pass closed form if that case matters. | [Report 1](results/linear-regression.md) §9 | P2 | open |
-| LR-02 | `LinearRegression.mse` has no failure channel; non-finite predictions or targets can return NaN/inf silently. Add an explicit error or document it as caller responsibility. | [linear_regression.blood](../ml/linear_regression.blood) | P2 | open |
+| LR-01 | The closed-form fitter now uses centered two-pass Kahan sums, detects exact constant `x` before subtraction, and validates finiteness first; large-offset and non-exact constant cases are covered by tests. | [Report 1](results/linear-regression.md) §3–4 | P2 | done |
+| LR-02 | `LinearRegression.mse` remains the documented unchecked fast path; `mse_checked` provides a fallible variant returning `FitError.Overflow` for non-finite model/data/results. | [linear_regression.blood](../ml/linear_regression.blood) | P2 | done |
 | LR-03 | Only one feature and no regularization; extension to multiple regression, ridge/lasso, or a learning-rate/epoch sweep is not covered. | [ROADMAP](ROADMAP.md), [Report 1](results/linear-regression.md) | P3 | open |
 
 ## Descriptive statistics and metrics
@@ -42,6 +42,7 @@ This is the single living register of deferred work, known limitations, and foll
 | LOG-01 | Unregularized logistic regression has diverging weights on separable data; no L2/prior regularization or early stopping is implemented. | [Report 3](results/logistic-regression.md) §9 | P2 | open |
 | LOG-02 | Fixed `epochs = 100`, `lr = 0.5`; no learning-rate/epoch sweep, convergence criterion, or line search is reported. | [Report 3](results/logistic-regression.md) §9 | P2 | open |
 | LOG-03 | Binary classification with two features only; multiclass softmax, basis expansion, and probability calibration are not covered. | [logistic_regression.blood](../ml/logistic_regression.blood) | P3 | open |
+| LOG-04 | Benchmark and integration data use two multiplicative linear-congruential hashes, whose `(u1, u2)` pairs have a one-dimensional lattice structure modulo `2^32`. The broad overlapping clusters are deterministic and parity-safe, but replacing this generator with the `hash32` mixer requires regenerating Report 3 and integration pinned values. | [Report 3](results/logistic-regression.md) §5, §9 | P2 | open |
 
 ## k-nearest neighbours
 
@@ -60,6 +61,7 @@ This is the single living register of deferred work, known limitations, and foll
 | KM-02 | Only full-batch Lloyd with k-means++ is implemented; mini-batch, `f32`, alternative initializations, and Hartigan–Wong refinement are not compared. | [ROADMAP](ROADMAP.md), [Report 5](results/k-means.md) | P3 | open |
 | KM-03 | External comparison with Blood's bundled `pkg/kmeans` is left as a follow-up experiment (the library `ml` must stay `std`-only with no capabilities). | [Report 5](results/k-means.md) §8 | P3 | open |
 | KM-04 | Only 2D Gaussian-style square clusters are benchmarked; higher dimensions, scaling, categorical/noisy data, and edge cases like duplicate points are test-only. | [Report 5](results/k-means.md) §9 | P3 | open |
+| KM-05 | The test-only `blob_data` helper uses linear multiplicative hashes; the timed benchmark already uses seeded SplitMix64. Replace test hashes with `hash32` only if pinned test values are regenerated. | [k_means_tests.blood](../ml/k_means_tests.blood) | P3 | open |
 
 ## Decision tree
 
@@ -68,7 +70,7 @@ This is the single living register of deferred work, known limitations, and foll
 | DT-01 | No pruning, cost-complexity pruning, or cross-validation; `max_depth` and `min_samples_leaf` are fixed a priori. | [Report 6](results/decision-tree.md) §9 | P2 | open |
 | DT-02 | Binary classification with two numeric features only; multiclass labels, categorical splits, missing values, class weights, and leaf probabilities are not implemented. | [decision_tree.blood](../ml/decision_tree.blood) | P2 | open |
 | DT-03 | Surrogate splits, feature importance, and comparison with other tree implementations (e.g., a fair CART library) are not studied. | [ROADMAP](ROADMAP.md), [Report 6](results/decision-tree.md) | P3 | open |
-| DT-04 | Exact split scores use checked `u64` arithmetic and fail with `Overflow` for extremely large training counts; arbitrary-precision or scaled score handling is future work. | [Report 6](results/decision-tree.md) §9 | P3 | open |
+| DT-04 | Exact split scores use checked `u64` arithmetic and fail with `Overflow` for extremely large training counts. Checked overflow is a Blood-library guarantee; C/Python benchmark baselines target the fixed benchmark scale (`n <= 10,000`) and do not emulate the error path. Arbitrary-precision or scaled score handling is future work. | [Report 6](results/decision-tree.md) §9 | P3 | open |
 
 ## Gaussian naive Bayes
 
@@ -85,8 +87,8 @@ This is the single living register of deferred work, known limitations, and foll
 | --- | --- | --- | --- | --- |
 | PCA-01 | Only dense covariance PCA via power iteration and Hotelling deflation is implemented; SVD-based PCA, QR/Jacobi eigensolvers, and incremental/streaming PCA are not compared. | [Report 8](results/pca.md) §9 | P2 | open |
 | PCA-02 | Features are centered but not standardized; a correlation-matrix option, whitening, and scale sensitivity studies are not implemented. | [Report 8](results/pca.md) §8–9 | P2 | open |
-| PCA-03 | Requesting more components than the positive numerical rank can fail (`Degenerate`/`NoConvergence`) instead of returning deterministic zero-eigenvalue directions; dense storage scales as `d²`. | [Report 8](results/pca.md) §9 | P2 | open |
-| PCA-04 | Power iteration converges linearly and can be slow when top eigenvalues are close; no shifts, Rayleigh quotient iteration, or adaptive stopping beyond fixed `max_iter`/`tol`. | [Report 8](results/pca.md) §9 | P3 | open |
+| PCA-03 | Over-requesting components beyond the numerical rank now fails deterministically with `Degenerate` using the documented residual/eigenvalue threshold `total_variance * tol`, instead of returning duplicate eigenvectors. Returning deterministic zero-eigenvalue directions with orthonormal completion remains future work; dense storage scales as `d²`. | [Report 8](results/pca.md) §9 | P2 | open |
+| PCA-04 | Power iteration converges linearly and can be slow when top eigenvalues are close; `tol` bounds step change, not eigenvector residual or angle error. Residual-based stopping, shifts, and Rayleigh quotient iteration are future work. | [Report 8](results/pca.md) §9 | P3 | open |
 | PCA-05 | Benchmark is one synthetic 4D uniform-Hadamard dataset; no real high-dimensional data, probabilistic PCA/EM, kernel PCA, sparse PCA, or reconstruction visualization on a realistic dataset. | [Report 8](results/pca.md) §9 | P2 | open |
 
 ## Small neural network / MLP

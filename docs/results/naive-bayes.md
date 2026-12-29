@@ -78,9 +78,9 @@ Fitting computes each class's means with Kahan sums, then accumulates squared de
 
 ## 4. Verification
 
-This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The project now has **128 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 82 unit, 37 comprehensive, and 9 integration.
+This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 39 comprehensive, and 9 integration.
 
-- **Unit (9):**
+- **Unit (13):**
   - hand-computed class parameters on four false and four true points: counts `4`/`4`, priors `0.5`/`0.5`, false mean `(1, 1)`, true mean `(11, 2)`, and all four variances `1.0`;
   - `variance_floor = 0.25` and `1.5` clamp zero-variance repeated points to exactly the floor while keeping the means;
   - symmetric Gaussian data: the origin has posterior `0.5` and predicts `true` (tie rule), the two mirrored queries have probabilities summing to `1`, and far points on each side have the expected class;
@@ -89,7 +89,9 @@ This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The projec
   - `fit_naive_bayes` refuses empty input (`Empty`), zero/negative/NaN/infinite variance floor (`BadOption`), one-class data (`OneClass`), non-finite features (`NotFinite`), and overflowing sums or squared deviations (`Overflow`);
   - `predict`, `probability`, `accuracy`, and `log_loss` refuse empty slices (`Empty`), NaN/infinite samples (`NotFinite`), and a far query whose Gaussian density overflows a `1e-300` floor (`Overflow`);
   - separated duplicated clusters (`(-2,-2)` vs `(2,2)`, floor `1.0`) give training accuracy `1.0` and average log loss below `1e-5`;
-  - accuracy and log loss agree with direct `probability` calculations on 50 deterministic queries to `1e-12`, and `predict` matches `probability >= 0.5` on these non-boundary queries (the log-score sign is authoritative near `0.5`).
+  - accuracy and log loss agree with direct `probability` calculations on 50 deterministic queries to `1e-12`, and `predict` matches `probability >= 0.5` on these non-boundary queries (the log-score sign is authoritative near `0.5`);
+  - non-exact constant features (`0.1`, `0.2`) are clamped exactly to floors `1e-100`, `1e-6`, and `2.0`, while a mixed constant/varying feature keeps its real variance `1.0`;
+  - extreme finite log joints near `-1e308` return `ln 2` without cancellation, a one-ulp score difference with probability rounding to `0.5` still predicts `false` by the score sign, and malformed models (zero variance/prior, NaN mean, zero floor) are refused with `BadOption`/`NotFinite`.
 - **Comprehensive (4):**
   - *Reference Gaussian dataset:* on 400 training and 100 holdout points from the deterministic generator, counts `200`/`200`, means `(-0.8237788408310734, -0.8175175512136775)` / `(1.148500522026734, 1.1492070440159297)`, variances `(1.4221334828329748, 1.7451058886844928)` / `(1.4162590836029196, 1.7435189439249041)`, train accuracy `0.865`, holdout accuracy `0.88`, log losses `0.3193337484897338` / `0.26349859514059665`, and 54 holdout positives are all pinned (tolerance `1e-12`), with holdout accuracy within `0.04` of the analytic Bayes accuracy `0.8710504823538303`;
   - *Variance-floor sweep:* floors `1e-6`, `2.0`, and `8.0` keep holdout accuracy `0.88` and the 54 positive predictions, while log losses increase from `0.26349859514059665` to `0.2761158243381587` and `0.48849347248935915`; the fitted variances are exactly the floor when it dominates;
@@ -97,7 +99,7 @@ This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The projec
   - *Degenerate variances:* zero-variance classes with floors `1e-100` and `2.0` keep probabilities finite in `[0, 1]`, predict the midpoint as a `0.5` tie (`true`), and return finite non-negative log loss.
 - **Integration (1):** on 400 deterministic training points and 200 holdout points, `fit_naive_bayes(train, 1e-6)` returns 200 samples per class, priors `0.5`, the fitted means/variances pinned above, train accuracy `0.865` with log loss `0.3193337484897338`, and holdout accuracy `0.875` with log loss `0.3057773593853605` and 103 positive predictions; holdout accuracy is above `0.80`, above the majority baseline `0.5`, and within `0.05` of the analytic Bayes accuracy `0.8710504823538303`; `predict` matches `probability >= 0.5` on all 200 holdout points (away from the rounding boundary).
 
-All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 

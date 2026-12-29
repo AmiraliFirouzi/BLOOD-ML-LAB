@@ -12,7 +12,8 @@
 ///
 /// The scoring sign convention and deterministic hash-derived starting vectors make the
 /// iteration reproducible across languages. A component is accepted when the Euclidean
-/// change `||v_new - v||_2` is at most `tol`; `max_iter` bounds the iterations per
+/// change `||v_new - v||_2` is at most `tol`; this is a step-change tolerance, not a bound
+/// on the eigenvector residual or angle error. `max_iter` bounds the iterations per
 /// component. If the covariance is zero, or a remaining residual/eigenvalue is at or
 /// below the numerical-rank threshold `total_variance * tol`, the fit fails with
 /// `Degenerate`; exceeding `max_iter` fails with `NoConvergence`. This threshold treats
@@ -40,7 +41,7 @@ pub enum PcaError {
     BadDims
     /// Invalid `components`, `max_iter`, or `tol`, or a malformed model.
     BadOption
-    /// A data value is NaN or infinite.
+    /// A data or model value is NaN or infinite.
     NotFinite
     /// The covariance is zero or a power iteration step has zero norm.
     Degenerate
@@ -347,6 +348,12 @@ pub fn Pca.project(m: Pca, data: [f64]) -> Vec<f64> fails { PcaError } {
         fail .BadDims
     }
     if data.len() == 0 { fail .Empty }
+    for v in m.mean {
+        if !std.f64.is_finite(v) { fail .NotFinite }
+    }
+    for v in m.eigenvectors {
+        if !std.f64.is_finite(v) { fail .NotFinite }
+    }
     pca_check_rows(data, m.dims)?
     let rows = data.len() / m.dims
     let out = Vec.with_capacity<f64>(rows * m.components)

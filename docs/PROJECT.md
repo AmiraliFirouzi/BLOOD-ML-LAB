@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.9, 2026-12-29
+Version 0.10, 2026-12-29
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -215,3 +215,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-29 | Step 7 complete: Gaussian naive Bayes (`ml/naive_bayes.blood`) with diagonal class-conditional Gaussian variances, Kahan two-pass moment estimates, variance floor, stable log-space posterior and log loss; 14 new tests, four-language benchmark with parity over 16 fields and a 10-floor sweep, Report 7, and Naive Bayes integrated into the hemocharts sweep/runtime/summary pipeline. Version 0.9.0, 98 tests, 37 figures. |
 | 2026-12-29 | Step 8 complete: PCA with power iteration (`ml/pca.blood`) on population covariance with Kahan two-pass moments, deterministic orthogonalized power iteration, Hotelling deflation, canonical eigenvector signs, and projection; 15 new tests, four-language benchmark with parity over 28 fields and a 4-component sweep, Report 8, and PCA integrated into the hemocharts sweep/runtime/summary pipeline. Added `docs/BACKLOG.md` and performed a documentation cleanup pass. Version 0.10.0, 113 tests, 42 figures. |
 | 2026-12-29 | Step 9 complete: two-layer MLP (`ml/mlp.blood`) with 2 inputs, sigmoid hidden units, one sigmoid output, stable softplus cross-entropy, Kahan-compensated backpropagation gradients, deterministic hash initialization, and full-batch gradient descent; 15 new tests, four-language benchmark with parity over 22 fields plus 301-epoch history, Report 9, and MLP integrated into the hemocharts history/parity/runtime/summary pipeline. Version 0.11.0, 128 tests, 48 figures. |
+| 2026-12-29 | Independent evaluation remediation: exact-constant/degenerate checks for statistics, metrics, naive Bayes, and PCA; centered closed-form OLS and `mse_checked`; PCA rank-deficiency threshold, double Gram-Schmidt, and 57-iteration documentation; seed reduction modulo `2^32` in hash helpers; `log1p` logistic softplus and cancellation-safe naive Bayes log loss across languages; logit/log-score prediction convention; hardened non-finite/all-run parity harness with self-test; model validation; 15 new tests (143 total) and corrected reports/backlog. Version 0.12.0, 48 figures. |

@@ -2,6 +2,28 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.12.0] - 2026-12-29
+
+### Fixed
+
+- Exact degenerate/constant handling for non-exact f64 values such as `0.1` and `1/3`: statistics (`variance`, `sample_variance`, `std_dev`, `covariance`, `correlation`), regression metrics (`r2`), Gaussian naive Bayes variance floors, and PCA constant columns now detect exact equality/finiteness before rounding-prone centering. Linear regression uses centered two-pass Kahan OLS and detects exact constant `x` after input validation.
+- PCA rank deficiency: constant non-exact data returns `Degenerate`; double modified Gram-Schmidt plus the documented `total_variance * tol` residual/eigenvalue threshold prevents duplicate eigenvectors and ratio sums above one for extra components beyond numerical rank.
+- Checked integer overflow in `mlp_hash32`/`pca_hash32`: arguments are reduced modulo `2^32` before multiplication, so valid large `u64` seeds no longer trap Blood and match C/Python modulo semantics.
+- Logistic softplus now uses `log1p` in Blood, C, and Python (NumPy already used `logaddexp`), preserving tiny tails at large logits. Naive Bayes log loss computes the tail separately when the chosen class is the maximum, avoiding cancellation to zero for finite log joints around `-1e308` across Blood, C, Python, NumPy, and the plotting helper.
+- Prediction boundary convention: logistic regression now uses the logit sign (`z >= 0`), matching MLP and naive Bayes; docs and tests state that probability can round to `0.5` for tiny negative logits, and `predict == (probability >= 0.5)` is not claimed at rounding boundaries.
+- Public model validation: malformed MLP/NaiveBayes/PCA models return `BadOption`/`BadDims`/`NotFinite` rather than trapping or producing late overflows; k-means already validated centroid blocks.
+- Parity harness: `scripts/compare.py` rejects non-finite tokens, preserves integer fields, checks parity across every run and implementation, and uses finite absolute/relative tolerance; `scripts/prepare_chart_data.py` rejects non-finite history/sweep values; new dependency-free `scripts/test_harness.py` self-test.
+
+### Added
+
+- `LinearRegression.mse_checked`: fallible companion to documented unchecked `mse`, returning `FitError.Overflow` for non-finite/overflowing model/data/results.
+- 15 new regression tests, bringing the suite to 143 tests (95 unit, 39 comprehensive, 9 integration): closed-form constant/large-offset and checked-mse cases, exact non-exact constants for stats/metrics/NB/PCA, PCA rank-deficiency and malformed-model tests, large-seed hash initialization, log-tail/boundary/malformed-model tests for logistic/MLP/NB, and updates to the test registry.
+- `docs/notes/2026-12-29-evaluation-fixes.md` documenting the remediation, the Blood integer-overflow trap, and scoped caveats (`LOG-04`, `KM-05`, `DT-04`).
+
+### Changed
+
+- Report 2 attributions/output table, Report 3 boundary/tail/hash-caveat text, Report 7 tail-floor/boundary details, Report 8 iteration counts/notation and rank-deficiency behavior, and Report 9 parameter/complexity/boundary details corrected; README, SETUP, PROJECT, ROADMAP, TEST registry, and BACKLOG counts/statuses updated. Version 0.12.0, 143 tests, 48 figures.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

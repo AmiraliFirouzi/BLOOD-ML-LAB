@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 92 | `blood test ml tests/integration --tag unit` | all pass |
+| Unit (`unit`) | 95 | `blood test ml tests/integration --tag unit` | all pass |
 | Comprehensive (`comprehensive`) | 39 | `blood test ml tests/integration --tag comprehensive` | all pass |
 | Integration (`integration`) | 9 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 140 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 140 of 140 in both modes; `blood lint` reports 0 findings |
+| Total | 143 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 143 of 143 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -193,6 +193,7 @@ Unit and comprehensive test file: `ml/naive_bayes_tests.blood`
 | NB-U10 | `non-exact constant features are clamped to the variance floor` | unit | Classes with repeated `0.1`/`0.2` coordinates return variances exactly equal to the floor for floors `1e-100`, `1e-6`, and `2.0`; a mixed constant/varying feature clamps only the constant feature to `1e-6` and leaves the varying variance at `1.0`. |
 | NB-U11 | `log_loss avoids cancellation at extreme finite log joints` | unit | With identical classes (`prior = 0.5`, unit variances) and sample `(1e154, 1e154)`, both finite log joints are about `-1e308`; `log_loss` returns `ln 2` within `1e-12` for either label and their average. |
 | NB-U12 | `predict uses the log-score sign when probability rounds to 0.5` | unit | A manually constructed two-class model with finite log scores differing by one ulp has `probability == 0.5` but `predict == false`. |
+| NB-U13 | `evaluation refuses malformed NaiveBayes models` | unit | A valid manual model predicts normally; zero variance or zero prior returns `BadOption`; NaN mean returns `NotFinite`; zero `variance_floor` returns `BadOption` from `log_loss`. |
 | NB-C1 | `reference Gaussian dataset matches fitted parameters and holdout metrics` | comprehensive | On 400 train / 100 holdout deterministic points, class counts `200`/`200`, priors `0.5`, eight means/variances, train accuracy `0.865`, holdout accuracy `0.88`, log losses `0.3193337484897338`/`0.26349859514059665`, holdout positives `54`, and proximity to Bayes accuracy `0.8710504823538303` are checked. |
 | NB-C2 | `variance floors preserve the symmetric boundary and increase log loss` | comprehensive | Floors `1e-6`, `2.0`, and `8.0` keep holdout accuracy `0.88` and the same predictions while holdout log loss rises through `0.26349859514059665`, `0.2761158243381587`, and `0.48849347248935915`; variances equal the floor when it dominates. |
 | NB-C3 | `training order does not change predictions or metrics` | comprehensive | Reversing 200 training points preserves all fitted means/variances within `1e-12`, all holdout predictions, accuracy, and log loss within `1e-12`. |
@@ -221,7 +222,8 @@ Unit and comprehensive test file: `ml/pca_tests.blood`
 | PC-U9 | `sign convention and repeated fits are deterministic` | unit | Negative-slope collinear data give canonical eigenvector `(1/sqrt(2), -1/sqrt(2))`; a repeated fit gives identical eigenvalues, eigenvectors, covariance, and iteration count. |
 | PC-U10 | `all-components projection reconstructs a full-rank dataset` | unit | On a full-rank 2D dataset, two-component projection reconstructs every point within `1e-20` squared error; scores have zero mean, diagonal covariance equal to eigenvalues, and zero cross-covariance. |
 | PC-U11 | `constant non-exact data is degenerate and constant columns contribute zero covariance` | unit | Constant `0.1` and `1/3` data return `PcaError.Degenerate`; a mixed constant/varying dataset preserves `mean = 0.1` exactly, zero covariance row/column, variance `2/3`, and returns `Degenerate` when requesting the second component. |
-| PC-C1 | `reference 4D dataset matches eigenvalues, eigenvectors and ratios` | comprehensive | On 400 deterministic 4D points, 58 iterations, total variance `4.929341271572937`, four means, eigenvalues `3.110035809862228`/`1.4156564273035683`, ratios `0.6309232082991537`/`0.28718977837211845`, and eight eigenvector entries match within `1e-12` with unit norm and orthogonality. |
+| PC-U12 | `project rejects malformed or non-finite PCA models` | unit | A model with a truncated mean returns `BadDims`; NaN in `mean` or `eigenvectors` returns `NotFinite` before scoring. |
+| PC-C1 | `reference 4D dataset matches eigenvalues, eigenvectors and ratios` | comprehensive | On 400 deterministic 4D points, 57 iterations, total variance `4.929341271572937`, four means, eigenvalues `3.110035809862228`/`1.4156564273035683`, ratios `0.6309232082991537`/`0.28718977837211845`, and eight eigenvector entries match within `1e-12` with unit norm and orthogonality. |
 | PC-C2 | `component sweep is nested, ordered and reaches full variance` | comprehensive | Fits with `components = 1..4` have identical leading eigenvalues/ratios across `k`, strictly decreasing positive eigenvalues, increasing cumulative variance, and cumulative ratio `1` at `k = 4`. |
 | PC-C3 | `row order does not change the fitted PCA model or projections` | comprehensive | Reversing 200 rows preserves means and covariance within `1e-12`, eigenvalues/eigenvectors/ratios within `1e-10`, and 100 holdout projections within `1e-10`. |
 | PC-C4 | `reconstruction error matches discarded variance for one to three components` | comprehensive | On 400 4D points, rank `1,2,3` reconstruction MSE equals `total_variance - sum(lambda)` within `1e-10` and strictly decreases with `k`. |
@@ -232,7 +234,7 @@ Integration test file: `tests/integration/pca_pipeline_tests.blood`
 
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
-| PC-I1 | `PCA pipeline: fit, project holdout and measure reconstruction error` | integration | On 400 train / 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 58 iterations, pinned mean/eigenvalues/ratios/eigenvectors, projects all 100 holdout points, and yields rank-2 reconstruction MSE `0.439669078390605` (within `1e-9`, below `0.5`). |
+| PC-I1 | `PCA pipeline: fit, project holdout and measure reconstruction error` | integration | On 400 train / 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 57 iterations, pinned mean/eigenvalues/ratios/eigenvectors, projects all 100 holdout points, and yields rank-2 reconstruction MSE `0.439669078390605` (within `1e-9`, below `0.5`). |
 
 ## Small neural network / MLP (`MLP`)
 
@@ -252,6 +254,7 @@ Unit and comprehensive test file: `ml/mlp_tests.blood`
 | MLP-U10 | `overflowing MLP updates are reported instead of returning a model` | unit | `fit_mlp` with `x = 100`, four hidden units, `lr = 1e308`, and two epochs returns `MlpError.Overflow` instead of a non-finite model. |
 | MLP-U11 | `init_mlp wraps large seeds modulo 2^32 without overflow` | unit | Seeds `10000`, `10000 + 2^32`, and `u64::MAX` initialize without trapping; `10000` and `10000 + 2^32` produce identical weights, pinned values match the modulo-`2^32` reference, and `fit_mlp(..., seed = 10000)` succeeds. |
 | MLP-U12 | `predict uses the logit sign when probability rounds to 0.5` | unit | At output biases `-1e-17`, `0`, `+1e-17`, the network probability is `0.5` while `predict` is `false`, `true`, `true`. |
+| MLP-U13 | `malformed MLP models are refused without trapping` | unit | `hidden = 0` or truncated weight vectors return `BadOption` from gradient, probability, predict, loss and accuracy; a NaN weight returns `NotFinite`. |
 | MLP-C1 | `MLP gradient matches central finite differences of log loss` | comprehensive | On eight deterministic points with a two-hidden-unit model, all nine analytic gradient components match central differences (`h = 1e-5`) within `1e-6` and pinned analytic gradients within `1e-12`; loss is `0.6840013682575068`. |
 | MLP-C2 | `XOR-like four-cluster data trains monotonically and generalizes` | comprehensive | On 80 training / 50 holdout points, 200 full-batch epochs (`lr = 2`, four hidden units) decrease loss monotonically from `0.6936938764313485` to `0.1621330670919284`, reach accuracy `1.0` on both slices, holdout loss `0.15094336331946112`, 25 positive predictions, and match pinned weights/`fit_mlp` output. |
 | MLP-C3 | `duplicating every training row leaves gradient and fitted model unchanged` | comprehensive | Duplicating each of five points leaves all nine gradient components within `1e-15`, fitted parameters after 50 epochs within `1e-12`, and loss `0.6710403509448748` unchanged. |

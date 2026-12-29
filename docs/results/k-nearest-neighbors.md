@@ -73,7 +73,7 @@ The training set is validated once per `predict_all` / `accuracy` call; each que
 
 ## 4. Verification
 
-This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the project now has **128 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (8):** squared and Euclidean distance on the 3-4-5 triangle; `k = 1` returns the nearest label and breaks equal distances by lower training index; majority vote for `k = 3` and `k = 5` plus the nearest-label rule for an even-k 2–2 tie; hand-computed accuracy (`2/3` for `k = 1` and `k = 3`) and `predict_all` output on three queries; `k` equal to the training size reduces to the global majority label; refusal of empty training/query input; refusal of `k = 0` and `k > n`; refusal of NaN coordinates and overflowing distances (`±1e308`).
 - **Comprehensive (4):**
@@ -83,7 +83,7 @@ This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the proje
   - *Reference holdout accuracies:* on the 300-point deterministic dataset split 200 train / 100 queries, accuracy is `0.90` (`k = 1`), `0.91` (`k = 3`), `0.91` (`k = 5`), `0.89` (`k = 7`), `0.89` (`k = 9`), and `k = 5` predicts 51 positives (all checked to `1e-12`).
 - **Integration (1):** builds the 300-point dataset, splits it 200/100, checks the holdout accuracies for `k = 1, 3, 5`, confirms `accuracy > 0.85`, the positive count `51`, and that `predict_all` agrees with `predict` on the first query.
 
-All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 

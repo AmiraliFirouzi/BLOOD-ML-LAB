@@ -79,9 +79,9 @@ for s in data {
 
 ## 4. Verification
 
-This step added 14 tests (9 unit, 4 comprehensive, and 1 integration); the project now has **128 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This module has 15 tests (10 unit, 4 comprehensive, and 1 integration); the project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
-- **Unit (9):** sigmoid at known values and symmetry `σ(z) + σ(−z) = 1`; stability at `z = ±1000` and refusal of `NaN`/`∞`; hand-computed gradients at the zero model `(−0.25, 0.5, 0)` and at a non-zero model; hand-computed probabilities, log loss (`0.5531960503709317`) and accuracy; the 0.5 tie rule; refusal of empty data, bad options (`epochs = 0`, zero/negative/NaN learning rate) and non-finite inputs or overflowing updates for every function.
+- **Unit (10):** sigmoid at known values and symmetry `σ(z) + σ(−z) = 1`; stability at `z = ±1000` and refusal of `NaN`/`∞`; hand-computed gradients at the zero model `(−0.25, 0.5, 0)` and at a non-zero model; hand-computed probabilities, log loss (`0.5531960503709317`) and accuracy; the 0.5 tie rule; refusal of empty data, bad options (`epochs = 0`, zero/negative/NaN learning rate) and non-finite inputs or overflowing updates for every function; and log loss at `z = ±100` preserving the positive tail (`< 1e-40`) with logit-sign predictions at `z = −1e-17, 0, +1e-17` while probability rounds to `0.5`.
 - **Comprehensive (4):**
   - *Finite-difference gradient check:* the analytic gradient `(0.03872425235684429, −0.04298837394353793, −0.1125449601414538)` agrees with the central difference of `log_loss` at `h = 1e-5` to better than `1e-6` in every component.
   - *Separable data:* after 300 epochs (lr 0.5) accuracy is `1.0`, loss `0.0025759088843933142`, with `w1 = 2.562839212805907` and `w2 = 2.562530783016317`; the zero-model loss equals `ln 2`.
@@ -89,7 +89,7 @@ This step added 14 tests (9 unit, 4 comprehensive, and 1 integration); the proje
   - *Constant labels:* with all labels true the model reaches accuracy `1.0` and loss `0.003500933441266875`, and every predicted probability exceeds 0.99 (the bias alone learns the base rate).
 - **Integration (1):** on 300 deterministic overlapping points split 200 train / 100 holdout: after 100 epochs (lr 0.5) the fitted weights are `w1 = 2.564074731145848`, `w2 = 2.7183001793905857`, `b = 0.06718638617350453`; train loss `0.0858045475666086` with accuracy `0.975`; holdout loss `0.1202953970557777` with accuracy `0.96`; the generalization gap is `0.0345`.
 
-All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -170,7 +170,7 @@ Figures 1–3 and 6 are drawn by `scripts/plot_logistic_regression.py` with matp
 ## 9. Limitations
 
 - One Windows machine; results do not generalize to other hardware or operating systems.
-- Synthetic overlapping uniform clusters generated from hashes, not a real classification dataset; no feature scaling or regularization is studied.
+- Synthetic overlapping uniform clusters generated from two multiplicative linear congruential hashes, not a real classification dataset; no feature scaling or regularization is studied. The hash pair has a one-dimensional lattice structure modulo `2^32`; it is deterministic and sufficient for these broad overlapping clusters, but replacing it with the `hash32` mixer is tracked as future work (`LOG-04` in the backlog).
 - Fixed hyperparameters (`epochs = 100`, `lr = 0.5`) chosen for stable convergence; no learning-rate sweep is reported. Separable data (not the benchmark data) would make the weights grow without bound, as usual for unregularized logistic regression.
 - Five runs without a separate warm-up; run-to-run variance is a few percent, with individual outliers visible in Figure 6.
 - History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.

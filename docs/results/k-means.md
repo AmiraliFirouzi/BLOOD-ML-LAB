@@ -83,7 +83,7 @@ Blood itself ships a more feature-rich package in `anomalyco/blood` (`pkg/kmeans
 
 ## 4. Verification
 
-This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The project now has **128 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (6):** hand-computed Lloyd run on four 2D points with supplied centroids; `k = 1` mean and total squared deviation; nearest-centroid tie to the lower index plus `assign_kmeans`; deterministic empty-cluster refill from the farthest sample; invalid inputs for `fit_kmeans` (`Empty`, `BadDims`, `BadK`, `BadOption`, `NotFinite`, `Overflow`); invalid inputs for `fit_kmeans_from` and `assign_kmeans` (`BadCentroids`, `BadK`, `BadOption`, `NotFinite`, `Empty`, `BadDims`).
 - **Comprehensive (5):**
@@ -94,7 +94,7 @@ This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The projec
   - *History:* on 90 overlapping points, `history.len() == iterations`, consecutive inertias never increase, and the last history value equals the final inertia.
 - **Integration (1):** on 240 deterministic points around `(0,0)`, `(3,0)`, `(0,3)` with spread 1.4, split 160 train / 80 holdout: `fit_kmeans(train, 2, 3, 50, 19)` returns 7 iterations, counts `[54,53,53]`, inertia `204.66586068287424`; holdout assignment reaches mean squared distance `1.4711493246427956` against `5.821935187448171` for the single-centroid baseline, and all 80 holdout points map to their generator cluster.
 
-All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 

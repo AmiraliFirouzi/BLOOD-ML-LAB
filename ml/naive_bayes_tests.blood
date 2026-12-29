@@ -407,6 +407,33 @@ test "predict uses the log-score sign when probability rounds to 0.5" {
     assert m.predict(s)? == false
 }
 
+@tag("unit")
+test "evaluation refuses malformed NaiveBayes models" {
+    let s = Sample { x1: 0.0, x2: 0.0, label: true }
+    let good = GaussianClass { prior: 0.5, mean1: 0.0, mean2: 0.0, var1: 1.0, var2: 1.0 }
+    let good_model = NaiveBayes {
+        class_false: good
+        class_true: good
+        count_false: 1
+        count_true: 1
+        variance_floor: 1e-6
+    }
+    assert good_model.predict(s)? == true
+    let zero_var = GaussianClass { var1: 0.0, ..good }
+    let bad_var = NaiveBayes { class_false: zero_var, ..good_model }
+    assert nb_bool_error(try bad_var.predict(s)) == .Some(NaiveBayesError.BadOption)
+    assert nb_f64_error(try bad_var.probability(s)) == .Some(NaiveBayesError.BadOption)
+    let zero_prior = GaussianClass { prior: 0.0, ..good }
+    let bad_prior = NaiveBayes { class_true: zero_prior, ..good_model }
+    assert nb_bool_error(try bad_prior.predict(s)) == .Some(NaiveBayesError.BadOption)
+    let nan_mean = GaussianClass { mean1: std.f64.NAN, ..good }
+    let bad_mean = NaiveBayes { class_false: nan_mean, ..good_model }
+    assert nb_bool_error(try bad_mean.predict(s)) == .Some(NaiveBayesError.NotFinite)
+    assert nb_f64_error(try bad_mean.probability(s)) == .Some(NaiveBayesError.NotFinite)
+    let bad_floor = NaiveBayes { variance_floor: 0.0, ..good_model }
+    assert nb_f64_error(try bad_floor.log_loss([s])) == .Some(NaiveBayesError.BadOption)
+}
+
 @tag("comprehensive")
 test "reference Gaussian dataset matches fitted parameters and holdout metrics" {
     let train = nb_points(0, 400)

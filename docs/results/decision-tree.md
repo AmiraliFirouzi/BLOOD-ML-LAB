@@ -87,7 +87,7 @@ if !best_found || ratio_less(num, den, best_num, best_den) {
 
 ## 4. Verification
 
-This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The project now has **128 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 82 unit, 37 comprehensive, and 9 integration.
+This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 39 comprehensive, and 9 integration.
 
 - **Unit (9):**
   - hand-computed separable split (`x1` values `0, 1, 5, 6`) chooses feature 0 and the midpoint threshold `3.0`, gives two pure leaves with sample counts 2 and 2, and accuracy `1.0`;
@@ -106,7 +106,7 @@ This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The projec
   - *Memorization:* on 80 training points from the diagonal dataset, a depth-1 stump has train/holdout accuracy `0.625`/`0.45`, while a fully grown tree (depth limit 16) stops at actual depth 5 with 13 nodes and 7 leaves, reaches training accuracy `1.0` and holdout accuracy `0.85` (gap `0.15`).
 - **Integration (1):** on 400 deterministic diagonal points split 300 train / 100 holdout, `fit_decision_tree(train, 4, 2)` returns 15 nodes, 8 leaves, depth 4, root feature 0 threshold `0.9207832049578428`, train accuracy `0.93`, holdout accuracy `0.92` (57 predicted positives against 61 true positives), above the majority-class baseline `0.39` and above `0.85`.
 
-All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -207,7 +207,7 @@ Figures 1–3 are drawn by `scripts/plot_decision_tree.py` with matplotlib 3.11.
 - The tree is grown greedily and is not pruned; `max_depth` and `min_samples_leaf` are fixed hyperparameters, not tuned by cross-validation. The depth sweep goes only to `max_depth = 10`.
 - The benchmark uses one deterministic, noise-free synthetic distribution on one Windows machine, with no separate warm-up; timing dispersion and a C outlier are visible in Figure 5. Memory use and binary size are not measured yet.
 - The NumPy baseline intentionally keeps the exact rational candidate search in Python to satisfy the `1e-12` parity gate, so its timing is not a fully vectorized NumPy implementation.
-- The exact `u64` split score supports datasets whose counts fit checked 64-bit arithmetic; larger inputs are refused with `Overflow` rather than silently wrapping.
+- The exact `u64` split score supports datasets whose counts fit checked 64-bit arithmetic; larger inputs are refused with `Overflow` rather than silently wrapping. This checked-overflow guarantee applies to the Blood library; the C/Python benchmark baselines target the fixed benchmark scale (`n <= 10,000`) and do not emulate that overflow path (`DT-04`).
 
 ## 10. Reproducibility
 

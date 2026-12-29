@@ -340,6 +340,29 @@ test "all-components projection reconstructs a full-rank dataset" {
     assert pca_approx(cov01 / 6.0, 0.0, 1e-10)
 }
 
+@tag("unit")
+test "project rejects malformed or non-finite PCA models" {
+    let query: Vec<f64> = [1.0, 2.0]
+    let bad_shape = Pca {
+        dims: 2, components: 1, mean: [0.0], covariance: [], eigenvalues: [1.0],
+        eigenvectors: [1.0, 0.0], explained_variance_ratio: [1.0],
+        total_variance: 1.0, iterations: 1,
+    }
+    assert pca_project_error(try bad_shape.project(query)) == .Some(PcaError.BadDims)
+    let nan_mean = Pca {
+        dims: 2, components: 1, mean: [std.f64.NAN, 0.0], covariance: [], eigenvalues: [1.0],
+        eigenvectors: [1.0, 0.0], explained_variance_ratio: [1.0],
+        total_variance: 1.0, iterations: 1,
+    }
+    assert pca_project_error(try nan_mean.project(query)) == .Some(PcaError.NotFinite)
+    let nan_vec = Pca {
+        dims: 2, components: 1, mean: [0.0, 0.0], covariance: [], eigenvalues: [1.0],
+        eigenvectors: [1.0, std.f64.NAN], explained_variance_ratio: [1.0],
+        total_variance: 1.0, iterations: 1,
+    }
+    assert pca_project_error(try nan_vec.project(query)) == .Some(PcaError.NotFinite)
+}
+
 @tag("comprehensive")
 test "reference 4D dataset matches eigenvalues, eigenvectors and ratios" {
     let data = pca_dataset(0, 400)

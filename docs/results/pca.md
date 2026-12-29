@@ -70,9 +70,9 @@ The covariance entries use Kahan summation in the upper triangle (indices `a <= 
 
 ## 4. Verification
 
-This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The project now has **128 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 82 unit, 37 comprehensive, and 9 integration.
+This module has 18 tests: 12 unit, 5 comprehensive, and 1 integration. The project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 39 comprehensive, and 9 integration.
 
-- **Unit (10):**
+- **Unit (12):**
   - diagonal 2D covariance: eigenvalues `2.0` and `0.5`, ratios `0.8`/`0.2`, eigenvectors `(0,1)` and `(1,0)`, and `project([2,3]) = [3,2]` all match hand computation;
   - collinear points on `y = x` recover the dominant unit direction `(1/√2, 1/√2)` with eigenvalue `4.0` and ratio `1.0`, and project `(2,2)` to `2√2`;
   - 3D axis-aligned data with amplitudes `3,2,1` give eigenvalues `3, 4/3, 1/3`, ratios `9/14, 4/14, 1/14` summing to one, and canonical coordinate eigenvectors;
@@ -82,15 +82,17 @@ This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The proje
   - `max_iter = 1` on non-diagonal-convergence data returns `NoConvergence`;
   - `project` returns `Empty` for an empty matrix, `BadDims` for a partial row, `NotFinite` for NaN, and `Overflow` for a `1e308` query against a fitted 4D model;
   - deterministic repeated fits on negative-slope collinear data produce identical eigenvalues, eigenvectors, covariance, and iteration counts with canonical first component `(1/√2, -1/√2)`;
-  - a full-rank 2D dataset projected with both components reconstructs every point to within `1e-20` squared error, and the scores have zero mean and diagonal covariance equal to the eigenvalues.
-- **Comprehensive (4):**
+  - a full-rank 2D dataset projected with both components reconstructs every point to within `1e-20` squared error, and the scores have zero mean and diagonal covariance equal to the eigenvalues;
+  - constant non-exact `0.1`/`1/3` data return `Degenerate`, constant columns contribute exact zero covariance/mean and a second component on a rank-one mixed dataset returns `Degenerate`; and `project` rejects malformed models with `BadDims` and NaN `mean`/`eigenvectors` with `NotFinite`.
+- **Comprehensive (5):**
   - *4D reference dataset:* 400 deterministic points give `iterations = 57`, total variance `4.929341271572937`, means `(-0.028630425193114206, -0.007224479799624532, -0.034484408447751774, -0.01926804051036015)`, eigenvalues `(3.110035809862228, 1.4156564273035683)`, ratios `(0.6309232082991537, 0.28718977837211845)`, and eigenvectors pinned to `1e-12`, with unit norms and zero dot product;
   - *spectrum nesting:* fitting 1, 2, 3, and 4 components returns the same leading eigenvalues/ratios at every `k`, strictly decreasing positive eigenvalues, increasing cumulative variance, and cumulative ratio `1.0` at `k = 4`;
   - *order invariance:* reversing 200 rows leaves means, covariance within `1e-12`, eigenvalues/eigenvectors/ratios within `1e-10`, and 100 holdout projections within `1e-10`;
-  - *reconstruction:* on 400 points, rank `k = 1, 2, 3` reconstructions have mean squared error equal to `total_variance - Σ_{c<=k} λ_c` within `1e-10`, and error decreases strictly with `k`.
+  - *reconstruction:* on 400 points, rank `k = 1, 2, 3` reconstructions have mean squared error equal to `total_variance - Σ_{c<=k} λ_c` within `1e-10`, and error decreases strictly with `k`;
+  - *rank deficiency:* diagonal and axis-aligned rank-one data with `components = 2` return `Degenerate` instead of duplicated eigenvectors; a rank-two plane in 3D gives two eigenvalues `0.5`, orthonormal eigenvectors within `1e-12`, ratio sum `<= 1 + 1e-12`, and `Degenerate` for `components = 3`.
 - **Integration (1):** on 400 training and 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 57 iterations, the pinned mean/variance/eigenvalues-eigenvectors ratios, and projects all 100 holdout points; rank-2 reconstruction MSE on holdout is `0.439669078390605` (within `1e-9`), below `0.5`.
 
-All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 

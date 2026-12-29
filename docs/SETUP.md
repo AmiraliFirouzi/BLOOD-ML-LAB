@@ -88,8 +88,9 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 - `blood --version` must print `blood 0.0.26`.
 - `blood check` must print `ok: check`.
 - `blood pkg fetch` must report two verified dependencies.
-- `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 128 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).
+- `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 143 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).
 - `blood lint` must report 0 findings.
+- `python scripts/test_harness.py` must print `harness self-test: ok` (checks non-finite token rejection and the finite/relative parity tolerance helper).
 - The nine Python plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, `plot_k_nearest_neighbors.py`, `plot_k_means.py`, `plot_decision_tree.py`, `plot_naive_bayes.py`, `plot_pca.py`, and `plot_mlp.py`) must write twenty-seven PNG files into `docs/results/figures/blood/`.
 - After `python scripts/prepare_chart_data.py`, `blood run charts.main` must write twenty-one more PNG files into `docs/results/figures/blood/` (four histories, three parity charts, four sweep charts, nine runtime distributions, one summary), for 48 PNGs in total.
 

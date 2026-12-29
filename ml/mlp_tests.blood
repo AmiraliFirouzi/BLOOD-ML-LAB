@@ -310,6 +310,33 @@ test "overflowing MLP updates are reported instead of returning a model" {
     assert mlp_model_error(try fit_mlp(wide, 4, 2, 1e308, 7)) == .Some(MlpError.Overflow)
 }
 
+@tag("unit")
+test "malformed MLP models are refused without trapping" {
+    let data = mlp_two_samples()
+    let s = data[0]
+    let empty_model = Mlp {
+        hidden: 0, w1x1: [], w1x2: [], b1: [], w2: [], b2: 0.0,
+    }
+    assert mlp_grad_error(try mlp_gradient(empty_model, data)) == .Some(MlpError.BadOption)
+    assert mlp_scalar_error(try empty_model.probability(s)) == .Some(MlpError.BadOption)
+    assert mlp_bool_error(try empty_model.predict(s)) == .Some(MlpError.BadOption)
+    assert mlp_scalar_error(try empty_model.log_loss(data)) == .Some(MlpError.BadOption)
+    assert mlp_scalar_error(try empty_model.accuracy(data)) == .Some(MlpError.BadOption)
+
+    let short = Mlp {
+        hidden: 2, w1x1: [0.0], w1x2: [0.0, 0.0], b1: [0.0, 0.0], w2: [0.0, 0.0], b2: 0.0,
+    }
+    assert mlp_grad_error(try mlp_gradient(short, data)) == .Some(MlpError.BadOption)
+    assert mlp_scalar_error(try short.probability(s)) == .Some(MlpError.BadOption)
+
+    let nan_weight = Mlp {
+        hidden: 1, w1x1: [std.f64.NAN], w1x2: [0.0], b1: [0.0], w2: [0.0], b2: 0.0,
+    }
+    assert mlp_grad_error(try mlp_gradient(nan_weight, data)) == .Some(MlpError.NotFinite)
+    assert mlp_scalar_error(try nan_weight.probability(s)) == .Some(MlpError.NotFinite)
+    assert mlp_scalar_error(try nan_weight.log_loss(data)) == .Some(MlpError.NotFinite)
+}
+
 @tag("comprehensive")
 test "MLP gradient matches central finite differences of log loss" {
     let data = mlp_finite_diff_data()

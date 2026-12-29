@@ -60,17 +60,17 @@ pub fn linear_batch_gradient(m: LinearRegression, data: [Point]) -> LinearGradie
 }
 ```
 
-Failures are modelled by a local enum: `Empty` for empty data, `BadOption` for zero epochs or a non-positive/non-finite learning rate, `Degenerate` for constant `x` in the closed form, and `Overflow` when parameters leave the finite `f64` range.
+Failures are modelled by a local enum: `Empty` for empty data, `BadOption` for zero epochs or a non-positive/non-finite learning rate, `Degenerate` for exactly constant `x` in the closed form, and `Overflow` when inputs are non-finite or parameters leave the finite `f64` range. The closed form uses centered two-pass Kahan sums (`w = Σ(x−x̄)(y−ȳ) / Σ(x−x̄)²`, `b = ȳ − w·x̄`) and detects exact constant `x` before subtracting the mean, so non-exact constants such as `0.1` are degenerate and large offsets stay accurate. `mse` is the unchecked fast path; `mse_checked` validates model, data, and result finiteness and returns `FitError.Overflow` on failure.
 
 ## 4. Verification
 
-Eleven tests are registered for this algorithm in [`docs/TESTS.md`](../TESTS.md) (7 unit, 3 comprehensive, 1 integration):
+Thirteen tests are registered for this algorithm in [`docs/TESTS.md`](../TESTS.md) (8 unit, 4 comprehensive, 1 integration):
 
-- **Unit (7 tests):** exact recovery of `y = 2x + 1` with the closed form; agreement with hand-computed least squares (`w = 0.8`, `b = 1.5`); `mse` on a perfect fit and on the zero model; `linear_batch_gradient` on five points gives `(-14, -5)` at the zero model, `(-11.5, -4.25)` at `w = 0.5, b = -0.25`, and `(0, 0)` on the exact fit, while empty data returns `Empty` and a `NaN` feature returns `Overflow`; `Empty` on empty data; `BadOption` for invalid options; `Overflow` for a rate of `1e308`.
-- **Comprehensive (3 tests):** convergence of gradient descent to the closed form on clean and noisy data with tolerance `1e-6`; constant `x` is `Degenerate` for the closed form while gradient descent still predicts the mean of `y`.
+- **Unit (8 tests):** exact recovery of `y = 2x + 1` with the closed form; agreement with hand-computed least squares (`w = 0.8`, `b = 1.5`); `mse` on a perfect fit and on the zero model; `linear_batch_gradient` on five points gives `(-14, -5)` at the zero model, `(-11.5, -4.25)` at `w = 0.5, b = -0.25`, and `(0, 0)` on the exact fit, while empty data returns `Empty` and a `NaN` feature returns `Overflow`; `Empty` on empty data; `BadOption` for invalid options; `Overflow` for a rate of `1e308`; and non-exact constant `x` (`0.1`, `1/3`, `1000000000.1`) returns `Degenerate` while non-finite inputs are refused first with `Overflow`.
+- **Comprehensive (4 tests):** convergence of gradient descent to the closed form on clean and noisy data with tolerance `1e-6`; constant `x` is `Degenerate` for the closed form while gradient descent still predicts the mean of `y`; centered closed form accuracy at a `1e9` offset and `mse_checked` validation of non-finite/overflowing inputs.
 - **Integration (1 test):** full pipeline on 200 deterministic noisy points: 140/60 train/test split, fit with both methods on the training slice, agreement within `1e-6`, and evaluation on the test slice. Train `mse = 0.008978236324531342`, test `mse = 0.009142985041602781`; the generalization gap is about `0.000165`, below `0.001`.
 
-All 128 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
+All 143 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 

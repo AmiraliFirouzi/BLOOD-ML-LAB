@@ -87,9 +87,9 @@ Stable sigmoid branches on the sign of its argument, `softplus` uses `max(z, 0) 
 
 ## 4. Verification
 
-This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The project now has **128 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 82 unit, 37 comprehensive, and 9 integration.
+This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 39 comprehensive, and 9 integration.
 
-- **Unit (10):**
+- **Unit (13):**
   - *Deterministic initialization:* repeated `init_mlp(3, 7)` calls are identical, all weights lie in `[-0.5, 0.5)`, biases are zero, a different seed changes weights, and `hidden = 0` returns `BadOption`;
   - *Hand-computed tiny network:* one hidden unit with zero incoming weights, `w2 = 2`, gives probability `0.7310585786300049`, average log loss `0.8132616875182228`, and accuracy `0.5` on two opposite-label samples;
   - *Tie threshold:* a zero-logit network has probability exactly `0.5`, predicts `true`, scores `ln 2 = 0.6931471805599453` for either label, and yields accuracy `1.0`/`0.0` against true/false labels;
@@ -99,7 +99,8 @@ This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The proje
   - *Empty inputs:* `fit_mlp`, `mlp_gradient`, `log_loss`, and `accuracy` all return `Empty`, including validation-order precedence over bad options;
   - *Bad options:* `hidden = 0`, `epochs = 0`, zero/negative/NaN/infinite `lr` return `BadOption`;
   - *Non-finite/overflowing evaluation:* NaN/`∞` samples return `NotFinite` for every entry point, and a constructed model with `w1x1 = 2` on `x1 = 1e308` returns `Overflow` from probability, predict, loss, accuracy, and gradient;
-  - *Overflowing updates:* two epochs with `x = 100`, four hidden units, and `lr = 1e308` return `MlpError.Overflow` instead of a non-finite model.
+  - *Overflowing updates:* two epochs with `x = 100`, four hidden units, and `lr = 1e308` return `MlpError.Overflow` instead of a non-finite model;
+  - *Large seeds and boundary/malformed models:* seeds `10000`, `10000 + 2^32`, and `u64::MAX` initialize without overflow and match pinned modulo-`2^32` weights; biases `-1e-17`, `0`, `+1e-17` give probability `0.5` with predictions `false`, `true`, `true`; and malformed `hidden = 0`/truncated/NaN models return `BadOption`/`NotFinite` instead of trapping.
 - **Comprehensive (4):**
   - *Finite-difference gradient check:* on eight deterministic points and a two-hidden-unit model, every one of the nine analytic gradient components matches central differences (`h = 1e-5`) within `1e-6` and pinned values within `1e-12`; loss is `0.6840013682575068`;
   - *Monotonic XOR-like training:* on 80 training / 50 holdout points, 200 epochs with four hidden units, `lr = 2`, seed `7` decrease training loss from `0.6936938764313485` to `0.1621330670919284` at every epoch, reach accuracy `1.0` on both slices, holdout loss `0.15094336331946112`, 25 positive holdout predictions, and match pinned weights and the public `fit_mlp` result;
@@ -107,7 +108,7 @@ This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The proje
   - *XOR capacity:* on the four XOR corners after 1000 epochs, one hidden unit is capped at accuracy `0.75` (loss `0.6894165210161667`) while four hidden units reach accuracy `1.0` (loss `0.013372837723597378`).
 - **Integration (1):** on 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` gives pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, and 50 predicted positives.
 
-All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -115,8 +116,9 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initializ
 
 - **Data:** 1,000 training and 400 holdout points in 2D. For row index `i`, quadrant `q = i mod 4` sets the centre: `q = 0 → (-1,-1)` true, `q = 1 → (1,-1)` false, `q = 2 → (-1,1)` false, `q = 3 → (1,1)` true. Two independent uniform streams from the integer mixer give square noise:
   `x1 = cx + 0.6(2u1 - 1)`, `x2 = cy + 0.6(2u2 - 1)`, with `u1 = hash32(i)/2^32`, `u2 = hash32(i + 100003)/2^32`. The four centres form an XOR pattern and the noise boxes overlap near the axes.
-- **Training:** `hidden = 4`, `epochs = 300`, `lr = 2.0`, `seed = 7`; weights initialized from the deterministic hash rule and biases at zero. Only `fit_mlp` (or the matching update loop) is inside the clock; data construction, metrics, and printing are outside.
+- **Training:** `hidden = 4`, `epochs = 300`, `lr = 2.0`, `seed = 7`; weights initialized from the deterministic hash rule (seed reduced modulo `2^32` before multiplication) and biases at zero. Only `fit_mlp` (or the matching update loop) is inside the clock; data construction, metrics, and printing are outside.
 - **Parity fields (22):** all 17 parameters (`w1x1_0..3`, `w1x2_0..3`, `b1_0..3`, `w2_0..3`, `b2`) plus 5 metrics (`train_loss`, `train_accuracy`, `test_loss`, `test_accuracy`, `predicted_true`).
+- **Boundary rule:** prediction uses the logit sign (`z >= 0`); the reported probability can round to exactly `0.5` for tiny negative logits, so `probability >= 0.5` is not used as the prediction rule.
 - **History mode:** `--history` prints `epoch,train_loss` for epochs `0..300` (loss before each update, then the final loss after 300 updates); it is untimed and checked at every epoch by `scripts/prepare_chart_data.py`.
 
 | Item | Value |

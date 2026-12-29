@@ -88,8 +88,24 @@ priv fn class_log_joint(c: GaussianClass, s: Sample) -> f64 {
         + gaussian_log_density(s.x2, c.mean2, c.var2)
 }
 
-/// Validate a sample and return `(log_joint_false, log_joint_true)`.
+/// Check that a model has finite parameters in the valid Gaussian range.
+priv fn nb_validate_model(m: NaiveBayes) fails { NaiveBayesError } {
+    let c = [m.class_false, m.class_true]
+    for g in c {
+        if !std.f64.is_finite(g.prior) || !std.f64.is_finite(g.mean1) || !std.f64.is_finite(g.mean2)
+            || !std.f64.is_finite(g.var1) || !std.f64.is_finite(g.var2) {
+            fail .NotFinite
+        }
+        if !(g.prior > 0.0) || g.prior > 1.0 || !(g.var1 > 0.0) || !(g.var2 > 0.0) {
+            fail .BadOption
+        }
+    }
+    if !std.f64.is_finite(m.variance_floor) || !(m.variance_floor > 0.0) { fail .BadOption }
+}
+
+/// Validate a model and a sample and return `(log_joint_false, log_joint_true)`.
 priv fn log_joints(m: NaiveBayes, s: Sample) -> (f64, f64) fails { NaiveBayesError } {
+    nb_validate_model(m)?
     if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
     let lf = class_log_joint(m.class_false, s)
     let lt = class_log_joint(m.class_true, s)
