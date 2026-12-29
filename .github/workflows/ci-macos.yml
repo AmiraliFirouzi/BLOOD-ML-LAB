@@ -57,5 +57,7 @@ jobs:
           python scripts/plot_k_means.py
           python scripts/compare.py decision_tree --runs 3
           python scripts/plot_decision_tree.py
+          python scripts/compare.py naive_bayes --runs 3
+          python scripts/plot_naive_bayes.py
           python scripts/prepare_chart_data.py
           blood run charts.main

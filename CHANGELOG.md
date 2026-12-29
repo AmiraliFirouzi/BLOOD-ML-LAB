@@ -2,6 +2,19 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.9.0] - 2026-12-29
+
+### Added
+
+- `ml/naive_bayes.blood`: binary Gaussian naive Bayes on two numeric features with diagonal class-conditional variances, two-pass Kahan moment estimates, positive `variance_floor` clamping, stable log-posterior and log-loss evaluation, and explicit `NaiveBayesError` failures (`Empty`, `OneClass`, `BadOption`, `NotFinite`, `Overflow`).
+- 14 new registered tests (9 unit, 4 comprehensive, 1 integration), bringing the suite to 98 tests (62 unit, 29 comprehensive, 7 integration): hand-computed parameter fits, variance clamping, symmetric posterior and tie rule, identical-class analytic `ln 2` loss, unequal-variance quadratic boundary, all error variants, overflow in moments and log densities, direct-probability consistency, reference quasi-Gaussian dataset, floor sweep, order invariance, zero-variance classes, and a train/holdout pipeline test matching the analytic Bayes accuracy.
+- Four-language Gaussian naive Bayes benchmark (Blood, C, Python, NumPy) on 200,000 training / 50,000 test deterministic quasi-Gaussian points with parity over 16 fields and a 10-floor untimed `--sweep`, three matplotlib figures, two hemocharts figures, and Report 7 (`docs/results/naive-bayes.md`).
+- Naive Bayes integrated into `scripts/compare.py`, `scripts/plot_naive_bayes.py`, `scripts/prepare_chart_data.py`, the build scripts, CI, the hemocharts sweep/runtime charts (`naive_bayes_sweep.png`, `runtime_naive_bayes.png`), and the seven-benchmark summary chart.
+
+### Changed
+
+- `docs/ROADMAP.md` marks Step 7 done and Step 8 (PCA with power iteration) next; `README.md`, `docs/PROJECT.md`, `docs/SETUP.md`, and `docs/TESTS.md` reflect 98 tests and 37 figures (21 matplotlib + 16 hemocharts); earlier reports carry the updated total counts and reproduction notes.
+
 ## [0.8.1] - 2026-12-29
 
 ### Fixed

@@ -11,8 +11,8 @@ Each step is one algorithm implemented from scratch in `ml/`, with tests, a Bloo
 | 4 | k-nearest neighbours | sorting, distances, tie handling | C, Python, NumPy | done |
 | 5 | k-means clustering (Lloyd with a fixed seed) | `std.rand.seeded`, vector data; later compare with Blood's own `pkg/kmeans` | C, Python, NumPy | done |
 | 6 | Decision tree (CART with Gini impurity) | recursive enums, sorting, exact rational comparisons | C, Python, NumPy | done |
-| 7 | Naive Bayes | `Map`, counts, log-probabilities | C, Python, NumPy | next |
-| 8 | Principal component analysis (PCA) with power iteration | numerical linear algebra, convergence and accuracy | C, Python, NumPy | planned |
+| 7 | Gaussian Naive Bayes | classes, two-pass moments, Kahan sums, log-space posterior | C, Python, NumPy | done |
+| 8 | Principal component analysis (PCA) with power iteration | numerical linear algebra, convergence and accuracy | C, Python, NumPy | next |
 | 9 | Small neural network (MLP) with backpropagation | matrices, layers, closures or structs | C, Python, NumPy | planned |
 | 10 | Optimization: SIMD with `std.simd`, `blood bench` and `blood profile` | `@budget`, memory, hidden clones | C, NumPy, plain Blood | planned |
 | 11 | Data pipeline on a real dataset with `pkg/csv` | Blood's bundled packages | Python (pandas/NumPy) | planned |

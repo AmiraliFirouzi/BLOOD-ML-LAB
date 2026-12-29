@@ -3,9 +3,10 @@
 Runs the four implementations of linear regression and logistic regression in `--history`
 mode (loss at epochs 0..E, before each update and after the last one), k-means in `--history`
 mode (inertia at iterations 1..T), the four k-NN implementations in `--sweep` mode (odd k from
-1 to 29), the four decision tree implementations in `--sweep` mode (max_depth 1..10), and
-reads the JSON files written by `scripts/compare.py` (which must have been run for all six
-benchmarks first).
+1 to 29), the four decision tree implementations in `--sweep` mode (max_depth 1..10), the
+four Gaussian naive Bayes implementations in `--sweep` mode (ten variance floors), and
+reads the JSON files written by `scripts/compare.py` (which must have been run for all
+seven benchmarks first).
 
 Checks numerical parity at every epoch/k and writes:
 
@@ -15,9 +16,11 @@ Checks numerical parity at every epoch/k and writes:
   results/tmp/chart_data/k_sweep_<lang>.txt         `k,accuracy` per line
   results/tmp/chart_data/decision_tree_sweep_<lang>.txt
                                                     `depth,test_accuracy` per line
+  results/tmp/chart_data/naive_bayes_sweep_<lang>.txt
+                                                    `floor,test_log_loss` per line
   results/tmp/chart_data/runtime_<name>.txt         `label,min,q1,median,q3,max[,outliers]`
                                                     for timed samples divided by the median
-  results/tmp/chart_data/summary_<lang>.txt         six slowdowns (linear, stats, logistic, k-NN, k-means, tree)
+  results/tmp/chart_data/summary_<lang>.txt         seven slowdowns (linear, stats, logistic, k-NN, k-means, tree, Bayes)
   results/tmp/chart_checks.json                     summary of every check
 
 Language order in every file and chart: blood, c, numpy, python. Short labels: Blood, C,
@@ -31,6 +34,7 @@ Usage:
     python scripts/compare.py k_nearest_neighbors --runs 5
     python scripts/compare.py k_means --runs 5
     python scripts/compare.py decision_tree --runs 5
+    python scripts/compare.py naive_bayes --runs 5
     python scripts/prepare_chart_data.py
     blood run charts.main
 """
@@ -50,7 +54,7 @@ EXE = ".exe" if os.name == "nt" else ""
 
 LANGS = ["blood", "c", "numpy", "python"]
 SHORT = {"blood": "Blood", "c": "C", "numpy": "NumPy", "python": "Python"}
-BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree"]
+BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree", "naive_bayes"]
 HISTORY = {
     "linear_regression": {"epochs": 200, "compare_field": "mse", "scale": 1e12},
     "logistic_regression": {"epochs": 100, "compare_field": "log_loss", "scale": 1e16},
@@ -360,6 +364,69 @@ def collect_decision_tree_sweep():
     }
 
 
+def collect_naive_bayes_sweep():
+    name = "naive_bayes"
+    rows = {}
+    expected_floors = [0.25, 1.0, 2.0, 4.0, 8.0, 12.0, 16.0, 24.0, 32.0, 64.0]
+    for lang in LANGS:
+        parsed = []
+        for row in run_lines(commands(name)[lang], "--sweep"):
+            parts = row.split(",")
+            if len(parts) != 5:
+                raise SystemExit(f"{name}/{lang}: bad sweep row {row!r}")
+            parsed.append((float(parts[0]), float(parts[1]), float(parts[2]),
+                           float(parts[3]), int(parts[4])))
+        if [p[0] for p in parsed] != expected_floors:
+            raise SystemExit(f"{name}/{lang}: expected floors {expected_floors}, got {[p[0] for p in parsed]}")
+        rows[lang] = parsed
+
+    max_train_spread = 0.0
+    max_test_spread = 0.0
+    max_loss_spread = 0.0
+    for i in range(len(rows["blood"])):
+        for col, label in ((1, "train_accuracy"), (2, "test_accuracy"), (3, "test_log_loss")):
+            vals = [rows[lang][i][col] for lang in LANGS]
+            spread = max(vals) - min(vals)
+            if spread > 1e-12:
+                raise SystemExit(
+                    f"{name}: {label} spread at floor {expected_floors[i]}: {spread:.3g}"
+                )
+            if col == 1:
+                max_train_spread = max(max_train_spread, spread)
+            elif col == 2:
+                max_test_spread = max(max_test_spread, spread)
+            else:
+                max_loss_spread = max(max_loss_spread, spread)
+        positives = [rows[lang][i][4] for lang in LANGS]
+        if len(set(positives)) != 1:
+            raise SystemExit(f"{name}: predicted_true differs at floor {expected_floors[i]}: {positives}")
+
+    for lang in LANGS:
+        lines = "\n".join(f"{floor!r},{loss!r}" for floor, _, _, loss, _ in rows[lang]) + "\n"
+        (CHART_DIR / f"{name}_sweep_{lang}.txt").write_text(lines, encoding="utf-8")
+
+    train_accs = [p[1] for p in rows["blood"]]
+    test_accs = [p[2] for p in rows["blood"]]
+    losses = [p[3] for p in rows["blood"]]
+    positives = [p[4] for p in rows["blood"]]
+    print(
+        f"naive Bayes sweep: floors {expected_floors[0]}..{expected_floors[-1]}, "
+        f"test log loss {min(losses):.4f}..{max(losses):.4f}, max spread "
+        f"{max_train_spread:.3g}/{max_test_spread:.3g}/{max_loss_spread:.3g}"
+    )
+    return {
+        "floors": expected_floors,
+        "train_accuracies": train_accs,
+        "test_accuracies": test_accs,
+        "test_log_losses": losses,
+        "predicted_true": positives,
+        "max_train_accuracy_spread": max_train_spread,
+        "max_test_accuracy_spread": max_test_spread,
+        "max_test_log_loss_spread": max_loss_spread,
+        "predicted_true_spread": 0,
+    }
+
+
 def collect_timings():
     summary = {}
     for name in BENCHMARKS:
@@ -404,6 +471,7 @@ def main():
     checks["k_means_history"] = collect_kmeans_history()
     checks["k_nearest_neighbors_sweep"] = collect_sweep()
     checks["decision_tree_sweep"] = collect_decision_tree_sweep()
+    checks["naive_bayes_sweep"] = collect_naive_bayes_sweep()
     checks["timings"] = collect_timings()
     (TMP / "chart_checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
     print(f"wrote chart data to {CHART_DIR.relative_to(ROOT)} and checks to results/tmp/chart_checks.json")

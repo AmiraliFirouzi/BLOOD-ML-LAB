@@ -11,6 +11,7 @@ Usage:
     python scripts/compare.py k_nearest_neighbors --runs 5
     python scripts/compare.py k_means --runs 5
     python scripts/compare.py decision_tree --runs 5
+    python scripts/compare.py naive_bayes --runs 5
 
 Every implementation prints one line of `key=value` tokens (at least `fit_ns`). Only the
 timed region inside each program is measured; process startup, dataset construction and
@@ -102,6 +103,21 @@ BENCHMARKS = {
         "table_fields": ["nodes", "leaves", "train_accuracy", "test_accuracy"],
         "parity_fields": ["nodes", "leaves", "depth", "root_feature", "root_threshold",
                           "train_accuracy", "test_accuracy", "predicted_true"],
+    },
+    "naive_bayes": {
+        "implementations": [
+            (blood_label(), [str(ROOT / f"results/tmp/naive_bayes_blood{EXE}")]),
+            ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/naive_bayes_c{EXE}")]),
+            ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/naive_bayes_numpy.py")]),
+            ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/naive_bayes.py")]),
+        ],
+        "table_fields": ["test_accuracy", "test_log_loss", "predicted_true"],
+        "parity_fields": [
+            "count_false", "count_true", "prior_false", "prior_true",
+            "mean_false_x1", "mean_false_x2", "mean_true_x1", "mean_true_x2",
+            "var_false_x1", "var_false_x2", "var_true_x1", "var_true_x2",
+            "train_accuracy", "test_accuracy", "test_log_loss", "predicted_true",
+        ],
     },
 }
 

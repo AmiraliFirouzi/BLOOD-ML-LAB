@@ -73,7 +73,7 @@ The training set is validated once per `predict_all` / `accuracy` call; each que
 
 ## 4. Verification
 
-This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the project now has **84 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the project now has **98 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (8):** squared and Euclidean distance on the 3-4-5 triangle; `k = 1` returns the nearest label and breaks equal distances by lower training index; majority vote for `k = 3` and `k = 5` plus the nearest-label rule for an even-k 2–2 tie; hand-computed accuracy (`2/3` for `k = 1` and `k = 3`) and `predict_all` output on three queries; `k` equal to the training size reduces to the global majority label; refusal of empty training/query input; refusal of `k = 0` and `k > n`; refusal of NaN coordinates and overflowing distances (`±1e308`).
 - **Comprehensive (4):**
@@ -83,7 +83,7 @@ This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the proje
   - *Reference holdout accuracies:* on the 300-point deterministic dataset split 200 train / 100 queries, accuracy is `0.90` (`k = 1`), `0.91` (`k = 3`), `0.91` (`k = 5`), `0.89` (`k = 7`), `0.89` (`k = 9`), and `k = 5` predicts 51 positives (all checked to `1e-12`).
 - **Integration (1):** builds the 300-point dataset, splits it 200/100, checks the holdout accuracies for `k = 1, 3, 5`, confirms `accuracy > 0.85`, the positive count `51`, and that `predict_all` agrees with `predict` on the first query.
 
-All 84 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 98 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -154,7 +154,7 @@ Figures 1-3 and 5 are drawn by `scripts/plot_k_nearest_neighbors.py` with matplo
 - **Blood is faster than the C baseline (169 ms vs 276 ms) in this experiment.** The C baseline sorts with the standard-library `qsort`, which calls a comparison function through a pointer for every comparison; Blood's generic `sort_by` is specialized per element type by the compiler. This measures the baseline implementations, not an inherent C limitation: a C baseline with an inlined sort or a partial selection of the `k` smallest distances would be faster. A fairer C baseline is a natural follow-up experiment.
 - **Pure Python is 7.00x slower than NumPy** (1070.83 ms) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
 - **The empirical accuracy agrees with theory.** The Bayes accuracy of the overlapping uniform squares is `≈ 0.892`; the `k = 5` holdout accuracy `0.8667` on 600 queries is within about 0.025 of it, the original accuracy-versus-`k` curve stays in `[0.860, 0.877]`, and the extended sweep over odd `k = 1..29` stays in `[0.8600, 0.8867]`. All four implementations agree exactly at every `k` (Figure 4).
-- **Across the first four reports**, Blood and C remain within a small factor of each other on every workload (except the k-NN C baseline's slow `qsort`), while NumPy ranges from 13.2x slower than C (Report 1) to fastest (Report 2) to 5.19x slower than C (Report 3) to fastest overall (Report 4). Report 5 adds k-means, where C leads Blood by 2.13x and NumPy is 49.9x slower than C because its exact-parity baseline keeps sequential Python loops. Report 6 adds the decision tree, where Blood and C are level and NumPy keeps the exact rational candidate loop in Python. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all six benchmarks in one chart.
+- **Across the first four reports**, Blood and C remain within a small factor of each other on every workload (except the k-NN C baseline's slow `qsort`), while NumPy ranges from 13.2x slower than C (Report 1) to fastest (Report 2) to 5.19x slower than C (Report 3) to fastest overall (Report 4). Report 5 adds k-means, where C leads Blood by 2.13x and NumPy is 49.9x slower than C because its exact-parity baseline keeps sequential Python loops. Report 6 adds the decision tree, where Blood and C are level and NumPy keeps the exact rational candidate loop in Python. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all seven benchmarks in one chart.
 
 ## 9. Limitations
 
@@ -179,7 +179,7 @@ blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py k_nearest_neighbors --runs 5
 python scripts\plot_k_nearest_neighbors.py
-# after compare.py has been run for all six benchmarks (see README quick start):
+# after compare.py has been run for all seven benchmarks (see README quick start):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

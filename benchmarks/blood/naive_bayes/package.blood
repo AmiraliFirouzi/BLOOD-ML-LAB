@@ -1,0 +1,9 @@
+/// Benchmark: Gaussian naive Bayes binary classification with two features.
+Package {
+    name: "bench.naive_bayes"
+    version: "0.1.0"
+    entry: "bench.naive_bayes.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio, .Env]
+    test_caps: []
+}

@@ -88,10 +88,10 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 - `blood --version` must print `blood 0.0.26`.
 - `blood check` must print `ok: check`.
 - `blood pkg fetch` must report two verified dependencies.
-- `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 84 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).
+- `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 98 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).
 - `blood lint` must report 0 findings.
-- The six Python plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, `plot_k_nearest_neighbors.py`, `plot_k_means.py`, and `plot_decision_tree.py`) must write eighteen PNG files into `docs/results/figures/blood/`.
-- After `python scripts/prepare_chart_data.py`, `blood run charts.main` must write fourteen more PNG files into `docs/results/figures/blood/` (three histories, two parity charts, one k sweep, one decision-tree depth sweep, six runtime distributions, one summary), for 32 PNGs in total.
+- The seven Python plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, `plot_k_nearest_neighbors.py`, `plot_k_means.py`, `plot_decision_tree.py`, and `plot_naive_bayes.py`) must write twenty-one PNG files into `docs/results/figures/blood/`.
+- After `python scripts/prepare_chart_data.py`, `blood run charts.main` must write sixteen more PNG files into `docs/results/figures/blood/` (three histories, two parity charts, three sweep charts, seven runtime distributions, one summary), for 37 PNGs in total.
 
 ## Troubleshooting
 
@@ -104,5 +104,5 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 | `tar.exe: Can't initialize filter; unable to run program "xz"` | Windows `tar` has no xz helper | Use 7-Zip or the Python decompression method above |
 | `ModuleNotFoundError: numpy` or `matplotlib` | Python dependencies missing | `pip install -r requirements.txt` |
 | `package.lock: hemocharts ... missing or invalid package provenance receipt` | Blood packages were never fetched on this machine | `blood pkg fetch` |
-| `prepare_chart_data.py`: `missing .../compare_<name>.json` | `compare.py` was not run for all six benchmarks | Run `compare.py` for linear_regression, descriptive_stats, logistic_regression, k_nearest_neighbors, k_means, and decision_tree first |
+| `prepare_chart_data.py`: `missing .../compare_<name>.json` | `compare.py` was not run for all seven benchmarks | Run `compare.py` for linear_regression, descriptive_stats, logistic_regression, k_nearest_neighbors, k_means, decision_tree, and naive_bayes first |
 | `charts.main` fails reading `results/tmp/chart_data/...` | Chart inputs were not prepared | Run `python scripts/prepare_chart_data.py` before `blood run charts.main` |

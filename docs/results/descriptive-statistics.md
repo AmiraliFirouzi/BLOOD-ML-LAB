@@ -67,13 +67,13 @@ For `correlation`, the variance and covariance sums are checked for finiteness a
 
 ## 4. Verification
 
-This step added 20 tests (14 unit, 5 comprehensive, and 1 integration); the project now has **84 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This step added 20 tests (14 unit, 5 comprehensive, and 1 integration); the project now has **98 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (14):** hand-computed mean; variance, sample variance and standard deviation; covariance and correlation; correlation equal to `±1` for perfect linear relations; refusal of empty, too-short, mismatched, constant, and non-finite inputs (including overflowing variance sums in `correlation`) for every function.
 - **Comprehensive (5):** variance accuracy under a `1e9` offset; invariance of correlation under positive affine transforms, sign flip under negative scaling, and exact `±1` at scale `1e153` where the variance product would overflow; population, sample and scaled-variable identities on a 100-point symmetric series; symmetry of MSE/MAE and scale behaviour of R²; the identity `R² = 1 − MSE / var(y)`.
 - **Integration (1):** on 240 deterministic noisy points split 160/80, linear regression is fitted on the training slice, predictions are produced for every point, and MSE, MAE and R² are evaluated on the held-out slice (`mse = 0.015309942128952325`, `mae = 0.10689845306457299`, `r2 = 0.969735544450447`); the model's own `mse` method agrees with `ml.mse` within `1e-12`, and mean, standard deviation and correlation of the training data match expected values.
 
-All 84 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 98 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -170,7 +170,7 @@ blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py descriptive_stats --runs 5
 python scripts\plot_descriptive_stats.py
-# after compare.py has been run for all six benchmarks (see README quick start):
+# after compare.py has been run for all seven benchmarks (see README quick start):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

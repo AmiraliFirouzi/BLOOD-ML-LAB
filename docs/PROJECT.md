@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.6, 2026-12-29
+Version 0.7, 2026-12-29
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -30,7 +30,7 @@ What this project is not:
 | Toolchains | Outside the repository: Blood in `%LOCALAPPDATA%\Programs\Blood` (Windows) or `~/.local/blood` (Linux/macOS); LLVM in `%LOCALAPPDATA%\blood-lab\llvm` or `BLOOD_LLVM_BIN` |
 | Plots | Data, fit, and contour figures by Python matplotlib scripts (`plot_<name>.py`, versions pinned in `requirements.txt`); cross-language histories, parity, sweeps, runtime distributions, and the cross-algorithm summary by the Blood `charts` package with hemocharts; output in `docs/results/figures/blood/` |
 | Charts dependency | `hemocharts` 0.1.0 (MIT) and `hemocharts.svg` pinned by commit `82cee462831bbc43eb2f7b8a2c2420613a3d2427` in `package.lock`; fetched with `blood pkg fetch` |
-| Untimed data modes | Every benchmark implementation supports `--history` (linear and logistic regression: `epoch,loss` for epochs 0..E; k-means: `iteration,inertia` for iterations 1..T) or `--sweep` (k-NN: `k,accuracy,predicted_true` for odd k = 1..29; decision tree: `depth,train_accuracy,test_accuracy,nodes,leaves` for max_depth = 1..10); default timed output is unchanged |
+| Untimed data modes | Every benchmark implementation supports `--history` (linear and logistic regression: `epoch,loss` for epochs 0..E; k-means: `iteration,inertia` for iterations 1..T) or `--sweep` (k-NN: `k,accuracy,predicted_true` for odd k = 1..29; decision tree: `depth,train_accuracy,test_accuracy,nodes,leaves` for max_depth = 1..10; naive Bayes: `floor,train_accuracy,test_accuracy,test_log_loss,predicted_true` for ten variance floors); default timed output is unchanged |
 | License | MIT (see `LICENSE`) |
 | Repository | Public: <https://github.com/AmiraliFirouzi/BLOOD-ML-LAB> |
 
@@ -210,3 +210,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-29 | Dedicated Blood upgrade: installed Blood 0.0.26 (SHA-256 verified), moved the workspace pin to `0.0.26`, confirmed package lock unchanged, compiled and passed all 70 tests natively and on the VM, re-ran all five benchmarks/figures/reports on the new compiler, and updated CI/setup/docs. Version 0.7.0. |
 | 2026-12-29 | Step 6 complete: binary CART classification tree (`ml/decision_tree.blood`) with exact rational Gini split comparison, checked arithmetic, deterministic feature/threshold tie rules, and midpoint rounding fallback; 14 new tests, a four-language benchmark with exact parity over 8 fields and all 10 depth-sweep rows, Report 6, and decision tree integrated into the hemocharts sweep/runtime/summary pipeline. Version 0.8.0, 84 tests, 32 figures. |
 | 2026-12-29 | Independent audit across all six algorithms and reports: fixed correlation overflow at large finite scale (`ml/stats.blood` and test assertions), fixed GitHub math macro (`\mathrm{Gini}`), corrected stale counts/encoding glitches and k-means++ notation, and verified all tests, benchmarks, figures, and references. Version 0.8.1. |
+| 2026-12-29 | Step 7 complete: Gaussian naive Bayes (`ml/naive_bayes.blood`) with diagonal class-conditional Gaussian variances, Kahan two-pass moment estimates, variance floor, stable log-space posterior and log loss; 14 new tests, four-language benchmark with parity over 16 fields and a 10-floor sweep, Report 7, and Naive Bayes integrated into the hemocharts sweep/runtime/summary pipeline. Version 0.9.0, 98 tests, 37 figures. |

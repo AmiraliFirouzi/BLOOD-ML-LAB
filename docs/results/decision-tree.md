@@ -87,7 +87,7 @@ if !best_found || ratio_less(num, den, best_num, best_den) {
 
 ## 4. Verification
 
-This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The project now has **84 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 53 unit, 25 comprehensive, and 6 integration.
+This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The project now has **98 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 62 unit, 29 comprehensive, and 7 integration.
 
 - **Unit (9):**
   - hand-computed separable split (`x1` values `0, 1, 5, 6`) chooses feature 0 and the midpoint threshold `3.0`, gives two pure leaves with sample counts 2 and 2, and accuracy `1.0`;
@@ -106,7 +106,7 @@ This step added 14 tests: 9 unit, 4 comprehensive, and 1 integration. The projec
   - *Memorization:* on 80 training points from the diagonal dataset, a depth-1 stump has train/holdout accuracy `0.625`/`0.45`, while a fully grown tree (depth limit 16) stops at actual depth 5 with 13 nodes and 7 leaves, reaches training accuracy `1.0` and holdout accuracy `0.85` (gap `0.15`).
 - **Integration (1):** on 400 deterministic diagonal points split 300 train / 100 holdout, `fit_decision_tree(train, 4, 2)` returns 15 nodes, 8 leaves, depth 4, root feature 0 threshold `0.9207832049578428`, train accuracy `0.93`, holdout accuracy `0.92` (57 predicted positives against 61 true positives), above the majority-class baseline `0.39` and above `0.85`.
 
-All 84 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 98 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -221,7 +221,7 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py decision_tree --runs 5
 python scripts\plot_decision_tree.py
-# after compare.py has been run for all six benchmarks (see README quick start):
+# after compare.py has been run for all seven benchmarks (see README quick start):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

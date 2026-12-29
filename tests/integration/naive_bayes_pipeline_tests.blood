@@ -1,0 +1,85 @@
+/// End-to-end Gaussian naive Bayes pipeline: deterministic quasi-Gaussian data, 400 train
+/// / 200 holdout, fit on the training slice, evaluate holdout accuracy and log loss, and
+/// compare the result with the analytic Bayes accuracy for the generating distribution.
+namespace tests.integration
+
+/// Integer mixer for deterministic uniform values.
+fn nb_pipeline_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// Quasi-Gaussian points: center + 1.25 * (sum of 12 uniforms - 6), center +1 for true
+/// and -1 for false, with balanced labels.
+fn nb_pipeline_points(start: u64, n: u64) -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let label = i % 2 == 0
+        let center: f64 = if label { 1.0 } else { -1.0 }
+        let z1: f64 = -6.0
+        let z2: f64 = -6.0
+        for j in 0..12 {
+            z1 += nb_pipeline_hash32(i + 101 * j + 17).to_f64() / 4294967296.0
+            z2 += nb_pipeline_hash32(i + 100003 + 101 * j + 17).to_f64() / 4294967296.0
+        }
+        pts.push(ml.Sample {
+            x1: center + 1.25 * z1
+            x2: center + 1.25 * z2
+            label
+        })
+    }
+    pts
+}
+
+fn nb_pipeline_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+@tag("integration")
+test "Gaussian naive Bayes pipeline: fit train, evaluate holdout and match Bayes accuracy" {
+    let train = nb_pipeline_points(0, 400)
+    let holdout = nb_pipeline_points(400, 200)
+    let m = ml.fit_naive_bayes(train, 1e-6)?
+    assert m.count_false == 200 && m.count_true == 200
+    assert nb_pipeline_approx(m.class_false.prior, 0.5, 1e-12)
+    assert nb_pipeline_approx(m.class_true.prior, 0.5, 1e-12)
+    assert nb_pipeline_approx(m.class_false.mean1, -0.8237788408310734, 1e-12)
+    assert nb_pipeline_approx(m.class_false.mean2, -0.8175175512136775, 1e-12)
+    assert nb_pipeline_approx(m.class_true.mean1, 1.148500522026734, 1e-12)
+    assert nb_pipeline_approx(m.class_true.mean2, 1.1492070440159297, 1e-12)
+    assert nb_pipeline_approx(m.class_false.var1, 1.4221334828329748, 1e-12)
+    assert nb_pipeline_approx(m.class_false.var2, 1.7451058886844928, 1e-12)
+    assert nb_pipeline_approx(m.class_true.var1, 1.4162590836029196, 1e-12)
+    assert nb_pipeline_approx(m.class_true.var2, 1.7435189439249041, 1e-12)
+
+    let train_accuracy = m.accuracy(train)?
+    let holdout_accuracy = m.accuracy(holdout)?
+    let train_loss = m.log_loss(train)?
+    let holdout_loss = m.log_loss(holdout)?
+    assert nb_pipeline_approx(train_accuracy, 0.865, 1e-12)
+    assert nb_pipeline_approx(holdout_accuracy, 0.875, 1e-12)
+    assert nb_pipeline_approx(train_loss, 0.3193337484897338, 1e-10)
+    assert nb_pipeline_approx(holdout_loss, 0.3057773593853605, 1e-10)
+    assert holdout_accuracy > 0.80
+    assert holdout_accuracy > 0.5
+    // Analytic Bayes accuracy for equal priors, centers +/-(1,1), and std 1.25:
+    // Phi(sqrt(8) / (2 * 1.25)).
+    let bayes_accuracy = 0.8710504823538303
+    assert nb_pipeline_approx(holdout_accuracy, bayes_accuracy, 0.05)
+
+    let predicted_true: u64 = 0
+    let correct: u64 = 0
+    for s in holdout {
+        let p = m.probability(s)?
+        assert p >= 0.0 && p <= 1.0
+        let predicted = m.predict(s)?
+        assert predicted == (p >= 0.5)
+        if predicted { predicted_true += 1 }
+        if predicted == s.label { correct += 1 }
+    }
+    assert predicted_true == 103
+    assert correct == 175
+}

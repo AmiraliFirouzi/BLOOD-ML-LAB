@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 53 | `blood test ml tests/integration --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 25 | `blood test ml tests/integration --tag comprehensive` | all pass |
-| Integration (`integration`) | 6 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 84 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 84 of 84 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 62 | `blood test ml tests/integration --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 29 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Integration (`integration`) | 7 | `blood test ml tests/integration --tag integration` | all pass |
+| Total | 98 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 98 of 98 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -168,6 +168,32 @@ Integration test file: `tests/integration/decision_tree_pipeline_tests.blood`
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | DT-I1 | `decision tree pipeline: fit on train, evaluate holdout and beat majority baseline` | integration | On 400 deterministic diagonal points split 300 train / 100 holdout, `fit_decision_tree(train, 4, 2)` returns 15 nodes, 8 leaves, depth 4, root feature 0 threshold `0.9207832049578428`, train accuracy `0.93`, holdout accuracy `0.92` (92 correct, 57 predicted positives vs 61 true), above `0.85` and above the majority-class baseline `0.39`. |
+
+## Gaussian Naive Bayes (`NB`)
+
+Unit and comprehensive test file: `ml/naive_bayes_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| NB-U1 | `fit computes hand-computed Gaussian class parameters` | unit | On 4 false and 4 true points, `fit_naive_bayes(data, 1e-6)` gives counts 4/4, priors `0.5`/`0.5`, false mean `(1,1)`, true mean `(11,2)`, and all four variances equal to `1.0` (tolerance `1e-12`). |
+| NB-U2 | `variance floor clamps zero variances` | unit | Repeated points with zero within-class variance are clamped to `0.25` or `1.5` for every feature while the means `(1,2)` and `(5,6)` stay exact. |
+| NB-U3 | `predict and probability follow the symmetric Gaussian posterior` | unit | Symmetric training data give means `(-1,-1)` and `(1,1)`, origin probability `0.5` with `true` tie prediction, mirrored queries whose probabilities sum to `1`, and the expected classes at `(2,2)` and `(-2,-2)`. |
+| NB-U4 | `identical class distributions give uniform posterior and ln 2 loss` | unit | With identical `GaussianClass` distributions and priors `0.5`, probability is `0.5` everywhere, prediction is `true`, accuracy is `0.5`, and `log_loss = ln 2` within `1e-12`. |
+| NB-U5 | `unequal class variances produce a quadratic decision rule` | unit | With both class means at `(0,0)` and variances `0.5` (false) vs `2.0` (true), the narrow class wins at the origin and `(0.5,0)`, while the wide class wins at `(3,0)`, `(0,3)`, and `(-3,0)`. |
+| NB-U6 | `fit refuses empty data, bad options, one class and non-finite features` | unit | `fit_naive_bayes` returns `Empty` on empty input, `BadOption` for zero/negative/NaN/infinite floor, `OneClass` when only one label is present, `NotFinite` for NaN/`±inf` features, and `Overflow` for overflowing sums and squared deviations. |
+| NB-U7 | `evaluation refuses invalid input and overflowing log densities` | unit | `accuracy` and `log_loss` return `Empty` on empty input; `predict`/`probability`/`accuracy`/`log_loss` return `NotFinite` for NaN or infinite samples and `Overflow` when a far query overflows a `1e-300` variance floor. |
+| NB-U8 | `separated clusters are classified perfectly with small log loss` | unit | Four copies each of `(-2,-2)` and `(2,2)` with floor `1.0` give accuracy `1.0` and log loss between `0` and `1e-5`. |
+| NB-U9 | `accuracy and log loss agree with direct probabilities` | unit | On 50 deterministic queries, `predict` equals `probability >= 0.5`, and `accuracy` and `log_loss` match direct probability-based sums within `1e-12`/`1e-15`. |
+| NB-C1 | `reference Gaussian dataset matches fitted parameters and holdout metrics` | comprehensive | On 400 train / 100 holdout deterministic points, class counts `200`/`200`, priors `0.5`, eight means/variances, train accuracy `0.865`, holdout accuracy `0.88`, log losses `0.3193337484897338`/`0.26349859514059665`, holdout positives `54`, and proximity to Bayes accuracy `0.8710504823538303` are checked. |
+| NB-C2 | `variance floors preserve the symmetric boundary and increase log loss` | comprehensive | Floors `1e-6`, `2.0`, and `8.0` keep holdout accuracy `0.88` and the same predictions while holdout log loss rises through `0.26349859514059665`, `0.2761158243381587`, and `0.48849347248935915`; variances equal the floor when it dominates. |
+| NB-C3 | `training order does not change predictions or metrics` | comprehensive | Reversing 200 training points preserves all fitted means/variances within `1e-12`, all holdout predictions, accuracy, and log loss within `1e-12`. |
+| NB-C4 | `tiny and large floors handle zero-variance classes` | comprehensive | Zero-variance classes with floors `1e-100` and `2.0` keep probabilities finite in `[0,1]`, predict origin `false` and midpoint `(1,0)` as a `0.5` tie (`true`), and return finite non-negative log loss. |
+
+Integration test file: `tests/integration/naive_bayes_pipeline_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| NB-I1 | `Gaussian naive Bayes pipeline: fit train, evaluate holdout and match Bayes accuracy` | integration | On 400 train / 200 holdout deterministic points, `fit_naive_bayes(train, 1e-6)` returns counts `200`/`200`, priors `0.5`, pinned means/variances, train accuracy `0.865` with log loss `0.3193337484897338`, holdout accuracy `0.875` with log loss `0.3057773593853605` and 103 positives; holdout accuracy exceeds `0.80`, exceeds the majority baseline `0.5`, and is within `0.05` of Bayes accuracy `0.8710504823538303`. |
 
 ## How to register a new test
 

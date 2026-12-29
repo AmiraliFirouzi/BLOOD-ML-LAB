@@ -1,0 +1,288 @@
+/// Gaussian naive Bayes classification on two numeric features.
+///
+/// Each class `c` in {false, true} has a prior `pi_c`, feature means `mu_c1, mu_c2`,
+/// and diagonal Gaussian variances `var_c1, var_c2`. The naive Bayes assumption makes
+/// the features conditionally independent given the class:
+///
+///   p(x1, x2 | c) = N(x1; mu_c1, var_c1) * N(x2; mu_c2, var_c2)
+///   log p(x | c) = -0.5 * sum_j (ln(2*pi*var_cj) + (x_j - mu_cj)^2 / var_cj)
+///
+/// The joint log score of class `c` is `log(pi_c) + log p(x | c)`. The posterior
+/// probability of the true class is the logistic sigmoid of the score difference,
+/// evaluated stably from the two log scores; prediction is `true` when the true-class
+/// score is at least the false-class score (probability >= 0.5).
+///
+/// Fitting estimates priors by class counts and class-conditional means and population
+/// variances (denominator n_c) with two-pass compensated (Kahan) summation. Every
+/// estimated variance is clamped below by the user-supplied positive `variance_floor`,
+/// which keeps zero-variance classes finite and acts as a diagonal variance smoother.
+/// Both classes must have at least one sample. No Laplace prior smoothing is applied.
+///
+/// References: T. Hastie, R. Tibshirani, and J. Friedman, The Elements of Statistical
+/// Learning, 2nd ed., Springer 2009, Section 6.6.3 "The Naive Bayes Classifier",
+/// pp. 210-212, equations (6.26)-(6.27), DOI: 10.1007/978-0-387-84858-7; C. M. Bishop,
+/// Pattern Recognition and Machine Learning, Springer 2006, Section 4.2.1 (pp. 198-200)
+/// and Section 8.2.2 (p. 381, diagonal Gaussian class conditionals), DOI:
+/// 10.1007/978-0-387-45528-0; P. Domingos and M. Pazzani, "On the Optimality of the
+/// Simple Bayesian Classifier under Zero-One Loss", Machine Learning 29, 1997,
+/// pp. 103-130, DOI: 10.1023/A:1007413511361.
+namespace ml
+
+/// Reasons Gaussian naive Bayes cannot fit or evaluate.
+@derive(Copy, Eq, Show)
+pub enum NaiveBayesError {
+    /// The training or evaluation slice is empty.
+    Empty
+    /// The training slice contains no sample of one of the two classes.
+    OneClass
+    /// `variance_floor` is not a positive finite number.
+    BadOption
+    /// A feature value is NaN or infinite.
+    NotFinite
+    /// A mean, variance, log score, or loss left the finite f64 range.
+    Overflow
+}
+
+/// Parameters of one Gaussian class conditional and its prior.
+@derive(Copy, Show)
+pub struct GaussianClass {
+    /// Class prior `n_c / n`.
+    pub prior: f64
+    /// Mean of the first feature within the class.
+    pub mean1: f64
+    /// Mean of the second feature within the class.
+    pub mean2: f64
+    /// Clamped population variance of the first feature within the class.
+    pub var1: f64
+    /// Clamped population variance of the second feature within the class.
+    pub var2: f64
+}
+
+/// A fitted Gaussian naive Bayes binary classifier.
+@derive(Show)
+pub struct NaiveBayes {
+    /// Gaussian parameters and prior of the false (negative) class.
+    pub class_false: GaussianClass
+    /// Gaussian parameters and prior of the true (positive) class.
+    pub class_true: GaussianClass
+    /// Number of false-class training samples.
+    pub count_false: u64
+    /// Number of true-class training samples.
+    pub count_true: u64
+    /// Minimum variance applied to every feature in both classes.
+    pub variance_floor: f64
+}
+
+/// Evaluate the univariate Gaussian log density at `x`.
+priv fn gaussian_log_density(x: f64, mean: f64, var: f64) -> f64 {
+    let d = x - mean
+    -0.5 * (std.f64.ln(2.0 * std.f64.PI * var) + (d * d) / var)
+}
+
+/// Log joint score `log(prior) + log p(x | class)` (not yet range-checked).
+priv fn class_log_joint(c: GaussianClass, s: Sample) -> f64 {
+    std.f64.ln(c.prior)
+        + gaussian_log_density(s.x1, c.mean1, c.var1)
+        + gaussian_log_density(s.x2, c.mean2, c.var2)
+}
+
+/// Validate a sample and return `(log_joint_false, log_joint_true)`.
+priv fn log_joints(m: NaiveBayes, s: Sample) -> (f64, f64) fails { NaiveBayesError } {
+    if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
+    let lf = class_log_joint(m.class_false, s)
+    let lt = class_log_joint(m.class_true, s)
+    if !std.f64.is_finite(lf) || !std.f64.is_finite(lt) { fail .Overflow }
+    (lf, lt)
+}
+
+/// Logistic sigmoid of the true-vs-false log-score difference, evaluated without
+/// forming a potentially overflowing exponent for finite scores.
+priv fn posterior_true(lt: f64, lf: f64) -> f64 {
+    if lt >= lf {
+        let e = std.f64.exp(lf - lt)
+        1.0 / (1.0 + e)
+    } else {
+        let e = std.f64.exp(lt - lf)
+        e / (1.0 + e)
+    }
+}
+
+/// Fit a Gaussian naive Bayes classifier with a positive variance floor.
+/// Validation order: `Empty`, `BadOption`, `NotFinite`, `OneClass`; non-finite
+/// fitted statistics fail with `Overflow`.
+pub fn fit_naive_bayes(data: [Sample], variance_floor: f64) -> NaiveBayes fails { NaiveBayesError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    if !(variance_floor > 0.0) || !std.f64.is_finite(variance_floor) { fail .BadOption }
+
+    let n_false: u64 = 0
+    let n_true: u64 = 0
+    let f1: f64 = 0.0
+    let cf1: f64 = 0.0
+    let f2: f64 = 0.0
+    let cf2: f64 = 0.0
+    let t1: f64 = 0.0
+    let ct1: f64 = 0.0
+    let t2: f64 = 0.0
+    let ct2: f64 = 0.0
+    for s in data {
+        if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
+        if s.label {
+            n_true += 1
+            let y1 = s.x1 - ct1
+            let a1 = t1 + y1
+            ct1 = (a1 - t1) - y1
+            t1 = a1
+            let y2 = s.x2 - ct2
+            let a2 = t2 + y2
+            ct2 = (a2 - t2) - y2
+            t2 = a2
+        } else {
+            n_false += 1
+            let y1 = s.x1 - cf1
+            let a1 = f1 + y1
+            cf1 = (a1 - f1) - y1
+            f1 = a1
+            let y2 = s.x2 - cf2
+            let a2 = f2 + y2
+            cf2 = (a2 - f2) - y2
+            f2 = a2
+        }
+    }
+    if n_false == 0 || n_true == 0 { fail .OneClass }
+    if !std.f64.is_finite(f1) || !std.f64.is_finite(f2)
+        || !std.f64.is_finite(t1) || !std.f64.is_finite(t2) {
+        fail .Overflow
+    }
+    let nf = n_false.to_f64()
+    let nt = n_true.to_f64()
+    let mean_f1 = f1 / nf
+    let mean_f2 = f2 / nf
+    let mean_t1 = t1 / nt
+    let mean_t2 = t2 / nt
+    if !std.f64.is_finite(mean_f1) || !std.f64.is_finite(mean_f2)
+        || !std.f64.is_finite(mean_t1) || !std.f64.is_finite(mean_t2) {
+        fail .Overflow
+    }
+
+    let sf1: f64 = 0.0
+    let csf1: f64 = 0.0
+    let sf2: f64 = 0.0
+    let csf2: f64 = 0.0
+    let st1: f64 = 0.0
+    let cst1: f64 = 0.0
+    let st2: f64 = 0.0
+    let cst2: f64 = 0.0
+    for s in data {
+        if s.label {
+            let d1 = s.x1 - mean_t1
+            let v1 = d1 * d1 - cst1
+            let a1 = st1 + v1
+            cst1 = (a1 - st1) - v1
+            st1 = a1
+            let d2 = s.x2 - mean_t2
+            let v2 = d2 * d2 - cst2
+            let a2 = st2 + v2
+            cst2 = (a2 - st2) - v2
+            st2 = a2
+        } else {
+            let d1 = s.x1 - mean_f1
+            let v1 = d1 * d1 - csf1
+            let a1 = sf1 + v1
+            csf1 = (a1 - sf1) - v1
+            sf1 = a1
+            let d2 = s.x2 - mean_f2
+            let v2 = d2 * d2 - csf2
+            let a2 = sf2 + v2
+            csf2 = (a2 - sf2) - v2
+            sf2 = a2
+        }
+    }
+    if !std.f64.is_finite(sf1) || !std.f64.is_finite(sf2)
+        || !std.f64.is_finite(st1) || !std.f64.is_finite(st2) {
+        fail .Overflow
+    }
+    let raw_f1 = sf1 / nf
+    let raw_f2 = sf2 / nf
+    let raw_t1 = st1 / nt
+    let raw_t2 = st2 / nt
+    if !std.f64.is_finite(raw_f1) || !std.f64.is_finite(raw_f2)
+        || !std.f64.is_finite(raw_t1) || !std.f64.is_finite(raw_t2) {
+        fail .Overflow
+    }
+    let var_f1 = if raw_f1 > variance_floor { raw_f1 } else { variance_floor }
+    let var_f2 = if raw_f2 > variance_floor { raw_f2 } else { variance_floor }
+    let var_t1 = if raw_t1 > variance_floor { raw_t1 } else { variance_floor }
+    let var_t2 = if raw_t2 > variance_floor { raw_t2 } else { variance_floor }
+    let nf_full = n.to_f64()
+    NaiveBayes {
+        class_false: GaussianClass {
+            prior: nf / nf_full
+            mean1: mean_f1
+            mean2: mean_f2
+            var1: var_f1
+            var2: var_f2
+        }
+        class_true: GaussianClass {
+            prior: nt / nf_full
+            mean1: mean_t1
+            mean2: mean_t2
+            var1: var_t1
+            var2: var_t2
+        }
+        count_false: n_false
+        count_true: n_true
+        variance_floor
+    }
+}
+
+/// Predict the class of `s`; ties (posterior exactly 0.5) predict `true`.
+pub fn NaiveBayes.predict(m: NaiveBayes, s: Sample) -> bool fails { NaiveBayesError } {
+    let ll = log_joints(m, s)?
+    ll.1 >= ll.0
+}
+
+/// Posterior probability of the true class for `s`.
+pub fn NaiveBayes.probability(m: NaiveBayes, s: Sample) -> f64 fails { NaiveBayesError } {
+    let ll = log_joints(m, s)?
+    let p = posterior_true(ll.1, ll.0)
+    if !std.f64.is_finite(p) { fail .Overflow }
+    p
+}
+
+/// Average binary cross-entropy of `m` over labelled `data`:
+/// `-mean_i [y_i ln p_i + (1 - y_i) ln(1 - p_i)]`, computed from log scores.
+pub fn NaiveBayes.log_loss(m: NaiveBayes, data: [Sample]) -> f64 fails { NaiveBayesError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let total: f64 = 0.0
+    let c: f64 = 0.0
+    for s in data {
+        let ll = log_joints(m, s)?
+        let hi = if ll.1 > ll.0 { ll.1 } else { ll.0 }
+        let lo = if ll.1 > ll.0 { ll.0 } else { ll.1 }
+        let log_norm = hi + std.f64.log1p(std.f64.exp(lo - hi))
+        if !std.f64.is_finite(log_norm) { fail .Overflow }
+        let chosen = if s.label { ll.1 } else { ll.0 }
+        let loss = log_norm - chosen
+        if !std.f64.is_finite(loss) { fail .Overflow }
+        let term = loss - c
+        let t = total + term
+        c = (t - total) - term
+        total = t
+    }
+    let value = total / n.to_f64()
+    if !std.f64.is_finite(value) { fail .Overflow }
+    value
+}
+
+/// Fraction of labelled `data` whose labels match `m.predict`.
+pub fn NaiveBayes.accuracy(m: NaiveBayes, data: [Sample]) -> f64 fails { NaiveBayesError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let correct: u64 = 0
+    for s in data {
+        if m.predict(s)? == s.label { correct += 1 }
+    }
+    correct.to_f64() / n.to_f64()
+}

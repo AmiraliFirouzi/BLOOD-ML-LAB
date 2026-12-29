@@ -1,0 +1,437 @@
+/// Tests for `ml/naive_bayes.blood`: hand-computed Gaussian parameters, variance floor,
+/// posterior probabilities, quadratic discriminant, explicit errors, analytic identities,
+/// reference synthetic data, order invariance, and degenerate zero-variance classes.
+namespace ml
+
+fn nb_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// True when `fit_naive_bayes(data, variance_floor)` fails with `want`.
+fn nb_fit_fails(data: [Sample], variance_floor: f64, want: NaiveBayesError) -> bool {
+    try {
+        let _ = fit_naive_bayes(data, variance_floor)?
+        false
+    } catch {
+        NaiveBayesError.Empty => want == NaiveBayesError.Empty,
+        NaiveBayesError.OneClass => want == NaiveBayesError.OneClass,
+        NaiveBayesError.BadOption => want == NaiveBayesError.BadOption,
+        NaiveBayesError.NotFinite => want == NaiveBayesError.NotFinite,
+        NaiveBayesError.Overflow => want == NaiveBayesError.Overflow,
+    }
+}
+
+/// Result of a boolean call as an optional failure.
+fn nb_bool_error(r: Result<bool, NaiveBayesError>) -> Option<NaiveBayesError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Result of a scalar call as an optional failure.
+fn nb_f64_error(r: Result<f64, NaiveBayesError>) -> Option<NaiveBayesError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Integer mixer for deterministic uniform values (same as project benchmarks).
+fn nb_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// Deterministic quasi-Gaussian points: centered at +1 (true) or -1 (false), coordinates
+/// are center + 1.25 * (sum of 12 deterministic uniforms - 6), variance exactly 1 before
+/// scaling (Irwin-Hall) with no transcendental functions.
+fn nb_points(start: u64, n: u64) -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let label = i % 2 == 0
+        let center: f64 = if label { 1.0 } else { -1.0 }
+        let z1: f64 = -6.0
+        let z2: f64 = -6.0
+        for j in 0..12 {
+            z1 += nb_hash32(i + 101 * j + 17).to_f64() / 4294967296.0
+            z2 += nb_hash32(i + 100003 + 101 * j + 17).to_f64() / 4294967296.0
+        }
+        pts.push(Sample {
+            x1: center + 1.25 * z1
+            x2: center + 1.25 * z2
+            label
+        })
+    }
+    pts
+}
+
+@tag("unit")
+test "fit computes hand-computed Gaussian class parameters" {
+    let data: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 2.0, label: false },
+        Sample { x1: 2.0, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: 2.0, label: false },
+        Sample { x1: 10.0, x2: 1.0, label: true },
+        Sample { x1: 10.0, x2: 3.0, label: true },
+        Sample { x1: 12.0, x2: 1.0, label: true },
+        Sample { x1: 12.0, x2: 3.0, label: true },
+    ]
+    let m = fit_naive_bayes(data, 1e-6)?
+    assert m.count_false == 4 && m.count_true == 4
+    assert m.variance_floor == 1e-6
+    assert nb_approx(m.class_false.prior, 0.5, 1e-12)
+    assert nb_approx(m.class_true.prior, 0.5, 1e-12)
+    assert nb_approx(m.class_false.mean1, 1.0, 1e-12)
+    assert nb_approx(m.class_false.mean2, 1.0, 1e-12)
+    assert nb_approx(m.class_false.var1, 1.0, 1e-12)
+    assert nb_approx(m.class_false.var2, 1.0, 1e-12)
+    assert nb_approx(m.class_true.mean1, 11.0, 1e-12)
+    assert nb_approx(m.class_true.mean2, 2.0, 1e-12)
+    assert nb_approx(m.class_true.var1, 1.0, 1e-12)
+    assert nb_approx(m.class_true.var2, 1.0, 1e-12)
+}
+
+@tag("unit")
+test "variance floor clamps zero variances" {
+    let data: Vec<Sample> = [
+        Sample { x1: 1.0, x2: 2.0, label: false },
+        Sample { x1: 1.0, x2: 2.0, label: false },
+        Sample { x1: 1.0, x2: 2.0, label: false },
+        Sample { x1: 5.0, x2: 6.0, label: true },
+        Sample { x1: 5.0, x2: 6.0, label: true },
+        Sample { x1: 5.0, x2: 6.0, label: true },
+    ]
+    let low = fit_naive_bayes(data, 0.25)?
+    assert nb_approx(low.class_false.mean1, 1.0, 1e-12)
+    assert nb_approx(low.class_false.mean2, 2.0, 1e-12)
+    assert nb_approx(low.class_true.mean1, 5.0, 1e-12)
+    assert nb_approx(low.class_true.mean2, 6.0, 1e-12)
+    assert low.class_false.var1 == 0.25 && low.class_false.var2 == 0.25
+    assert low.class_true.var1 == 0.25 && low.class_true.var2 == 0.25
+    let high = fit_naive_bayes(data, 1.5)?
+    assert high.class_false.var1 == 1.5 && high.class_false.var2 == 1.5
+    assert high.class_true.var1 == 1.5 && high.class_true.var2 == 1.5
+    assert high.variance_floor == 1.5
+}
+
+@tag("unit")
+test "predict and probability follow the symmetric Gaussian posterior" {
+    let data: Vec<Sample> = [
+        Sample { x1: -2.0, x2: -2.0, label: false },
+        Sample { x1: -2.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: -2.0, label: false },
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+        Sample { x1: 2.0, x2: 0.0, label: true },
+        Sample { x1: 0.0, x2: 2.0, label: true },
+        Sample { x1: 0.0, x2: 0.0, label: true },
+    ]
+    let m = fit_naive_bayes(data, 1e-6)?
+    assert nb_approx(m.class_false.mean1, -1.0, 1e-12)
+    assert nb_approx(m.class_false.mean2, -1.0, 1e-12)
+    assert nb_approx(m.class_true.mean1, 1.0, 1e-12)
+    assert nb_approx(m.class_true.mean2, 1.0, 1e-12)
+    assert nb_approx(m.class_false.var1, 1.0, 1e-12)
+    assert nb_approx(m.class_true.var1, 1.0, 1e-12)
+
+    let origin = Sample { x1: 0.0, x2: 0.0, label: false }
+    assert nb_approx(m.probability(origin)?, 0.5, 1e-15)
+    assert m.predict(origin)? == true
+    assert m.probability(Sample { x1: 2.0, x2: 2.0, label: true })? > 0.5
+    assert m.predict(Sample { x1: 2.0, x2: 2.0, label: true })? == true
+    assert m.probability(Sample { x1: -2.0, x2: -2.0, label: false })? < 0.5
+    assert m.predict(Sample { x1: -2.0, x2: -2.0, label: false })? == false
+
+    let right = Sample { x1: 1.5, x2: -0.5, label: true }
+    let left = Sample { x1: -1.5, x2: 0.5, label: false }
+    let pr = m.probability(right)?
+    let pl = m.probability(left)?
+    assert pr > 0.5 && pl < 0.5
+    assert nb_approx(pr + pl, 1.0, 1e-12)
+}
+
+@tag("unit")
+test "identical class distributions give uniform posterior and ln 2 loss" {
+    let cls = GaussianClass { prior: 0.5, mean1: 1.0, mean2: 2.0, var1: 1.0, var2: 1.0 }
+    let m = NaiveBayes {
+        class_false: cls
+        class_true: cls
+        count_false: 1
+        count_true: 1
+        variance_floor: 1e-6
+    }
+    let q = Sample { x1: 0.25, x2: -0.5, label: true }
+    assert nb_approx(m.probability(q)?, 0.5, 1e-15)
+    assert m.predict(q)? == true
+    let data: Vec<Sample> = [
+        Sample { x1: 0.25, x2: -0.5, label: true },
+        Sample { x1: -1.0, x2: 3.0, label: false },
+    ]
+    assert nb_approx(m.accuracy(data)?, 0.5, 1e-15)
+    assert nb_approx(m.log_loss(data)?, std.f64.ln(2.0), 1e-12)
+}
+
+@tag("unit")
+test "unequal class variances produce a quadratic decision rule" {
+    let data: Vec<Sample> = [
+        Sample { x1: -1.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: -1.0, label: false },
+        Sample { x1: 0.0, x2: 1.0, label: false },
+        Sample { x1: -2.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 0.0, label: true },
+        Sample { x1: 0.0, x2: -2.0, label: true },
+        Sample { x1: 0.0, x2: 2.0, label: true },
+    ]
+    let m = fit_naive_bayes(data, 1e-6)?
+    assert nb_approx(m.class_false.mean1, 0.0, 1e-12)
+    assert nb_approx(m.class_false.mean2, 0.0, 1e-12)
+    assert nb_approx(m.class_true.mean1, 0.0, 1e-12)
+    assert nb_approx(m.class_true.mean2, 0.0, 1e-12)
+    assert nb_approx(m.class_false.var1, 0.5, 1e-12)
+    assert nb_approx(m.class_false.var2, 0.5, 1e-12)
+    assert nb_approx(m.class_true.var1, 2.0, 1e-12)
+    assert nb_approx(m.class_true.var2, 2.0, 1e-12)
+    // Same means: the narrow class wins near the origin, the wide class wins in the tails.
+    let origin = Sample { x1: 0.0, x2: 0.0, label: false }
+    assert m.probability(origin)? < 0.5
+    assert m.predict(origin)? == false
+    let near = Sample { x1: 0.5, x2: 0.0, label: false }
+    assert m.predict(near)? == false
+    let far_x = Sample { x1: 3.0, x2: 0.0, label: true }
+    let far_y = Sample { x1: 0.0, x2: 3.0, label: true }
+    let far_neg = Sample { x1: -3.0, x2: 0.0, label: true }
+    assert m.probability(far_x)? > 0.5
+    assert m.predict(far_x)? == true
+    assert m.predict(far_y)? == true
+    assert m.predict(far_neg)? == true
+}
+
+@tag("unit")
+test "fit refuses empty data, bad options, one class and non-finite features" {
+    let empty: Vec<Sample> = []
+    let one: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 1.0, label: false },
+    ]
+    let both: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+    ]
+    assert nb_fit_fails(empty, 1.0, NaiveBayesError.Empty)
+    assert nb_fit_fails(empty, 0.0, NaiveBayesError.Empty)
+    assert nb_fit_fails(both, 0.0, NaiveBayesError.BadOption)
+    assert nb_fit_fails(both, -1.0, NaiveBayesError.BadOption)
+    assert nb_fit_fails(both, std.f64.NAN, NaiveBayesError.BadOption)
+    assert nb_fit_fails(both, std.f64.INFINITY, NaiveBayesError.BadOption)
+    assert nb_fit_fails(one, 1.0, NaiveBayesError.OneClass)
+
+    let bad_x1: Vec<Sample> = [
+        Sample { x1: std.f64.NAN, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+    ]
+    let bad_x2: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: std.f64.INFINITY, label: true },
+    ]
+    let bad_neg: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: std.f64.INFINITY * -1.0, x2: 2.0, label: true },
+    ]
+    assert nb_fit_fails(bad_x1, 1.0, NaiveBayesError.NotFinite)
+    assert nb_fit_fails(bad_x2, 1.0, NaiveBayesError.NotFinite)
+    assert nb_fit_fails(bad_neg, 1.0, NaiveBayesError.NotFinite)
+
+    let sum_overflow: Vec<Sample> = [
+        Sample { x1: 1e308, x2: 0.0, label: false },
+        Sample { x1: 1e308, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+    ]
+    assert nb_fit_fails(sum_overflow, 1.0, NaiveBayesError.Overflow)
+    let square_overflow: Vec<Sample> = [
+        Sample { x1: -1e308, x2: 0.0, label: false },
+        Sample { x1: 1e308, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+    ]
+    assert nb_fit_fails(square_overflow, 1.0, NaiveBayesError.Overflow)
+}
+
+@tag("unit")
+test "evaluation refuses invalid input and overflowing log densities" {
+    let data: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+    ]
+    let m = fit_naive_bayes(data, 1e-300)?
+    let empty: Vec<Sample> = []
+    assert nb_f64_error(try m.accuracy(empty)) == .Some(NaiveBayesError.Empty)
+    assert nb_f64_error(try m.log_loss(empty)) == .Some(NaiveBayesError.Empty)
+    let nan = Sample { x1: std.f64.NAN, x2: 0.0, label: true }
+    let inf = Sample { x1: 1.0, x2: std.f64.INFINITY, label: true }
+    assert nb_bool_error(try m.predict(nan)) == .Some(NaiveBayesError.NotFinite)
+    assert nb_f64_error(try m.probability(inf)) == .Some(NaiveBayesError.NotFinite)
+    assert nb_f64_error(try m.accuracy([Sample { x1: 0.0, x2: 0.0, label: false }, nan])) == .Some(NaiveBayesError.NotFinite)
+    assert nb_f64_error(try m.log_loss([inf])) == .Some(NaiveBayesError.NotFinite)
+
+    let far = Sample { x1: 1e100, x2: 0.0, label: true }
+    assert nb_bool_error(try m.predict(far)) == .Some(NaiveBayesError.Overflow)
+    assert nb_f64_error(try m.probability(far)) == .Some(NaiveBayesError.Overflow)
+    assert nb_f64_error(try m.accuracy([far])) == .Some(NaiveBayesError.Overflow)
+    assert nb_f64_error(try m.log_loss([far])) == .Some(NaiveBayesError.Overflow)
+}
+
+@tag("unit")
+test "separated clusters are classified perfectly with small log loss" {
+    let data: Vec<Sample> = [
+        Sample { x1: -2.0, x2: -2.0, label: false },
+        Sample { x1: -2.0, x2: -2.0, label: false },
+        Sample { x1: -2.0, x2: -2.0, label: false },
+        Sample { x1: -2.0, x2: -2.0, label: false },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+        Sample { x1: 2.0, x2: 2.0, label: true },
+    ]
+    let m = fit_naive_bayes(data, 1.0)?
+    assert m.accuracy(data)? == 1.0
+    let loss = m.log_loss(data)?
+    assert loss > 0.0 && loss < 1e-5
+    assert m.probability(Sample { x1: 2.0, x2: 2.0, label: true })? > 0.99
+}
+
+@tag("unit")
+test "accuracy and log loss agree with direct probabilities" {
+    let train = nb_points(0, 200)
+    let m = fit_naive_bayes(train, 1e-6)?
+    let queries = nb_points(1000, 50)
+    let sum_loss: f64 = 0.0
+    let correct: u64 = 0
+    for s in queries {
+        let p = m.probability(s)?
+        assert nb_approx(m.probability(s)?, p, 0.0)
+        let predicted = p >= 0.5
+        assert m.predict(s)? == predicted
+        if predicted == s.label { correct += 1 }
+        let loss = if s.label { -std.f64.ln(p) } else { -std.f64.ln(1.0 - p) }
+        sum_loss += loss
+    }
+    let direct_loss = sum_loss / 50.0
+    assert nb_approx(m.log_loss(queries)?, direct_loss, 1e-12)
+    assert nb_approx(m.accuracy(queries)?, correct.to_f64() / 50.0, 1e-15)
+}
+
+@tag("comprehensive")
+test "reference Gaussian dataset matches fitted parameters and holdout metrics" {
+    let train = nb_points(0, 400)
+    let holdout = nb_points(400, 100)
+    let m = fit_naive_bayes(train, 1e-6)?
+    assert m.count_false == 200 && m.count_true == 200
+    assert nb_approx(m.class_false.prior, 0.5, 1e-12)
+    assert nb_approx(m.class_true.prior, 0.5, 1e-12)
+    assert nb_approx(m.class_false.mean1, -0.8237788408310734, 1e-12)
+    assert nb_approx(m.class_false.mean2, -0.8175175512136775, 1e-12)
+    assert nb_approx(m.class_true.mean1, 1.148500522026734, 1e-12)
+    assert nb_approx(m.class_true.mean2, 1.1492070440159297, 1e-12)
+    assert nb_approx(m.class_false.var1, 1.4221334828329748, 1e-12)
+    assert nb_approx(m.class_false.var2, 1.7451058886844928, 1e-12)
+    assert nb_approx(m.class_true.var1, 1.4162590836029196, 1e-12)
+    assert nb_approx(m.class_true.var2, 1.7435189439249041, 1e-12)
+    assert nb_approx(m.accuracy(train)?, 0.865, 1e-12)
+    assert nb_approx(m.accuracy(holdout)?, 0.88, 1e-12)
+    assert nb_approx(m.log_loss(train)?, 0.3193337484897338, 1e-12)
+    assert nb_approx(m.log_loss(holdout)?, 0.26349859514059665, 1e-12)
+    let predicted_true: u64 = 0
+    for s in holdout {
+        if m.predict(s)? { predicted_true += 1 }
+    }
+    assert predicted_true == 54
+    assert nb_approx(m.accuracy(holdout)?, 0.8710504823538303, 0.04)
+}
+
+@tag("comprehensive")
+test "variance floors preserve the symmetric boundary and increase log loss" {
+    let train = nb_points(0, 400)
+    let holdout = nb_points(400, 100)
+    let base = fit_naive_bayes(train, 1e-6)?
+    let two = fit_naive_bayes(train, 2.0)?
+    let eight = fit_naive_bayes(train, 8.0)?
+    assert two.class_true.var1 == 2.0 && eight.class_true.var1 == 8.0
+    assert two.class_false.var2 == 2.0 && eight.class_false.var2 == 8.0
+    assert nb_approx(base.accuracy(holdout)?, 0.88, 1e-12)
+    assert nb_approx(two.accuracy(holdout)?, 0.88, 1e-12)
+    assert nb_approx(eight.accuracy(holdout)?, 0.88, 1e-12)
+    assert nb_approx(base.log_loss(holdout)?, 0.26349859514059665, 1e-12)
+    assert nb_approx(two.log_loss(holdout)?, 0.2761158243381587, 1e-12)
+    assert nb_approx(eight.log_loss(holdout)?, 0.48849347248935915, 1e-12)
+    assert two.log_loss(holdout)? > base.log_loss(holdout)?
+    assert eight.log_loss(holdout)? > two.log_loss(holdout)?
+    for s in holdout {
+        assert base.predict(s)? == two.predict(s)?
+        assert base.predict(s)? == eight.predict(s)?
+    }
+}
+
+@tag("comprehensive")
+test "training order does not change predictions or metrics" {
+    let train = nb_points(0, 200)
+    let holdout = nb_points(200, 100)
+    let reversed = Vec.with_capacity<Sample>(200)
+    for i in 0..200 {
+        reversed.push(train[199 - i])
+    }
+    let a = fit_naive_bayes(train, 1e-6)?
+    let b = fit_naive_bayes(reversed, 1e-6)?
+    assert a.count_false == b.count_false && a.count_true == b.count_true
+    assert nb_approx(a.class_false.mean1, b.class_false.mean1, 1e-12)
+    assert nb_approx(a.class_false.mean2, b.class_false.mean2, 1e-12)
+    assert nb_approx(a.class_true.mean1, b.class_true.mean1, 1e-12)
+    assert nb_approx(a.class_true.mean2, b.class_true.mean2, 1e-12)
+    assert nb_approx(a.class_false.var1, b.class_false.var1, 1e-12)
+    assert nb_approx(a.class_false.var2, b.class_false.var2, 1e-12)
+    assert nb_approx(a.class_true.var1, b.class_true.var1, 1e-12)
+    assert nb_approx(a.class_true.var2, b.class_true.var2, 1e-12)
+    assert nb_approx(a.accuracy(holdout)?, b.accuracy(holdout)?, 1e-12)
+    assert nb_approx(a.log_loss(holdout)?, b.log_loss(holdout)?, 1e-12)
+    for s in holdout {
+        assert a.predict(s)? == b.predict(s)?
+    }
+}
+
+@tag("comprehensive")
+test "tiny and large floors handle zero-variance classes" {
+    let data: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 0.0, label: true },
+    ]
+    let tiny = fit_naive_bayes(data, 1e-100)?
+    let large = fit_naive_bayes(data, 2.0)?
+    assert tiny.class_false.var1 == 1e-100 && tiny.class_true.var2 == 1e-100
+    assert large.class_false.var1 == 2.0 && large.class_true.var2 == 2.0
+    let origin = Sample { x1: 0.0, x2: 0.0, label: false }
+    let midpoint = Sample { x1: 1.0, x2: 0.0, label: true }
+    let true_center = Sample { x1: 2.0, x2: 0.0, label: true }
+    for m in [tiny, large] {
+        assert m.predict(origin)? == false
+        let p_mid = m.probability(midpoint)?
+        assert nb_approx(p_mid, 0.5, 1e-15)
+        assert m.predict(midpoint)? == true
+        assert m.predict(true_center)? == true
+        let p = m.probability(true_center)?
+        assert p >= 0.0 && p <= 1.0 && std.f64.is_finite(p)
+        let loss = m.log_loss(data)?
+        assert std.f64.is_finite(loss) && loss >= 0.0
+    }
+}

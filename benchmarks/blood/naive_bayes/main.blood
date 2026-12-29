@@ -1,0 +1,92 @@
+/// Timed benchmark: Gaussian naive Bayes on two numeric features.
+/// Dataset: 200,000 training and 50,000 test points. Label alternates from the index
+/// (i even -> true); each feature is center + 1.25 * z where center is +1 (true) or -1
+/// (false) and z is an Irwin-Hall standardized sum of 12 deterministic uniforms
+/// (mean 0, variance 1). Variance floor = 1e-6. Only `fit_naive_bayes` is timed.
+/// Default mode prints one `key=value` line that scripts/compare.py parses.
+/// `--sweep` prints `floor,train_accuracy,test_accuracy,test_log_loss,predicted_true`
+/// for ten variance floors (not timed) for scripts/prepare_chart_data.py.
+namespace bench.naive_bayes
+
+const N_TRAIN: u64 = 200000
+const N_TEST: u64 = 50000
+const FLOOR: f64 = 1e-6
+const SIGMA: f64 = 1.25
+
+fn hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+fn make_points(start: u64, n: u64) -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let label = i % 2 == 0
+        let center: f64 = if label { 1.0 } else { -1.0 }
+        let z1: f64 = -6.0
+        let z2: f64 = -6.0
+        for j in 0..12 {
+            z1 += hash32(i + 101 * j + 17).to_f64() / 4294967296.0
+            z2 += hash32(i + 100003 + 101 * j + 17).to_f64() / 4294967296.0
+        }
+        pts.push(ml.Sample {
+            x1: center + SIGMA * z1
+            x2: center + SIGMA * z2
+            label
+        })
+    }
+    pts
+}
+
+fn floor_at(i: u64) -> f64 {
+    if i == 0 { 0.25 }
+    else if i == 1 { 1.0 }
+    else if i == 2 { 2.0 }
+    else if i == 3 { 4.0 }
+    else if i == 4 { 8.0 }
+    else if i == 5 { 12.0 }
+    else if i == 6 { 16.0 }
+    else if i == 7 { 24.0 }
+    else if i == 8 { 32.0 }
+    else { 64.0 }
+}
+
+fn print_sweep(train: [ml.Sample], holdout: [ml.Sample]) needs { std.sys.Stdio } fails { std.sys.IoError, ml.NaiveBayesError } {
+    for i in 0..10 {
+        let floor = floor_at(i)
+        let m = ml.fit_naive_bayes(train, floor)?
+        let train_accuracy = m.accuracy(train)?
+        let test_accuracy = m.accuracy(holdout)?
+        let test_log_loss = m.log_loss(holdout)?
+        let predicted_true: u64 = 0
+        for s in holdout {
+            if m.predict(s)? { predicted_true += 1 }
+        }
+        std.sys.Stdio.write_out("$floor,$train_accuracy,$test_accuracy,$test_log_loss,$predicted_true\n")?
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.NaiveBayesError } {
+    let train = make_points(0, N_TRAIN)
+    let holdout = make_points(N_TRAIN, N_TEST)
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "--sweep" {
+        print_sweep(train, holdout)?
+    } else {
+        let t0 = std.perf.now_ns()
+        let m = ml.fit_naive_bayes(train, FLOOR)?
+        let t1 = std.perf.now_ns()
+        let train_accuracy = m.accuracy(train)?
+        let test_accuracy = m.accuracy(holdout)?
+        let test_log_loss = m.log_loss(holdout)?
+        let predicted_true: u64 = 0
+        for s in holdout {
+            if m.predict(s)? { predicted_true += 1 }
+        }
+        let msg = "lang=blood n_train=$N_TRAIN n_test=$N_TEST variance_floor=$FLOOR count_false=${m.count_false} count_true=${m.count_true} prior_false=${m.class_false.prior} prior_true=${m.class_true.prior} mean_false_x1=${m.class_false.mean1} mean_false_x2=${m.class_false.mean2} mean_true_x1=${m.class_true.mean1} mean_true_x2=${m.class_true.mean2} var_false_x1=${m.class_false.var1} var_false_x2=${m.class_false.var2} var_true_x1=${m.class_true.var1} var_true_x2=${m.class_true.var2} train_accuracy=$train_accuracy test_accuracy=$test_accuracy test_log_loss=$test_log_loss predicted_true=$predicted_true fit_ns=${t1 - t0}\n"
+        std.sys.Stdio.write_out(msg)?
+    }
+}
