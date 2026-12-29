@@ -3,8 +3,9 @@
 Runs the four implementations of linear regression and logistic regression in `--history`
 mode (loss at epochs 0..E, before each update and after the last one), k-means in `--history`
 mode (inertia at iterations 1..T), the four k-NN implementations in `--sweep` mode (odd k from
-1 to 29), and reads the JSON files written by `scripts/compare.py` (which must have been run
-for all five benchmarks first).
+1 to 29), the four decision tree implementations in `--sweep` mode (max_depth 1..10), and
+reads the JSON files written by `scripts/compare.py` (which must have been run for all six
+benchmarks first).
 
 Checks numerical parity at every epoch/k and writes:
 
@@ -12,9 +13,11 @@ Checks numerical parity at every epoch/k and writes:
   results/tmp/chart_data/<name>_parity.txt          max relative spread across languages, scaled
                                                     (linear: x 1e12, logistic: x 1e16, k-means: x 1e12)
   results/tmp/chart_data/k_sweep_<lang>.txt         `k,accuracy` per line
+  results/tmp/chart_data/decision_tree_sweep_<lang>.txt
+                                                    `depth,test_accuracy` per line
   results/tmp/chart_data/runtime_<name>.txt         `label,min,q1,median,q3,max[,outliers]`
                                                     for timed samples divided by the median
-  results/tmp/chart_data/summary_<lang>.txt         five slowdowns (linear, stats, logistic, k-NN, k-means)
+  results/tmp/chart_data/summary_<lang>.txt         six slowdowns (linear, stats, logistic, k-NN, k-means, tree)
   results/tmp/chart_checks.json                     summary of every check
 
 Language order in every file and chart: blood, c, numpy, python. Short labels: Blood, C,
@@ -27,6 +30,7 @@ Usage:
     python scripts/compare.py logistic_regression --runs 5
     python scripts/compare.py k_nearest_neighbors --runs 5
     python scripts/compare.py k_means --runs 5
+    python scripts/compare.py decision_tree --runs 5
     python scripts/prepare_chart_data.py
     blood run charts.main
 """
@@ -46,7 +50,7 @@ EXE = ".exe" if os.name == "nt" else ""
 
 LANGS = ["blood", "c", "numpy", "python"]
 SHORT = {"blood": "Blood", "c": "C", "numpy": "NumPy", "python": "Python"}
-BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means"]
+BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree"]
 HISTORY = {
     "linear_regression": {"epochs": 200, "compare_field": "mse", "scale": 1e12},
     "logistic_regression": {"epochs": 100, "compare_field": "log_loss", "scale": 1e16},
@@ -299,6 +303,63 @@ def collect_sweep():
     }
 
 
+def collect_decision_tree_sweep():
+    name = "decision_tree"
+    rows = {}
+    for lang in LANGS:
+        parsed = []
+        for row in run_lines(commands(name)[lang], "--sweep"):
+            parts = row.split(",")
+            if len(parts) != 5:
+                raise SystemExit(f"{name}/{lang}: bad sweep row {row!r}")
+            parsed.append((int(parts[0]), float(parts[1]), float(parts[2]), int(parts[3]), int(parts[4])))
+        expected_depths = list(range(1, 11))
+        if [p[0] for p in parsed] != expected_depths:
+            raise SystemExit(f"{name}/{lang}: expected depths {expected_depths}, got {[p[0] for p in parsed]}")
+        rows[lang] = parsed
+
+    max_train_spread = 0.0
+    max_test_spread = 0.0
+    for i in range(len(rows["blood"])):
+        train_accs = [rows[lang][i][1] for lang in LANGS]
+        test_accs = [rows[lang][i][2] for lang in LANGS]
+        train_spread = max(train_accs) - min(train_accs)
+        test_spread = max(test_accs) - min(test_accs)
+        if train_spread > 1e-12 or test_spread > 1e-12:
+            raise SystemExit(f"{name}: accuracy spread at depth {rows['blood'][i][0]}: {train_spread:.3g}, {test_spread:.3g}")
+        max_train_spread = max(max_train_spread, train_spread)
+        max_test_spread = max(max_test_spread, test_spread)
+        for col, label in ((3, "nodes"), (4, "leaves")):
+            vals = [rows[lang][i][col] for lang in LANGS]
+            if len(set(vals)) != 1:
+                raise SystemExit(f"{name}: {label} differs at depth {rows['blood'][i][0]}: {vals}")
+
+    for lang in LANGS:
+        lines = "\n".join(f"{depth},{test_acc!r}" for depth, _, test_acc, _, _ in rows[lang]) + "\n"
+        (CHART_DIR / f"{name}_sweep_{lang}.txt").write_text(lines, encoding="utf-8")
+
+    depths = [p[0] for p in rows["blood"]]
+    train_accs = [p[1] for p in rows["blood"]]
+    test_accs = [p[2] for p in rows["blood"]]
+    nodes = [p[3] for p in rows["blood"]]
+    leaves = [p[4] for p in rows["blood"]]
+    print(
+        f"decision tree sweep: depth {depths[0]}..{depths[-1]}, test accuracy "
+        f"{min(test_accs):.4f}..{max(test_accs):.4f}, max spread {max_train_spread:.3g}/{max_test_spread:.3g}"
+    )
+    return {
+        "depths": depths,
+        "train_accuracies": train_accs,
+        "test_accuracies": test_accs,
+        "nodes": nodes,
+        "leaves": leaves,
+        "max_train_accuracy_spread": max_train_spread,
+        "max_test_accuracy_spread": max_test_spread,
+        "nodes_spread": 0,
+        "leaves_spread": 0,
+    }
+
+
 def collect_timings():
     summary = {}
     for name in BENCHMARKS:
@@ -342,6 +403,7 @@ def main():
         checks[f"{name}_history"] = collect_history(name)
     checks["k_means_history"] = collect_kmeans_history()
     checks["k_nearest_neighbors_sweep"] = collect_sweep()
+    checks["decision_tree_sweep"] = collect_decision_tree_sweep()
     checks["timings"] = collect_timings()
     (TMP / "chart_checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
     print(f"wrote chart data to {CHART_DIR.relative_to(ROOT)} and checks to results/tmp/chart_checks.json")

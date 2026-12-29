@@ -10,7 +10,8 @@
 ///   logistic_regression_history_parity.png max relative spread x 1e16 per epoch
 ///   k_nearest_neighbors_k_sweep.png     holdout accuracy for odd k = 1..29, four implementations
 ///   k_means_history.png                 inertia per Lloyd iteration for all four implementations
-///   runtime_<benchmark>.png             box plots of timed samples / median (five benchmarks)
+///   decision_tree_sweep.png             holdout accuracy for max_depth = 1..10, four implementations
+///   runtime_<benchmark>.png             box plots of timed samples / median (six benchmarks)
 ///   benchmark_summary.png               grouped bars of median slowdown per benchmark (log y)
 ///
 /// Language order everywhere: Blood, C, NumPy, Python. Figures use a custom dark Blood
@@ -190,6 +191,29 @@ fn render_k_sweep() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
     write_png("$FIGURES/k_nearest_neighbors_k_sweep.png", chart.render(serial_theme()))?
 }
 
+fn render_decision_tree_sweep() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let series = Vec.new<hemocharts.Series>()
+    for i in 0..4 {
+        let pts = read_k_sweep("$CHART_DATA/decision_tree_sweep_${lang_file(i)}.txt")?
+        let s = hemocharts.Series {
+            name: lang_name(i),
+            kind: .Line,
+            points: pts,
+            color: lang_color(i),
+        }
+        style_curve(mut s, i)
+        series.push(s)
+    }
+    let chart = hemocharts.Chart {
+        series,
+        x: hemocharts.Axis { min: .Some(1.0), max: .Some(10.0), tick_target: 10, label: "max_depth (root is level 1)" },
+        y: hemocharts.Axis { label: "holdout accuracy (2,500 test points)" },
+        options: hemocharts.Options { width: WIDTH, height: HEIGHT },
+        index_hits: false,
+    }
+    write_png("$FIGURES/decision_tree_sweep.png", chart.render(serial_theme()))?
+}
+
 fn render_runtime(name: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let text = std.sys.Fs.read_text("$CHART_DATA/runtime_${name}.txt")?
     let groups = Vec.new<hemocharts.BoxGroup>()
@@ -232,7 +256,7 @@ fn render_summary() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         series,
         x: hemocharts.Axis {
             kind: .Category,
-            categories: ["Linear", "Statistics", "Logistic", "k-NN", "k-means"],
+            categories: ["Linear", "Statistics", "Logistic", "k-NN", "k-means", "Tree"],
             label: "benchmark",
         },
         y: hemocharts.Axis { kind: .Log, label: "median time / fastest median (log)" },
@@ -250,7 +274,8 @@ pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     render_parity("logistic_regression", "max relative difference x 10^16")?
     render_history("k_means", "inertia (sum of squared distances)", "iteration", 1.0, 2)?
     render_k_sweep()?
-    for name in ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means"] {
+    render_decision_tree_sweep()?
+    for name in ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree"] {
         render_runtime(name)?
     }
     render_summary()?

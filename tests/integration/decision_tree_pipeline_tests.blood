@@ -1,0 +1,81 @@
+/// End-to-end decision tree pipeline test: deterministic diagonal data, 300 train / 100
+/// holdout, fit a depth-4 CART tree on the training slice, evaluate held-out accuracy and
+/// compare it with the majority-class baseline.
+namespace tests.integration
+
+/// Integer mixer for deterministic uniform values.
+fn dt_pipeline_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// 100 deterministic uniform points on [-3, 3]^2 with label = (x1 + x2 > 0).
+fn dt_pipeline_make_points(start: u64, n: u64) -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let u1 = dt_pipeline_hash32(i).to_f64() / 4294967296.0
+        let u2 = dt_pipeline_hash32(i + 100003).to_f64() / 4294967296.0
+        let x1 = 6.0 * u1 - 3.0
+        let x2 = 6.0 * u2 - 3.0
+        pts.push(ml.Sample { x1, x2, label: x1 + x2 > 0.0 })
+    }
+    pts
+}
+
+fn dt_pipeline_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+@tag("integration")
+test "decision tree pipeline: fit on train, evaluate holdout and beat majority baseline" {
+    let all = dt_pipeline_make_points(0, 400)
+    let train = Vec.with_capacity<ml.Sample>(300)
+    let holdout = Vec.with_capacity<ml.Sample>(100)
+    for i in 0..300 { train.push(all[i]) }
+    for i in 300..400 { holdout.push(all[i]) }
+    assert train.len() == 300 && holdout.len() == 100
+
+    let m = ml.fit_decision_tree(train, 4, 2)?
+    assert m.nodes == 15 && m.leaves == 8 && m.depth == 4
+    match m.root {
+        .Split { feature, threshold, .. } => {
+            assert feature == 0
+            assert dt_pipeline_approx(threshold, 0.9207832049578428, 1e-12)
+        },
+        .Leaf { .. } => assert false,
+    }
+    let train_accuracy = m.accuracy(train)?
+    let holdout_accuracy = m.accuracy(holdout)?
+    assert dt_pipeline_approx(train_accuracy, 0.93, 1e-12)
+    assert dt_pipeline_approx(holdout_accuracy, 0.92, 1e-12)
+    assert holdout_accuracy > 0.85
+    assert dt_pipeline_approx(train_accuracy - holdout_accuracy, 0.01, 1e-12)
+
+    // Majority-class baseline on the training slice predicts false for every holdout point.
+    let train_true: u64 = 144
+    let majority: bool = train_true * 2 > train.len()
+    assert majority == false
+    let baseline_correct: u64 = 0
+    for s in holdout {
+        if s.label == majority { baseline_correct += 1 }
+    }
+    let baseline_accuracy = baseline_correct.to_f64() / holdout.len().to_f64()
+    assert dt_pipeline_approx(baseline_accuracy, 0.39, 1e-12)
+    assert holdout_accuracy > baseline_accuracy
+
+    let holdout_true: u64 = 61
+    let predicted_true: u64 = 0
+    let correct: u64 = 0
+    for s in holdout {
+        let predicted = m.predict(s)?
+        if predicted { predicted_true += 1 }
+        if predicted == s.label { correct += 1 }
+    }
+    assert predicted_true == 57
+    assert holdout_true == 61
+    assert correct == 92
+    assert train.len() == 300
+}

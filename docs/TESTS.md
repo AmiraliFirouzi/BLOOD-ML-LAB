@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 44 | `blood test ml tests/integration --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 21 | `blood test ml tests/integration --tag comprehensive` | all pass |
-| Integration (`integration`) | 5 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 70 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 70 of 70 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 53 | `blood test ml tests/integration --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 25 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Integration (`integration`) | 6 | `blood test ml tests/integration --tag integration` | all pass |
+| Total | 84 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 84 of 84 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -142,6 +142,32 @@ Integration test file: `tests/integration/k_means_pipeline_tests.blood`
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | KM-I1 | `k-means pipeline: fit, assign holdout and score against a baseline` | integration | On 240 deterministic 2D points around `(0,0)`, `(3,0)`, `(0,3)` with spread 1.4, split 160 train / 80 holdout: `fit_kmeans(train, 2, 3, 50, 19)` returns 7 iterations, counts `[54,53,53]`, inertia `204.66586068287424` (tolerance `1e-9`); holdout assignment gives mean squared distance `1.4711493246427956` versus `5.821935187448171` for the single-centroid baseline (tolerance `1e-9`), below `0.5 * baseline`, and all 80 holdout points map to their generator cluster. |
+
+## Decision tree classification (`DT`)
+
+Unit and comprehensive test file: `ml/decision_tree_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| DT-U1 | `a hand-computed split chooses the midpoint threshold` | unit | On four separable points, feature 0 with midpoint threshold `3.0` gives 3 nodes, 2 leaves, depth 2, two pure leaves (2 samples each) and accuracy `1.0`. |
+| DT-U2 | `majority leaves break ties toward false and pure nodes stop early` | unit | A depth-1 2?2 node predicts `false`, a depth-1 3?1 node predicts `true`, and a pure 3-point node stops as a leaf with its sample count (`1` node, `1` leaf). |
+| DT-U3 | `equal scores keep the lower feature and lower threshold` | unit | On the four-point XOR set a depth-2 tree picks root feature 0 threshold `0.5` with 3 nodes, 2 leaves, both leaves `false` and accuracy `0.5`; on `[0F,1T,2T,3F]` the tied best scores keep threshold `0.5` (accuracy `0.75`). |
+| DT-U4 | `min_samples_leaf and max_depth bound the fitted tree` | unit | With `min_samples_leaf = 2` the pure `0,1` vs `2,3,4` split at threshold `1.5` gives 3 nodes and accuracy `1.0`; `min_samples_leaf = 3` or `max_depth = 1` leaves a `true` root leaf with accuracy `0.6`. |
+| DT-U5 | `duplicate values stay together and adjacent floats split at the lower value` | unit | Repeated `0` and `1` values split only at `0.5` (both leaves `false`, accuracy `0.5`); adjacent floats `2.0` and `2.0000000000000004` split at threshold `2.0` and separate both samples with accuracy `1.0`. |
+| DT-U6 | `fit_decision_tree refuses empty data, bad options and non-finite features` | unit | `fit_decision_tree` returns `Empty` on empty data, `BadOption` for `max_depth = 0`, `min_samples_leaf = 0`, or `min_samples_leaf > n`, and `NotFinite` for NaN, `+inf`, and `-inf` features. |
+| DT-U7 | `predict and accuracy refuse non-finite or empty evaluation data` | unit | `predict` returns `NotFinite` for NaN/`inf` samples; `accuracy` returns `Empty` for an empty slice and `NotFinite` for any non-finite evaluation sample. |
+| DT-U8 | `exact rational ordering and checked split scores handle extreme values` | unit | `ratio_less` orders small fractions and the 53-bit values `(2^53+2)/(2^53+1) < (2^53+1)/2^53` where `f64` loses the difference; `split_numerator` gives `2` and `8` on normal counts and raises `std.Overflow` on `2^32` factors. |
+| DT-U9 | `predictions send the threshold to the left branch and accuracy counts matches` | unit | For threshold `3.0`, queries `2.999` and `3.0` predict `false`, `3.0000001` and `100.0` predict `true`, and accuracy on the four queries is `0.75`. |
+| DT-C1 | `XOR needs depth three and reaches full training accuracy` | comprehensive | On four XOR points, depth 1 and depth 2 give accuracy `0.5`; depth 3 gives 7 nodes, 4 leaves, depth 3, accuracy `1.0`, and every point is classified correctly. |
+| DT-C2 | `reference diagonal dataset tracks train and holdout accuracy by depth` | comprehensive | On 320 deterministic diagonal points split 240/80, depths 1..6 match reference nodes `[1,3,7,15,23,29]`, leaves `[1,2,4,8,12,15]`, train accuracies `[0.5291666666666667,0.7875,0.8916666666666667,0.9208333333333333,0.9791666666666666,0.9875]`, holdout accuracies `[0.475,0.775,0.9125,0.925,0.9875,0.975]`, positive counts `[0,28,35,38,43,42]`, and root threshold `0.9207832049578428` when split. |
+| DT-C3 | `training order does not change the fitted tree or predictions` | comprehensive | Reversing 200 points and permuting them (even indices then odd) produce the identical tree (structure, thresholds, leaf labels and sample counts), node/leaf/depth counts, accuracy, and 20 query predictions. |
+| DT-C4 | `a fully grown tree memorizes a non-singular training set` | comprehensive | On 80 diagonal training points, a depth-1 stump gives train/holdout accuracy `0.625`/`0.45`, while a depth-16 fit stops at actual depth 5 with 13 nodes and 7 leaves, reaches `1.0` training and `0.85` holdout accuracy, and has a gap above `0.1`. |
+
+Integration test file: `tests/integration/decision_tree_pipeline_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| DT-I1 | `decision tree pipeline: fit on train, evaluate holdout and beat majority baseline` | integration | On 400 deterministic diagonal points split 300 train / 100 holdout, `fit_decision_tree(train, 4, 2)` returns 15 nodes, 8 leaves, depth 4, root feature 0 threshold `0.9207832049578428`, train accuracy `0.93`, holdout accuracy `0.92` (92 correct, 57 predicted positives vs 61 true), above `0.85` and above the majority-class baseline `0.39`. |
 
 ## How to register a new test
 

@@ -2,6 +2,20 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.8.0] - 2026-12-29
+
+### Added
+
+- `ml/decision_tree.blood`: binary CART classification tree on two numeric features with Gini impurity, exact integer rational split comparison, checked split-score arithmetic, deterministic feature/threshold tie rules, adjacent-float midpoint fallback, `max_depth`/`min_samples_leaf` limits, majority leaves with ties to `false`, recursive `TreeNode`, `DecisionTree`, and explicit `TreeError` failures (`Empty`, `BadOption`, `NotFinite`, `Overflow`).
+- 14 new registered tests (9 unit, 4 comprehensive, 1 integration), bringing the suite to 84 tests: hand-computed splits, majority/tie rules, threshold and feature ties, leaf-size and depth limits, duplicate and adjacent-float values, explicit error variants, exact rational ordering and overflow detection, XOR capacity, reference depth curves, order invariance, full-tree memorization, and a train/holdout pipeline test.
+- Four-language benchmark for the decision tree (Blood, C, Python, NumPy) with exact parity over 8 fields and all 10 rows of the untimed `--sweep` mode (`max_depth = 1..10`), three matplotlib plots, and Report 6 (`docs/results/decision-tree.md`).
+- Decision tree integrated into `scripts/compare.py`, `scripts/prepare_chart_data.py`, the build scripts, CI, the hemocharts sweep/runtime charts (`decision_tree_sweep.png`, `runtime_decision_tree.png`), and the six-benchmark summary chart.
+- `docs/notes/2026-12-29-decision-tree.md` with Blood implementation notes.
+
+### Changed
+
+- `docs/ROADMAP.md` marks Step 6 done and Step 7 (Naive Bayes) next; `README.md`, `docs/PROJECT.md`, `docs/SETUP.md`, and `docs/TESTS.md` reflect 84 tests and 32 figures (18 matplotlib + 14 hemocharts).
+
 ## [0.7.0] - 2026-12-29
 
 ### Changed

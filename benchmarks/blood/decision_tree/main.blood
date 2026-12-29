@@ -1,0 +1,70 @@
+/// Timed benchmark: binary CART classification tree with Gini impurity.
+/// Dataset: 10,000 training and 2,500 test points uniform on [-3, 3]^2 from an integer mixer,
+/// label = (x1 + x2 > 0). Tree limits: max_depth = 6, min_samples_leaf = 5.
+/// Only `fit_decision_tree` is timed; accuracy and positive counts are computed after the
+/// clock. Default mode prints one `key=value` line that scripts/compare.py parses.
+/// `--sweep` prints `depth,train_accuracy,test_accuracy,nodes,leaves` for depths 1..10
+/// (not timed) for scripts/prepare_chart_data.py.
+namespace bench.decision_tree
+
+const N_TRAIN: u64 = 10000
+const N_TEST: u64 = 2500
+const MAX_DEPTH: u64 = 6
+const MIN_LEAF: u64 = 5
+const DEPTH_MAX: u64 = 10
+
+fn hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+fn make_points(start: u64, n: u64) -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let u1 = hash32(i).to_f64() / 4294967296.0
+        let u2 = hash32(i + 100003).to_f64() / 4294967296.0
+        let x1 = 6.0 * u1 - 3.0
+        let x2 = 6.0 * u2 - 3.0
+        pts.push(ml.Sample { x1, x2, label: x1 + x2 > 0.0 })
+    }
+    pts
+}
+
+fn print_sweep(train: [ml.Sample], holdout: [ml.Sample]) needs { std.sys.Stdio } fails { std.sys.IoError, ml.TreeError } {
+    loop (depth: u64 = 1) {
+        if depth > DEPTH_MAX { break }
+        let m = ml.fit_decision_tree(train, depth, MIN_LEAF)?
+        let train_accuracy = m.accuracy(train)?
+        let test_accuracy = m.accuracy(holdout)?
+        std.sys.Stdio.write_out("$depth,$train_accuracy,$test_accuracy,${m.nodes},${m.leaves}\n")?
+        continue(depth + 1)
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.TreeError } {
+    let train = make_points(0, N_TRAIN)
+    let holdout = make_points(N_TRAIN, N_TEST)
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "--sweep" {
+        print_sweep(train, holdout)?
+    } else {
+        let t0 = std.perf.now_ns()
+        let m = ml.fit_decision_tree(train, MAX_DEPTH, MIN_LEAF)?
+        let t1 = std.perf.now_ns()
+        let train_accuracy = m.accuracy(train)?
+        let test_accuracy = m.accuracy(holdout)?
+        let predicted_true: u64 = 0
+        for s in holdout {
+            if m.predict(s)? { predicted_true += 1 }
+        }
+        let root: (u64, f64) = match m.root {
+            .Split { feature, threshold, .. } => (feature, threshold),
+            .Leaf { .. } => (99, 0.0),
+        }
+        let msg = "lang=blood n_train=$N_TRAIN n_test=$N_TEST max_depth=$MAX_DEPTH min_samples_leaf=$MIN_LEAF nodes=${m.nodes} leaves=${m.leaves} depth=${m.depth} root_feature=${root.0} root_threshold=${root.1} train_accuracy=$train_accuracy test_accuracy=$test_accuracy predicted_true=$predicted_true fit_ns=${t1 - t0}\n"
+        std.sys.Stdio.write_out(msg)?
+    }
+}

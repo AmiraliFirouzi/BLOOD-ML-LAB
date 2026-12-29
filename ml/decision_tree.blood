@@ -1,0 +1,296 @@
+/// CART classification tree (binary Gini impurity) on two numeric features.
+///
+/// A sample is a point `(x1, x2)` with a boolean label, reusing `ml.Sample`. The tree is
+/// binary: each internal node tests one feature against a threshold, sending
+/// `x_feature <= threshold` left and strictly larger values right. Splits are chosen to
+/// minimize the weighted Gini impurity of the two children:
+///
+///   Gini(S) = 1 - sum_k (n_k / n)^2 = 2 * n_true * n_false / n^2   (two classes)
+///   gain(threshold) ~ n_L * Gini(S_L) + n_R * Gini(S_R)
+///
+/// For binary labels the weighted impurity is `(2/n) * (t_L*f_L/n_L + t_R*f_R/n_R)`, so
+/// comparing candidate splits is an exact rational comparison of
+/// `(t_L*f_L*n_R + t_R*f_R*n_L) / (n_L*n_R)` using integer arithmetic (continued-fraction
+/// comparison, no floating-point rounding or overflow). Thresholds are midpoints between
+/// adjacent distinct feature values, `0.5*a + 0.5*b`, so they cannot overflow for finite
+/// inputs; if rounding reaches an endpoint (adjacent floats), the lower value is used.
+/// Ties keep the first candidate: lower feature index, then lower threshold.
+/// Leaves predict the majority label; a tie predicts `false`. A node becomes a leaf when
+/// it is pure, reaches `max_depth` (root depth 1), has fewer than `2 * min_samples_leaf`
+/// samples, or has no valid split. Trees are built greedily; no pruning is performed.
+///
+/// References: L. Breiman, J. H. Friedman, R. A. Olshen, and C. J. Stone, Classification
+/// and Regression Trees, Wadsworth, 1984 (Chapman & Hall/CRC reissue), DOI:
+/// 10.1201/9781315139470; T. Hastie, R. Tibshirani, and J. Friedman, The Elements of
+/// Statistical Learning, 2nd ed., Springer 2009, Section 9.2 (Tree-Based Methods, p. 305)
+/// and Section 9.2.3 (Classification Trees, p. 308), DOI: 10.1007/978-0-387-84858-7.
+namespace ml
+
+/// Reasons a decision tree cannot be fitted or evaluated.
+@derive(Copy, Eq, Show)
+pub enum TreeError {
+    /// The training or evaluation slice is empty.
+    Empty
+    /// `max_depth == 0`, `min_samples_leaf == 0`, or `min_samples_leaf > n`.
+    BadOption
+    /// A feature value is NaN or infinite.
+    NotFinite
+    /// An exact split score does not fit in `u64` (training set too large).
+    Overflow
+}
+
+/// One node of a fitted CART classification tree.
+pub enum TreeNode {
+    /// Terminal prediction with the node's training sample count.
+    Leaf { label: bool, samples: u64 }
+    /// Binary test `x_feature <= threshold`: left branch when true, right otherwise.
+    Split { feature: u64, threshold: f64, left: TreeNode, right: TreeNode }
+}
+
+/// A fitted binary CART classification tree.
+pub struct DecisionTree {
+    /// Root node (always present; a single leaf for a root-only tree).
+    pub root: TreeNode
+    /// Maximum number of node levels allowed (root is level 1).
+    pub max_depth: u64
+    /// Minimum number of training samples required in each child.
+    pub min_samples_leaf: u64
+    /// Total number of nodes (leaves plus internal split nodes).
+    pub nodes: u64
+    /// Number of leaves (terminal nodes).
+    pub leaves: u64
+    /// Actual maximum number of levels reached (1 for a leaf-only tree).
+    pub depth: u64
+}
+
+/// Result of one recursive build, carrying subtree statistics.
+priv struct BuiltNode {
+    node: TreeNode
+    nodes: u64
+    leaves: u64
+    depth: u64
+}
+
+priv fn feature_value(s: Sample, feature: u64) -> f64 {
+    if feature == 0 { s.x1 } else { s.x2 }
+}
+
+/// Exact comparison a/b < c/d for non-negative integers with b,d > 0, without
+/// multiplication overflow (continued-fraction expansion of the two rationals).
+priv fn ratio_less(a0: u64, b0: u64, c0: u64, d0: u64) -> bool {
+    let a = a0
+    let b = b0
+    let c = c0
+    let d = d0
+    loop {
+        let q1 = a / b
+        let q2 = c / d
+        if q1 != q2 { break q1 < q2 }
+        let r1 = a % b
+        let r2 = c % d
+        if r1 == 0 || r2 == 0 { break r1 == 0 && r2 != 0 }
+        // r1/b < r2/d  <=>  d/r2 < b/r1
+        let old_b = b
+        a = d
+        b = r2
+        c = old_b
+        d = r1
+    }
+}
+
+/// `t_left*f_left*n_right + t_right*f_right*n_left`, checked so the exact rational
+/// comparison never sees a wrapped value.
+priv fn split_numerator(t_left: u64, f_left: u64, n_right: u64, t_right: u64, f_right: u64, n_left: u64) -> u64 fails { std.Overflow } {
+    let a = t_left.checked_mul(f_left)?
+    let b = a.checked_mul(n_right)?
+    let c = t_right.checked_mul(f_right)?
+    let d = c.checked_mul(n_left)?
+    b.checked_add(d)?
+}
+
+priv fn leaf_node(label: bool, samples: u64) -> BuiltNode {
+    BuiltNode {
+        node: TreeNode.Leaf { label, samples }
+        nodes: 1
+        leaves: 1
+        depth: 1
+    }
+}
+
+priv fn build_node(data: [Sample], indices: [u64], depth: u64, max_depth: u64, min_samples_leaf: u64) -> BuiltNode fails { TreeError } {
+    let n = indices.len()
+    let total_true: u64 = 0
+    for i in indices {
+        if data[i].label { total_true += 1 }
+    }
+    let majority = total_true * 2 > n
+    if total_true == 0 || total_true == n || depth >= max_depth || n / 2 < min_samples_leaf {
+        return leaf_node(majority, n)
+    }
+
+    let best_found = false
+    let best_num: u64 = 0
+    let best_den: u64 = 1
+    let best_feature: u64 = 0
+    let best_threshold: f64 = 0.0
+
+    for feature in 0..2 {
+        let order = Vec.with_capacity<u64>(n)
+        for i in indices { order.push(i) }
+        order.sort_by { a, b =>
+            let va = feature_value(data[a], feature)
+            let vb = feature_value(data[b], feature)
+            if va < vb {
+                .Less
+            } else if va > vb {
+                .Greater
+            } else {
+                a.cmp(b)
+            }
+        }
+
+        let t_left: u64 = 0
+        let f_left: u64 = 0
+        let pos: u64 = 0
+        while pos < n {
+            let value = feature_value(data[order[pos]], feature)
+            let j = pos
+            while j < n && feature_value(data[order[j]], feature) == value {
+                if data[order[j]].label { t_left += 1 } else { f_left += 1 }
+                j += 1
+            }
+            if j < n {
+                let next_value = feature_value(data[order[j]], feature)
+                let n_left = t_left + f_left
+                let n_right = n - n_left
+                if n_left >= min_samples_leaf && n_right >= min_samples_leaf {
+                    let t_right = total_true - t_left
+                    let f_right = (n - total_true) - f_left
+                    let num = try {
+                        split_numerator(t_left, f_left, n_right, t_right, f_right, n_left)?
+                    } catch {
+                        std.Overflow => { fail .Overflow }
+                    }
+                    let den = try {
+                        n_left.checked_mul(n_right)?
+                    } catch {
+                        std.Overflow => { fail .Overflow }
+                    }
+                    if !best_found || ratio_less(num, den, best_num, best_den) {
+                        best_found = true
+                        best_num = num
+                        best_den = den
+                        best_feature = feature
+                        let midpoint = 0.5 * value + 0.5 * next_value
+                        // A rounded midpoint could reach an endpoint for adjacent floats;
+                        // in that case split at the lower value to preserve the partition.
+                        if midpoint > value && midpoint < next_value {
+                            best_threshold = midpoint
+                        } else {
+                            best_threshold = value
+                        }
+                    }
+                }
+            }
+            pos = j
+        }
+    }
+
+    if !best_found {
+        return leaf_node(majority, n)
+    }
+
+    let left_indices = Vec.with_capacity<u64>(n)
+    let right_indices = Vec.with_capacity<u64>(n)
+    for i in indices {
+        if feature_value(data[i], best_feature) <= best_threshold {
+            left_indices.push(i)
+        } else {
+            right_indices.push(i)
+        }
+    }
+    if left_indices.len() == 0 || right_indices.len() == 0 || left_indices.len() == n {
+        return leaf_node(majority, n)
+    }
+
+    let left = build_node(data, left_indices, depth + 1, max_depth, min_samples_leaf)?
+    let right = build_node(data, right_indices, depth + 1, max_depth, min_samples_leaf)?
+    let left_nodes = left.nodes
+    let right_nodes = right.nodes
+    let left_leaves = left.leaves
+    let right_leaves = right.leaves
+    let left_depth = left.depth
+    let right_depth = right.depth
+    let child_depth = if left_depth > right_depth { left_depth } else { right_depth }
+
+    BuiltNode {
+        node: TreeNode.Split {
+            feature: best_feature
+            threshold: best_threshold
+            left: left.node
+            right: right.node
+        }
+        nodes: 1 + left_nodes + right_nodes
+        leaves: left_leaves + right_leaves
+        depth: 1 + child_depth
+    }
+}
+
+/// Validate an evaluation slice for `predict`/`accuracy`.
+priv fn check_samples(data: [Sample]) fails { TreeError } {
+    if data.len() == 0 { fail .Empty }
+    for s in data {
+        if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
+    }
+}
+
+priv fn predict_node(node: TreeNode, x1: f64, x2: f64) -> bool {
+    match node {
+        .Leaf { label, .. } => label,
+        .Split { feature, threshold, left, right } => {
+            let value = if feature == 0 { x1 } else { x2 }
+            if value <= threshold {
+                predict_node(left, x1, x2)
+            } else {
+                predict_node(right, x1, x2)
+            }
+        }
+    }
+}
+
+/// Fit a binary CART classification tree using the Gini impurity criterion.
+pub fn fit_decision_tree(data: [Sample], max_depth: u64, min_samples_leaf: u64) -> DecisionTree fails { TreeError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    if max_depth == 0 || min_samples_leaf == 0 || min_samples_leaf > n { fail .BadOption }
+    for s in data {
+        if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
+    }
+    let indices = Vec.with_capacity<u64>(n)
+    for i in 0..n { indices.push(i) }
+    let built = build_node(data, indices, 1, max_depth, min_samples_leaf)?
+    DecisionTree {
+        root: built.node
+        max_depth
+        min_samples_leaf
+        nodes: built.nodes
+        leaves: built.leaves
+        depth: built.depth
+    }
+}
+
+/// Predict the label of `s` using `tree`. Non-finite features are refused with `NotFinite`.
+pub fn DecisionTree.predict(m: DecisionTree, s: Sample) -> bool fails { TreeError } {
+    if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
+    predict_node(m.root, s.x1, s.x2)
+}
+
+/// Fraction of `data` whose labels match `m.predict`.
+pub fn DecisionTree.accuracy(m: DecisionTree, data: [Sample]) -> f64 fails { TreeError } {
+    check_samples(data)?
+    let correct: u64 = 0
+    for s in data {
+        if m.predict(s)? == s.label { correct += 1 }
+    }
+    correct.to_f64() / data.len().to_f64()
+}

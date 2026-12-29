@@ -25,7 +25,7 @@ The goal is not to replace NumPy or PyTorch. It is to measure, one algorithm at 
 
 ## Key results
 
-Machine (2026-12-29, fresh 5-run session on Blood 0.0.26): Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, Windows 10 (19045) x64. Toolchains: Blood 0.0.26 (`--release`), clang 23.1.7 (`-O3`), Python 3.11.9, NumPy 2.4.6. Timed region: the fit (or the 600-query batch for k-NN) only; 5 runs; median.
+Machine (2026-12-29, fresh 5-run sessions on Blood 0.0.26): Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, Windows 10 (19045) x64. Toolchains: Blood 0.0.26 (`--release`), clang 23.1.7 (`-O3`), Python 3.11.9, NumPy 2.4.6. Timed region: the fit (or the 600-query batch for k-NN) only; 5 runs; median.
 
 | # | Algorithm | Blood | C (`-O3`) | Python + NumPy | Python | Numerical parity | Report |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -34,21 +34,22 @@ Machine (2026-12-29, fresh 5-run session on Blood 0.0.26): Intel Core i7-1065G7 
 | 3 | Binary logistic regression (2 features, 20k points x 100 epochs) | 39.6 ms (1.02x) | 38.7 ms (1.00x) | 200.9 ms (5.19x) | 1228.5 ms (31.76x) | 5 fields within `4.4e-16` | [Report 3](docs/results/logistic-regression.md) |
 | 4 | k-nearest neighbours (2,400 train / 600 queries, k = 5) | 169.3 ms (1.11x) | 276.4 ms (1.81x) | 153.0 ms (1.00x) | 1070.8 ms (7.00x) | `accuracy`, `predicted_true` identical | [Report 4](docs/results/k-nearest-neighbors.md) |
 | 5 | k-means clustering (12,000 points, k = 6, 36 Lloyd iterations) | 11.2 ms (2.13x) | 5.3 ms (1.00x) | 263.0 ms (49.94x) | 2531.5 ms (480.72x) | 14 fields and 36 history values identical | [Report 5](docs/results/k-means.md) |
+| 6 | Decision tree, CART with Gini impurity (10,000 train / 2,500 test, depth 6, min leaf 5) | 14.0 ms (1.00x) | 13.9 ms (1.00x) | 93.0 ms (6.67x) | 127.9 ms (9.18x) | 8 fields identical; 10 depth rows exact | [Report 6](docs/results/decision-tree.md) |
 
-Run-to-run variance is a few percent, and individual outliers occur (see the runtime-distribution figures in each report); this session ran on the newly installed Blood 0.0.26, and the host was slower across all languages than the previous session. Slowdowns are relative to the fastest median in each row. In row 1 C is fastest (32.4 ms), Blood is 1.05x slower (34.1 ms), while NumPy pays per-epoch dispatch overhead and is 13.2x slower and pure Python 81x slower. In row 2 NumPy (74.8 ms), C (79.9 ms, 1.07x) and Blood (94.5 ms, 1.26x) are all near native speed, while pure Python is 33x slower. In row 3 C is fastest (38.7 ms), Blood follows at 1.02x (39.6 ms), NumPy at 5.19x (200.9 ms), and pure Python at 31.8x (1228.5 ms). In row 4 NumPy is fastest (153.0 ms), Blood follows at 1.11x (169.3 ms), the C baseline is 1.81x (276.4 ms) because its qsort comparator is called through a function pointer, and pure Python is 7.0x slower (1070.8 ms). In row 5 C is fastest (5.3 ms), Blood follows at 2.13x (11.2 ms), NumPy at 49.94x (263.0 ms) because the exact-parity baseline keeps sequential Python loops for seeding and inertia, and pure Python is 481x slower (2531.5 ms). Treat small differences as noise, not a ranking.
+Run-to-run variance is a few percent, and individual outliers occur (see the runtime-distribution figures in each report); rows 1?5 are one fresh session and row 6 is a separate 5-run session on the same machine and toolchain, both on Blood 0.0.26; the host was slower across all languages than the previous session in rows 1?5. Slowdowns are relative to the fastest median in each row. In row 1 C is fastest (32.4 ms), Blood is 1.05x slower (34.1 ms), while NumPy pays per-epoch dispatch overhead and is 13.2x slower and pure Python 81x slower. In row 2 NumPy (74.8 ms), C (79.9 ms, 1.07x) and Blood (94.5 ms, 1.26x) are all near native speed, while pure Python is 33x slower. In row 3 C is fastest (38.7 ms), Blood follows at 1.02x (39.6 ms), NumPy at 5.19x (200.9 ms), and pure Python at 31.8x (1228.5 ms). In row 4 NumPy is fastest (153.0 ms), Blood follows at 1.11x (169.3 ms), the C baseline is 1.81x (276.4 ms) because its qsort comparator is called through a function pointer, and pure Python is 7.0x slower (1070.8 ms). In row 5 C is fastest (5.3 ms), Blood follows at 2.13x (11.2 ms), NumPy at 49.94x (263.0 ms) because the exact-parity baseline keeps sequential Python loops for seeding and inertia, and pure Python is 481x slower (2531.5 ms). In row 6 C (13.9 ms) and Blood (14.0 ms) are level (0.2% apart), while NumPy is 6.67x (93.0 ms) and pure Python 9.18x (127.9 ms) slower than C; the NumPy baseline keeps the exact rational candidate loop in Python. Treat small differences as noise, not a ranking.
 
 ![MSE per epoch for batch gradient descent](docs/results/figures/blood/linear_regression_loss.png)
 
-Cross-algorithm summary: median time of each implementation divided by the fastest median in that benchmark (logarithmic vertical axis; `1.0` = fastest), rendered in Blood with hemocharts. Every report adds per-language cost histories (for the iterative algorithms), per-epoch parity, a k sweep for k-NN, and run-to-run timing distributions.
+Cross-algorithm summary: median time of each implementation divided by the fastest median in that benchmark (logarithmic vertical axis; `1.0` = fastest), rendered in Blood with hemocharts. Every report adds per-language cost histories (for the iterative algorithms), per-epoch parity, a k sweep for k-NN, a depth sweep for the decision tree, and run-to-run timing distributions.
 
 ![Cross-algorithm benchmark summary](docs/results/figures/blood/benchmark_summary.png)
 
 ## Verification at a glance
 
-- **70 Blood tests**: 44 `@tag("unit")`, 21 `@tag("comprehensive")`, and 5 `@tag("integration")` (noisy train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
-- All 70 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
-- Cross-language parity: every reported output field agrees across Blood, C, Python, and NumPy within `1e-12` (the largest observed spread is `4.4e-16`). Per-epoch training histories agree too: the largest absolute spread is `1.02e-14` for linear regression (relative spread at most `1.33e-12` while the loss approaches `1e-20`) and `1.11e-16` for logistic regression; the k-NN sweep (`k = 1..29`) is exact at every `k`; k-means produces bit-identical centroids, inertia, and all 36 iteration values.
-- **27 figures**: 15 matplotlib figures from the five `plot_<name>.py` scripts and 12 hemocharts figures rendered in Blood by the `charts` package from `scripts/prepare_chart_data.py` data.
+- **84 Blood tests**: 53 `@tag("unit")`, 25 `@tag("comprehensive")`, and 6 `@tag("integration")` (train/test pipelines). Every test is registered with an ID in [docs/TESTS.md](docs/TESTS.md).
+- All 84 tests pass both natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings.
+- Cross-language parity: every reported output field agrees across Blood, C, Python, and NumPy within `1e-12` (the largest observed spread is `4.4e-16`). Per-epoch training histories agree too: the largest absolute spread is `1.02e-14` for linear regression (relative spread at most `1.33e-12` while the loss approaches `1e-20`) and `1.11e-16` for logistic regression; the k-NN sweep (`k = 1..29`) is exact at every `k`; k-means produces bit-identical centroids, inertia, and all 36 iteration values; the decision tree's 8 output fields and all 10 depth-sweep rows agree exactly (`0` spread).
+- **32 figures**: 18 matplotlib figures from the six `plot_<name>.py` scripts and 14 hemocharts figures rendered in Blood by the `charts` package from `scripts/prepare_chart_data.py` data.
 - CI workflow in `.github/workflows/ci.yml`: Linux is blocking and Windows (experimental Blood support) runs with `continue-on-error`; macOS checks live in `.github/workflows/ci-macos.yml` (weekly and manual) because GitHub's arm64 macOS runners can be unavailable for long periods. CI fetches the pinned Blood packages (`blood pkg fetch`) and regenerates all figures, including the hemocharts ones.
 
 ## Repository layout
@@ -95,6 +96,8 @@ python scripts\compare.py k_nearest_neighbors --runs 5
 python scripts\plot_k_nearest_neighbors.py
 python scripts\compare.py k_means --runs 5
 python scripts\plot_k_means.py
+python scripts\compare.py decision_tree --runs 5
+python scripts\plot_decision_tree.py
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```
@@ -115,6 +118,8 @@ python scripts/compare.py k_nearest_neighbors --runs 5
 python scripts/plot_k_nearest_neighbors.py
 python scripts/compare.py k_means --runs 5
 python scripts/plot_k_means.py
+python scripts/compare.py decision_tree --runs 5
+python scripts/plot_decision_tree.py
 python scripts/prepare_chart_data.py
 blood run charts.main
 ```
@@ -128,11 +133,13 @@ blood run charts.main
 - [docs/notes/2026-12-28-blood-setup-windows.md](docs/notes/2026-12-28-blood-setup-windows.md) — environment note: install log, syntax notes, pitfalls
 - [docs/notes/2026-12-28-hemocharts-and-cross-language-charts.md](docs/notes/2026-12-28-hemocharts-and-cross-language-charts.md) - hemocharts pilot, pinned commit, and chart-generation notes
 - [docs/notes/2026-12-29-blood-0.0.26-upgrade.md](docs/notes/2026-12-29-blood-0.0.26-upgrade.md) - dedicated Blood 0.0.26 upgrade record and verification
+- [docs/notes/2026-12-29-decision-tree.md](docs/notes/2026-12-29-decision-tree.md) - decision tree implementation notes on Blood 0.0.26
 - [docs/results/linear-regression.md](docs/results/linear-regression.md) — Report 1: linear regression, with plots
 - [docs/results/descriptive-statistics.md](docs/results/descriptive-statistics.md) — Report 2: descriptive statistics and regression metrics
 - [docs/results/logistic-regression.md](docs/results/logistic-regression.md) — Report 3: binary logistic regression with gradient descent
 - [docs/results/k-nearest-neighbors.md](docs/results/k-nearest-neighbors.md) — Report 4: k-nearest-neighbours classification
 - [docs/results/k-means.md](docs/results/k-means.md) ? Report 5: k-means clustering with Lloyd's algorithm and seeded k-means++
+- [docs/results/decision-tree.md](docs/results/decision-tree.md) ? Report 6: decision tree classification with CART and Gini impurity
 - [CONTRIBUTING.md](CONTRIBUTING.md) — how to add an algorithm or report an issue
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community expectations
 - [CHANGELOG.md](CHANGELOG.md) — version history

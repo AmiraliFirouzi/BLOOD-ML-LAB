@@ -10,6 +10,7 @@ Usage:
     python scripts/compare.py logistic_regression --runs 5
     python scripts/compare.py k_nearest_neighbors --runs 5
     python scripts/compare.py k_means --runs 5
+    python scripts/compare.py decision_tree --runs 5
 
 Every implementation prints one line of `key=value` tokens (at least `fit_ns`). Only the
 timed region inside each program is measured; process startup, dataset construction and
@@ -90,6 +91,17 @@ BENCHMARKS = {
         ],
         "table_fields": ["iterations", "inertia"],
         "parity_fields": ["iterations", "inertia"] + [f"c{i}" for i in range(12)],
+    },
+    "decision_tree": {
+        "implementations": [
+            (blood_label(), [str(ROOT / f"results/tmp/decision_tree_blood{EXE}")]),
+            ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/decision_tree_c{EXE}")]),
+            ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/decision_tree_numpy.py")]),
+            ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/decision_tree.py")]),
+        ],
+        "table_fields": ["nodes", "leaves", "train_accuracy", "test_accuracy"],
+        "parity_fields": ["nodes", "leaves", "depth", "root_feature", "root_threshold",
+                          "train_accuracy", "test_accuracy", "predicted_true"],
     },
 }
 

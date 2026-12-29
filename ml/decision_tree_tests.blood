@@ -1,0 +1,478 @@
+/// Tests for `ml/decision_tree.blood`: hand-computed CART splits, tie rules, depth and leaf
+/// limits, duplicate/adjacent-float thresholds, explicit error variants, exact rational
+/// comparison, XOR capacity, reference depth curves, order invariance, and memorization.
+namespace ml
+
+fn dt_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// True when `fit_decision_tree(data, max_depth, min_samples_leaf)` fails with `want`.
+fn dt_fit_fails(data: [Sample], max_depth: u64, min_samples_leaf: u64, want: TreeError) -> bool {
+    try {
+        let _ = fit_decision_tree(data, max_depth, min_samples_leaf)?
+        false
+    } catch {
+        TreeError.Empty => want == TreeError.Empty,
+        TreeError.BadOption => want == TreeError.BadOption,
+        TreeError.NotFinite => want == TreeError.NotFinite,
+        TreeError.Overflow => want == TreeError.Overflow,
+    }
+}
+
+/// True when `m.predict(s)` fails with `want`.
+fn dt_predict_fails(m: DecisionTree, s: Sample, want: TreeError) -> bool {
+    try {
+        let _ = m.predict(s)?
+        false
+    } catch {
+        TreeError.Empty => want == TreeError.Empty,
+        TreeError.BadOption => want == TreeError.BadOption,
+        TreeError.NotFinite => want == TreeError.NotFinite,
+        TreeError.Overflow => want == TreeError.Overflow,
+    }
+}
+
+/// True when `m.accuracy(data)` fails with `want`.
+fn dt_accuracy_fails(m: DecisionTree, data: [Sample], want: TreeError) -> bool {
+    try {
+        let _ = m.accuracy(data)?
+        false
+    } catch {
+        TreeError.Empty => want == TreeError.Empty,
+        TreeError.BadOption => want == TreeError.BadOption,
+        TreeError.NotFinite => want == TreeError.NotFinite,
+        TreeError.Overflow => want == TreeError.Overflow,
+    }
+}
+
+/// Assert the root is a split with the given feature and threshold.
+fn assert_root_split(m: DecisionTree, want_feature: u64, want_threshold: f64) {
+    match m.root {
+        .Split { feature, threshold, .. } => {
+            assert feature == want_feature
+            assert dt_approx(threshold, want_threshold, 1e-12)
+        },
+        .Leaf { .. } => assert false,
+    }
+}
+
+/// Assert the root is a leaf with the given label and sample count.
+fn assert_root_leaf(m: DecisionTree, want_label: bool, want_samples: u64) {
+    match m.root {
+        .Leaf { label, samples } => {
+            assert label == want_label
+            assert samples == want_samples
+        },
+        .Split { .. } => assert false,
+    }
+}
+
+/// True when two fitted trees have the same shape, thresholds, leaf labels, and sample counts.
+fn same_tree(a: TreeNode, b: TreeNode) -> bool {
+    match a {
+        .Leaf { label, samples } => match b {
+            .Leaf { label: b_label, samples: b_samples } =>
+                label == b_label && samples == b_samples,
+            .Split { .. } => false,
+        },
+        .Split { feature, threshold, left, right } => match b {
+            .Split { feature: b_feature, threshold: b_threshold, left: b_left, right: b_right } =>
+                feature == b_feature
+                    && threshold == b_threshold
+                    && same_tree(left, b_left)
+                    && same_tree(right, b_right),
+            .Leaf { .. } => false,
+        },
+    }
+}
+
+/// Integer mixer for deterministic uniform values (same as other project datasets).
+fn dt_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// Deterministic points uniform on [-3, 3]^2 with label = (x1 + x2 > 0), the diagonal
+/// benchmark distribution; indices start at `start`.
+fn dt_line_data(start: u64, n: u64) -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let u1 = dt_hash32(i).to_f64() / 4294967296.0
+        let u2 = dt_hash32(i + 100003).to_f64() / 4294967296.0
+        let x1 = 6.0 * u1 - 3.0
+        let x2 = 6.0 * u2 - 3.0
+        pts.push(Sample { x1, x2, label: x1 + x2 > 0.0 })
+    }
+    pts
+}
+
+@tag("unit")
+test "a hand-computed split chooses the midpoint threshold" {
+    let data: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+        Sample { x1: 5.0, x2: 0.0, label: true },
+        Sample { x1: 6.0, x2: 0.0, label: true },
+    ]
+    let m = fit_decision_tree(data, 2, 1)?
+    assert m.nodes == 3 && m.leaves == 2 && m.depth == 2
+    assert m.max_depth == 2 && m.min_samples_leaf == 1
+    assert_root_split(m, 0, 3.0)
+    let expected_left = TreeNode.Leaf { label: false, samples: 2 }
+    let expected_right = TreeNode.Leaf { label: true, samples: 2 }
+    match m.root {
+        .Split { feature: _, threshold: _, left, right } => {
+            assert same_tree(left, expected_left)
+            assert same_tree(right, expected_right)
+        },
+        .Leaf { .. } => assert false,
+    }
+    assert m.accuracy(data)? == 1.0
+}
+
+@tag("unit")
+test "majority leaves break ties toward false and pure nodes stop early" {
+    let tied: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 0.0, label: false },
+        Sample { x1: 3.0, x2: 0.0, label: false },
+    ]
+    let stump = fit_decision_tree(tied, 1, 1)?
+    assert stump.nodes == 1 && stump.leaves == 1 && stump.depth == 1
+    assert_root_leaf(stump, false, 4)
+    assert dt_approx(stump.accuracy(tied)?, 0.5, 1e-12)
+
+    let majority_true: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 0.0, label: true },
+        Sample { x1: 3.0, x2: 0.0, label: false },
+    ]
+    let true_tree = fit_decision_tree(majority_true, 1, 1)?
+    assert true_tree.nodes == 1 && true_tree.leaves == 1 && true_tree.depth == 1
+    assert_root_leaf(true_tree, true, 4)
+
+    let pure: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 1.0, label: false },
+        Sample { x1: 2.0, x2: 2.0, label: false },
+    ]
+    let pure_tree = fit_decision_tree(pure, 5, 1)?
+    assert pure_tree.nodes == 1 && pure_tree.leaves == 1 && pure_tree.depth == 1
+    assert_root_leaf(pure_tree, false, 3)
+}
+
+@tag("unit")
+test "equal scores keep the lower feature and lower threshold" {
+    let xor: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 1.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 1.0, label: false },
+    ]
+    let m = fit_decision_tree(xor, 2, 1)?
+    assert m.nodes == 3 && m.leaves == 2 && m.depth == 2
+    assert_root_split(m, 0, 0.5)
+    // Both children are 1 true / 1 false, so both leaves predict false.
+    for s in xor { assert m.predict(s)? == false }
+    assert dt_approx(m.accuracy(xor)?, 0.5, 1e-12)
+
+    let tie_thresholds: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 2.0, x2: 0.0, label: true },
+        Sample { x1: 3.0, x2: 0.0, label: false },
+    ]
+    let t = fit_decision_tree(tie_thresholds, 2, 1)?
+    assert_root_split(t, 0, 0.5)
+    assert t.nodes == 3 && t.leaves == 2 && t.depth == 2
+    assert dt_approx(t.accuracy(tie_thresholds)?, 0.75, 1e-12)
+}
+
+@tag("unit")
+test "min_samples_leaf and max_depth bound the fitted tree" {
+    let data: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: 0.0, label: true },
+        Sample { x1: 3.0, x2: 0.0, label: true },
+        Sample { x1: 4.0, x2: 0.0, label: true },
+    ]
+    let m2 = fit_decision_tree(data, 3, 2)?
+    assert m2.nodes == 3 && m2.leaves == 2 && m2.depth == 2
+    assert_root_split(m2, 0, 1.5)
+    assert m2.accuracy(data)? == 1.0
+
+    // min_samples_leaf = 3 cannot form two children of size >= 3 from 5 samples.
+    let m3 = fit_decision_tree(data, 3, 3)?
+    assert m3.nodes == 1 && m3.leaves == 1 && m3.depth == 1
+    assert_root_leaf(m3, true, 5)
+    assert dt_approx(m3.accuracy(data)?, 0.6, 1e-12)
+
+    let stump = fit_decision_tree(data, 1, 1)?
+    assert stump.nodes == 1 && stump.leaves == 1 && stump.depth == 1
+    assert dt_approx(stump.accuracy(data)?, 0.6, 1e-12)
+}
+
+@tag("unit")
+test "duplicate values stay together and adjacent floats split at the lower value" {
+    let duplicates: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+    ]
+    let dup_tree = fit_decision_tree(duplicates, 4, 1)?
+    assert dup_tree.nodes == 3 && dup_tree.leaves == 2 && dup_tree.depth == 2
+    assert_root_split(dup_tree, 0, 0.5)
+    for s in duplicates { assert dup_tree.predict(s)? == false }
+    assert dt_approx(dup_tree.accuracy(duplicates)?, 0.5, 1e-12)
+
+    // 2.0000000000000004 is the float adjacent to 2.0; their rounded midpoint is 2.0.
+    let near = 2.0000000000000004
+    let adjacent: Vec<Sample> = [
+        Sample { x1: 2.0, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: 1.0, label: false },
+        Sample { x1: near, x2: 0.0, label: true },
+        Sample { x1: near, x2: 1.0, label: true },
+    ]
+    let adj_tree = fit_decision_tree(adjacent, 2, 1)?
+    assert adj_tree.nodes == 3 && adj_tree.leaves == 2 && adj_tree.depth == 2
+    assert_root_split(adj_tree, 0, 2.0)
+    assert adj_tree.predict(Sample { x1: 2.0, x2: 0.5, label: false })? == false
+    assert adj_tree.predict(Sample { x1: near, x2: 0.5, label: true })? == true
+    assert adj_tree.accuracy(adjacent)? == 1.0
+}
+
+@tag("unit")
+test "fit_decision_tree refuses empty data, bad options and non-finite features" {
+    let empty: Vec<Sample> = []
+    let one: Vec<Sample> = [Sample { x1: 0.0, x2: 0.0, label: true }]
+    let four: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+        Sample { x1: 2.0, x2: 1.0, label: true },
+        Sample { x1: 3.0, x2: 1.0, label: true },
+    ]
+    assert dt_fit_fails(empty, 2, 1, TreeError.Empty)
+    assert dt_fit_fails(empty, 0, 1, TreeError.Empty)
+    assert dt_fit_fails(one, 0, 1, TreeError.BadOption)
+    assert dt_fit_fails(four, 2, 0, TreeError.BadOption)
+    assert dt_fit_fails(four, 2, 5, TreeError.BadOption)
+    let nan_x1: Vec<Sample> = [
+        Sample { x1: std.f64.NAN, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+    ]
+    let inf_x2: Vec<Sample> = [
+        Sample { x1: 0.0, x2: std.f64.INFINITY, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+    ]
+    let ninf_x1: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: true },
+        Sample { x1: std.f64.INFINITY * -1.0, x2: 0.0, label: false },
+    ]
+    assert dt_fit_fails(nan_x1, 2, 1, TreeError.NotFinite)
+    assert dt_fit_fails(inf_x2, 2, 1, TreeError.NotFinite)
+    assert dt_fit_fails(ninf_x1, 2, 1, TreeError.NotFinite)
+}
+
+@tag("unit")
+test "predict and accuracy refuse non-finite or empty evaluation data" {
+    let train: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+        Sample { x1: 5.0, x2: 0.0, label: true },
+        Sample { x1: 6.0, x2: 0.0, label: true },
+    ]
+    let m = fit_decision_tree(train, 2, 1)?
+    let nan_x1 = Sample { x1: std.f64.NAN, x2: 0.0, label: true }
+    let inf_x2 = Sample { x1: 2.0, x2: std.f64.INFINITY, label: true }
+    assert dt_predict_fails(m, nan_x1, TreeError.NotFinite)
+    assert dt_predict_fails(m, inf_x2, TreeError.NotFinite)
+    let empty: Vec<Sample> = []
+    assert dt_accuracy_fails(m, empty, TreeError.Empty)
+    let bad_eval: Vec<Sample> = [
+        Sample { x1: 1.0, x2: 0.0, label: false },
+        Sample { x1: std.f64.NAN, x2: 0.0, label: true },
+    ]
+    assert dt_accuracy_fails(m, bad_eval, TreeError.NotFinite)
+    let bad_eval_inf: Vec<Sample> = [
+        Sample { x1: 1.0, x2: std.f64.INFINITY, label: false },
+    ]
+    assert dt_accuracy_fails(m, bad_eval_inf, TreeError.NotFinite)
+}
+
+@tag("unit")
+test "exact rational ordering and checked split scores handle extreme values" {
+    assert ratio_less(1, 3, 1, 2)
+    assert !ratio_less(1, 2, 1, 3)
+    assert !ratio_less(1, 3, 2, 6)
+    assert !ratio_less(2, 6, 1, 3)
+    assert ratio_less(0, 1, 1, 1000000)
+    assert !ratio_less(1, 1, 1, 1)
+
+    // These two ratios both round to 1.0 as f64, but the exact rationals differ.
+    let a: u64 = 9007199254740993
+    let b: u64 = 9007199254740992
+    let c: u64 = 9007199254740994
+    let d: u64 = 9007199254740993
+    assert ratio_less(c, d, a, b)
+    assert !ratio_less(a, b, c, d)
+    assert !ratio_less(a, b, a, b)
+
+    assert split_numerator(1, 1, 1, 1, 1, 1)? == 2
+    assert split_numerator(2, 1, 3, 1, 1, 2)? == 8
+    let big: u64 = 4294967296
+    let overflowed = try {
+        let _ = split_numerator(big, big, big, big, big, big)?
+        false
+    } catch {
+        std.Overflow => true
+    }
+    assert overflowed
+}
+
+@tag("unit")
+test "predictions send the threshold to the left branch and accuracy counts matches" {
+    let train: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 1.0, x2: 0.0, label: false },
+        Sample { x1: 5.0, x2: 0.0, label: true },
+        Sample { x1: 6.0, x2: 0.0, label: true },
+    ]
+    let m = fit_decision_tree(train, 2, 1)?
+    let q1 = Sample { x1: 2.999, x2: 10.0, label: false }
+    let q2 = Sample { x1: 3.0, x2: -10.0, label: false }
+    let q3 = Sample { x1: 3.0000001, x2: 0.0, label: false }
+    let q4 = Sample { x1: 100.0, x2: 0.0, label: true }
+    assert m.predict(q1)? == false
+    assert m.predict(q2)? == false
+    assert m.predict(q3)? == true
+    assert m.predict(q4)? == true
+    let queries: Vec<Sample> = [q1, q2, q3, q4]
+    assert dt_approx(m.accuracy(queries)?, 0.75, 1e-12)
+}
+
+@tag("comprehensive")
+test "XOR needs depth three and reaches full training accuracy" {
+    let xor: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 1.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 1.0, label: false },
+    ]
+    let d1 = fit_decision_tree(xor, 1, 1)?
+    assert d1.nodes == 1 && d1.leaves == 1 && d1.depth == 1
+    assert dt_approx(d1.accuracy(xor)?, 0.5, 1e-12)
+
+    let d2 = fit_decision_tree(xor, 2, 1)?
+    assert d2.nodes == 3 && d2.leaves == 2 && d2.depth == 2
+    assert_root_split(d2, 0, 0.5)
+    assert dt_approx(d2.accuracy(xor)?, 0.5, 1e-12)
+
+    let d3 = fit_decision_tree(xor, 3, 1)?
+    assert d3.nodes == 7 && d3.leaves == 4 && d3.depth == 3
+    assert d3.accuracy(xor)? == 1.0
+    for s in xor { assert d3.predict(s)? == s.label }
+}
+
+@tag("comprehensive")
+test "reference diagonal dataset tracks train and holdout accuracy by depth" {
+    let all = dt_line_data(0, 320)
+    let train = Vec.with_capacity<Sample>(240)
+    let holdout = Vec.with_capacity<Sample>(80)
+    for i in 0..240 { train.push(all[i]) }
+    for i in 240..320 { holdout.push(all[i]) }
+
+    let expected_nodes: Vec<u64> = [1, 3, 7, 15, 23, 29]
+    let expected_leaves: Vec<u64> = [1, 2, 4, 8, 12, 15]
+    let expected_train: Vec<f64> = [
+        0.5291666666666667,
+        0.7875,
+        0.8916666666666667,
+        0.9208333333333333,
+        0.9791666666666666,
+        0.9875,
+    ]
+    let expected_holdout: Vec<f64> = [0.475, 0.775, 0.9125, 0.925, 0.9875, 0.975]
+    let expected_positive: Vec<u64> = [0, 28, 35, 38, 43, 42]
+
+    for i in 0..6 {
+        let max_depth = i + 1
+        let m = fit_decision_tree(train, max_depth, 2)?
+        assert m.max_depth == max_depth
+        assert m.min_samples_leaf == 2
+        assert m.nodes == expected_nodes[i]
+        assert m.leaves == expected_leaves[i]
+        assert m.depth == max_depth
+        assert dt_approx(m.accuracy(train)?, expected_train[i], 1e-12)
+        assert dt_approx(m.accuracy(holdout)?, expected_holdout[i], 1e-12)
+        let predicted_true: u64 = 0
+        for s in holdout {
+            if m.predict(s)? { predicted_true += 1 }
+        }
+        assert predicted_true == expected_positive[i]
+        if i >= 1 {
+            assert_root_split(m, 0, 0.9207832049578428)
+        }
+    }
+}
+
+@tag("comprehensive")
+test "training order does not change the fitted tree or predictions" {
+    let data = dt_line_data(0, 200)
+    let reversed = Vec.with_capacity<Sample>(200)
+    let odd_even = Vec.with_capacity<Sample>(200)
+    for i in 0..200 {
+        reversed.push(data[199 - i])
+    }
+    for i in 0..200 {
+        if i % 2 == 0 { odd_even.push(data[i]) }
+    }
+    for i in 0..200 {
+        if i % 2 == 1 { odd_even.push(data[i]) }
+    }
+    let base_depth = 4
+    let base = fit_decision_tree(data, base_depth, 2)?
+    let rev = fit_decision_tree(reversed, base_depth, 2)?
+    let alt = fit_decision_tree(odd_even, base_depth, 2)?
+    assert same_tree(base.root, rev.root)
+    assert same_tree(base.root, alt.root)
+    assert base.nodes == rev.nodes && rev.nodes == alt.nodes
+    assert base.leaves == rev.leaves && rev.leaves == alt.leaves
+    assert base.depth == rev.depth && rev.depth == alt.depth
+    assert dt_approx(base.accuracy(data)?, rev.accuracy(reversed)?, 1e-12)
+    for i in 0..20 {
+        let x1 = -3.0 + 0.3 * i.to_f64()
+        let query = Sample { x1, x2: 0.25, label: true }
+        assert base.predict(query)? == rev.predict(query)?
+        assert base.predict(query)? == alt.predict(query)?
+    }
+}
+
+@tag("comprehensive")
+test "a fully grown tree memorizes a non-singular training set" {
+    let all = dt_line_data(0, 100)
+    let train = Vec.with_capacity<Sample>(80)
+    let holdout = Vec.with_capacity<Sample>(20)
+    for i in 0..80 { train.push(all[i]) }
+    for i in 80..100 { holdout.push(all[i]) }
+
+    let stump = fit_decision_tree(train, 1, 1)?
+    assert stump.nodes == 1 && stump.leaves == 1 && stump.depth == 1
+    assert dt_approx(stump.accuracy(train)?, 0.625, 1e-12)
+    assert dt_approx(stump.accuracy(holdout)?, 0.45, 1e-12)
+
+    let full = fit_decision_tree(train, 16, 1)?
+    assert full.nodes == 13 && full.leaves == 7 && full.depth == 5
+    assert full.accuracy(train)? == 1.0
+    assert dt_approx(full.accuracy(holdout)?, 0.85, 1e-12)
+    let gap = full.accuracy(train)? - full.accuracy(holdout)?
+    assert gap > 0.1
+    for s in train { assert full.predict(s)? == s.label }
+}

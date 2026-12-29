@@ -1,0 +1,9 @@
+/// Benchmark: binary CART classification tree with Gini impurity.
+Package {
+    name: "bench.decision_tree"
+    version: "0.1.0"
+    entry: "bench.decision_tree.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio, .Env]
+    test_caps: []
+}

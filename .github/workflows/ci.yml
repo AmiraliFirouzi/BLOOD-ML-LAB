@@ -57,6 +57,8 @@ jobs:
           python scripts/plot_k_nearest_neighbors.py
           python scripts/compare.py k_means --runs 3
           python scripts/plot_k_means.py
+          python scripts/compare.py decision_tree --runs 3
+          python scripts/plot_decision_tree.py
           python scripts/prepare_chart_data.py
           blood run charts.main
 
