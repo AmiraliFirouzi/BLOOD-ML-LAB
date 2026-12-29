@@ -33,7 +33,9 @@ pub fn LinearRegression.predict(m: LinearRegression, x: f64) -> f64 {
     m.w * x + m.b
 }
 
-/// Mean squared error of `m` over `data`; 0.0 for an empty slice.
+/// Unchecked mean squared error of `m` over `data`; 0.0 for an empty slice.
+/// Callers with untrusted inputs should use `mse_checked`, because non-finite inputs or
+/// predictions propagate as NaN/infinity here.
 pub fn LinearRegression.mse(m: LinearRegression, data: [Point]) -> f64 {
     let n = data.len()
     if n == 0 { return 0.0 }
@@ -45,27 +47,81 @@ pub fn LinearRegression.mse(m: LinearRegression, data: [Point]) -> f64 {
     sum / n.to_f64()
 }
 
-/// Closed-form ordinary least squares:
-///   w = (n·Σxy - Σx·Σy) / (n·Σx² - (Σx)²),  b = ȳ - w·x̄.
+/// Checked mean squared error of `m` over `data`; 0.0 for an empty slice.
+/// Fails with `Overflow` when the model, a data value, an error, or the result is not finite.
+pub fn LinearRegression.mse_checked(m: LinearRegression, data: [Point]) -> f64 fails { FitError } {
+    if !std.f64.is_finite(m.w) || !std.f64.is_finite(m.b) { fail .Overflow }
+    let n = data.len()
+    if n == 0 { return 0.0 }
+    let sum: f64 = 0.0
+    for p in data {
+        if !std.f64.is_finite(p.x) || !std.f64.is_finite(p.y) { fail .Overflow }
+        let pred = m.predict(p.x)
+        if !std.f64.is_finite(pred) { fail .Overflow }
+        let err = pred - p.y
+        let term = err * err
+        if !std.f64.is_finite(term) { fail .Overflow }
+        sum += term
+        if !std.f64.is_finite(sum) { fail .Overflow }
+    }
+    let value = sum / n.to_f64()
+    if !std.f64.is_finite(value) { fail .Overflow }
+    value
+}
+
+/// Closed-form ordinary least squares using the numerically stable centered form:
+///   w = Σ(x - x̄)(y - ȳ) / Σ(x - x̄)²,  b = ȳ - w·x̄.
+/// Inputs are validated finite before the exact constant-x check; sums use Kahan summation.
 pub fn fit_closed_form(data: [Point]) -> LinearRegression fails { FitError } {
     let n = data.len()
     if n == 0 { fail .Empty }
-    let nf = n.to_f64()
-    let sx: f64 = 0.0
-    let sy: f64 = 0.0
-    let sxx: f64 = 0.0
-    let sxy: f64 = 0.0
+    let first_x = data[0].x
+    let mut_x_same = true
     for p in data {
-        sx += p.x
-        sy += p.y
-        sxx += p.x * p.x
-        sxy += p.x * p.y
+        if !std.f64.is_finite(p.x) || !std.f64.is_finite(p.y) { fail .Overflow }
+        if p.x != first_x { mut_x_same = false }
     }
-    let denom = nf * sxx - sx * sx
-    if denom == 0.0 { fail .Degenerate }
-    if !std.f64.is_finite(denom) || !std.f64.is_finite(sxy) { fail .Overflow }
-    let w = (nf * sxy - sx * sy) / denom
-    let b = (sy - w * sx) / nf
+    if mut_x_same { fail .Degenerate }
+
+    let sx: f64 = 0.0
+    let cx: f64 = 0.0
+    let sy: f64 = 0.0
+    let cy: f64 = 0.0
+    for p in data {
+        let yx = p.x - cx
+        let tx = sx + yx
+        cx = (tx - sx) - yx
+        sx = tx
+        let yy = p.y - cy
+        let ty = sy + yy
+        cy = (ty - sy) - yy
+        sy = ty
+    }
+    let nf = n.to_f64()
+    let mean_x = sx / nf
+    let mean_y = sy / nf
+    if !std.f64.is_finite(mean_x) || !std.f64.is_finite(mean_y) { fail .Overflow }
+
+    let sxx: f64 = 0.0
+    let cxx: f64 = 0.0
+    let sxy: f64 = 0.0
+    let cxy: f64 = 0.0
+    for p in data {
+        let dx = p.x - mean_x
+        let dy = p.y - mean_y
+        let term_xx = dx * dx - cxx
+        let txx = sxx + term_xx
+        cxx = (txx - sxx) - term_xx
+        sxx = txx
+        let term_xy = dx * dy - cxy
+        let txy = sxy + term_xy
+        cxy = (txy - sxy) - term_xy
+        sxy = txy
+    }
+    if !std.f64.is_finite(sxx) || !std.f64.is_finite(sxy) { fail .Overflow }
+    if !(sxx > 0.0) { fail .Degenerate }
+    let w = sxy / sxx
+    let b = mean_y - w * mean_x
     if !std.f64.is_finite(w) || !std.f64.is_finite(b) { fail .Overflow }
     LinearRegression { w, b }
 }

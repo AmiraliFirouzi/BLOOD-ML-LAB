@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 82 | `blood test ml tests/integration --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 37 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Unit (`unit`) | 88 | `blood test ml tests/integration --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 39 | `blood test ml tests/integration --tag comprehensive` | all pass |
 | Integration (`integration`) | 9 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 128 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 128 of 128 in both modes; `blood lint` reports 0 findings |
+| Total | 136 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 136 of 136 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -26,9 +26,12 @@ Unit and comprehensive test file: `ml/linear_regression_tests.blood`
 | LR-U5 | `bad options are refused` | unit | Gradient descent returns `FitError.BadOption` for `epochs = 0`, zero rate, negative rate, and `NaN` rate. |
 | LR-U6 | `overflowing descent is reported, not returned` | unit | With rate `1e308` and 10 epochs, `FitError.Overflow` is returned instead of an invalid model. |
 | LR-U7 | `linear batch gradient matches hand computation and refuses invalid input` | unit | `linear_batch_gradient` on five points gives `(-14, -5)` at the zero model, `(-11.5, -4.25)` at `w = 0.5, b = -0.25`, and `(0, 0)` on the exact fit (tolerance `1e-12`); empty data returns `FitError.Empty` and a `NaN` feature returns `FitError.Overflow`. |
+| LR-U8 | `closed form refuses non-exact constant x and validates inputs before degeneracy` | unit | Repeated `x = 0.1`, `1/3`, and `1000000000.1` return `FitError.Degenerate`; `NaN`/infinite `y` on constant `x` and non-finite `x` return `FitError.Overflow` instead of being masked as degenerate. |
 | LR-C1 | `gradient descent converges to the closed form on clean data` | comprehensive | Gradient descent (2000 epochs, rate `0.05`) on clean data matches the closed form and reaches `w = 2`, `b = 1` within `1e-6`. |
 | LR-C2 | `gradient descent converges to the closed form on noisy data` | comprehensive | On four noisy points (5000 epochs, rate `0.05`) it matches the closed-form `w = 0.8`, `b = 1.5` within `1e-6`. |
 | LR-C3 | `constant x is degenerate for the closed form but predictable by descent` | comprehensive | For constant `x`, the closed form returns `FitError.Degenerate`, while gradient descent predicts the mean of `y` (tolerance `1e-6`). |
+
+| LR-C4 | `centered closed form is accurate at a large offset and mse_checked validates inputs` | comprehensive | On `x` near `1e9`, the centered closed form recovers `w = 2` within `1e-9` and `b = 1` within `1e-6`; `mse_checked` matches `mse`, returns `0` for empty data, and returns `FitError.Overflow` for non-finite model/data or overflowing predictions. |
 
 Integration test file: `tests/integration/linear_regression_pipeline_tests.blood`
 
@@ -56,6 +59,8 @@ Statistics test file: `ml/stats_tests.blood`
 | DS-U12 | `empty and mismatched inputs are refused` | unit | `mse`, `mae` and `r2` return `MetricError.Empty` on empty input and `MetricError.LengthMismatch` on unequal lengths. |
 | DS-U13 | `constant targets are refused by r2 but accepted by mse and mae` | unit | Constant targets still give `mse = mae = 0.6666666666666666`, while `r2` returns `MetricError.ConstantTarget`. |
 | DS-U14 | `non-finite metric inputs or results are refused` | unit | `NaN` inputs, overflowing squared errors and a non-finite `SS_tot` produce `MetricError.NotFinite`. |
+| DS-U15 | `non-exact constant samples have exact zero variance and undefined correlation` | unit | Repeated `0.1` and `1/3` samples give exact `0.0` for `variance`, `sample_variance`, `std_dev`, and `covariance`; `correlation` with either constant input returns `StatsError.ZeroVariance`; non-finite constant inputs still return `NotFinite`. |
+| DS-U16 | `r2 refuses non-exact constant targets and checks finiteness first` | unit | Repeated `0.1` and `1/3` targets return `MetricError.ConstantTarget`; a `NaN` target or prediction with otherwise constant targets returns `MetricError.NotFinite`. |
 | DS-C1 | `large offsets do not destroy variance accuracy` | comprehensive | Values around `1e9` with unit spacing keep `variance = 1.25`, `sample_variance = 1.6666666666666667` and `std_dev = 1.118033988749895` (tolerance `1e-12`); constant offset data has zero variance and undefined correlation. |
 | DS-C2 | `correlation is invariant under positive affine transforms` | comprehensive | On an eight-point pair with `r = 0.9511897312113419`, `10y − 7` leaves `r` unchanged and `−2y + 1` negates it; at scale `1e153` the correlations are `+1` and `−1` without cross-product overflow (tolerance `1e-12`). |
 | DS-C3 | `population and sample statistics satisfy their identities on a longer series` | comprehensive | On 100 symmetric values (`−12.375 … 12.375`): `mean = 0`, `variance = 52.078125`, `sample_variance = variance·100/99`, scaling by 2 quadruples variance, doubles covariance, and keeps correlation 1. |
@@ -184,6 +189,7 @@ Unit and comprehensive test file: `ml/naive_bayes_tests.blood`
 | NB-U7 | `evaluation refuses invalid input and overflowing log densities` | unit | `accuracy` and `log_loss` return `Empty` on empty input; `predict`/`probability`/`accuracy`/`log_loss` return `NotFinite` for NaN or infinite samples and `Overflow` when a far query overflows a `1e-300` variance floor. |
 | NB-U8 | `separated clusters are classified perfectly with small log loss` | unit | Four copies each of `(-2,-2)` and `(2,2)` with floor `1.0` give accuracy `1.0` and log loss between `0` and `1e-5`. |
 | NB-U9 | `accuracy and log loss agree with direct probabilities` | unit | On 50 deterministic queries, `predict` equals `probability >= 0.5`, and `accuracy` and `log_loss` match direct probability-based sums within `1e-12`/`1e-15`. |
+| NB-U10 | `non-exact constant features are clamped to the variance floor` | unit | Classes with repeated `0.1`/`0.2` coordinates return variances exactly equal to the floor for floors `1e-100`, `1e-6`, and `2.0`; a mixed constant/varying feature clamps only the constant feature to `1e-6` and leaves the varying variance at `1.0`. |
 | NB-C1 | `reference Gaussian dataset matches fitted parameters and holdout metrics` | comprehensive | On 400 train / 100 holdout deterministic points, class counts `200`/`200`, priors `0.5`, eight means/variances, train accuracy `0.865`, holdout accuracy `0.88`, log losses `0.3193337484897338`/`0.26349859514059665`, holdout positives `54`, and proximity to Bayes accuracy `0.8710504823538303` are checked. |
 | NB-C2 | `variance floors preserve the symmetric boundary and increase log loss` | comprehensive | Floors `1e-6`, `2.0`, and `8.0` keep holdout accuracy `0.88` and the same predictions while holdout log loss rises through `0.26349859514059665`, `0.2761158243381587`, and `0.48849347248935915`; variances equal the floor when it dominates. |
 | NB-C3 | `training order does not change predictions or metrics` | comprehensive | Reversing 200 training points preserves all fitted means/variances within `1e-12`, all holdout predictions, accuracy, and log loss within `1e-12`. |
@@ -211,10 +217,13 @@ Unit and comprehensive test file: `ml/pca_tests.blood`
 | PC-U8 | `project refuses empty, malformed and non-finite data and reports overflow` | unit | `project` returns `Empty` on empty data, `BadDims` on a partial row, `NotFinite` on NaN, and `Overflow` for a `1e308` query against a fitted 4D model. |
 | PC-U9 | `sign convention and repeated fits are deterministic` | unit | Negative-slope collinear data give canonical eigenvector `(1/sqrt(2), -1/sqrt(2))`; a repeated fit gives identical eigenvalues, eigenvectors, covariance, and iteration count. |
 | PC-U10 | `all-components projection reconstructs a full-rank dataset` | unit | On a full-rank 2D dataset, two-component projection reconstructs every point within `1e-20` squared error; scores have zero mean, diagonal covariance equal to eigenvalues, and zero cross-covariance. |
+| PC-U11 | `constant non-exact data is degenerate and constant columns contribute zero covariance` | unit | Constant `0.1` and `1/3` data return `PcaError.Degenerate`; a mixed constant/varying dataset preserves `mean = 0.1` exactly, zero covariance row/column, variance `2/3`, and returns `Degenerate` when requesting the second component. |
 | PC-C1 | `reference 4D dataset matches eigenvalues, eigenvectors and ratios` | comprehensive | On 400 deterministic 4D points, 58 iterations, total variance `4.929341271572937`, four means, eigenvalues `3.110035809862228`/`1.4156564273035683`, ratios `0.6309232082991537`/`0.28718977837211845`, and eight eigenvector entries match within `1e-12` with unit norm and orthogonality. |
 | PC-C2 | `component sweep is nested, ordered and reaches full variance` | comprehensive | Fits with `components = 1..4` have identical leading eigenvalues/ratios across `k`, strictly decreasing positive eigenvalues, increasing cumulative variance, and cumulative ratio `1` at `k = 4`. |
 | PC-C3 | `row order does not change the fitted PCA model or projections` | comprehensive | Reversing 200 rows preserves means and covariance within `1e-12`, eigenvalues/eigenvectors/ratios within `1e-10`, and 100 holdout projections within `1e-10`. |
 | PC-C4 | `reconstruction error matches discarded variance for one to three components` | comprehensive | On 400 4D points, rank `1,2,3` reconstruction MSE equals `total_variance - sum(lambda)` within `1e-10` and strictly decreases with `k`. |
+
+| PC-C5 | `rank-deficient data does not return duplicate eigenvectors` | comprehensive | Diagonal and axis-aligned rank-1 data with `components = 2` return `PcaError.Degenerate`; rank-1 data with `components = 1` succeeds; a rank-2 plane in 3D returns two eigenvalues `0.5`, orthonormal eigenvectors within `1e-12`, ratio sum `<= 1 + 1e-12`, and fails with `Degenerate` for `components = 3`. |
 
 Integration test file: `tests/integration/pca_pipeline_tests.blood`
 
@@ -238,6 +247,7 @@ Unit and comprehensive test file: `ml/mlp_tests.blood`
 | MLP-U8 | `MLP bad options are refused` | unit | `fit_mlp` returns `MlpError.BadOption` for `hidden = 0`, `epochs = 0`, zero/negative/NaN/infinite `lr`. |
 | MLP-U9 | `MLP non-finite inputs and overflowing evaluations are refused` | unit | NaN/infinite samples return `NotFinite` across fit, gradient, probability, predict, loss and accuracy; a constructed `w1x1 = 2` model on `x1 = 1e308` returns `Overflow` in probability, predict, loss, accuracy and gradient. |
 | MLP-U10 | `overflowing MLP updates are reported instead of returning a model` | unit | `fit_mlp` with `x = 100`, four hidden units, `lr = 1e308`, and two epochs returns `MlpError.Overflow` instead of a non-finite model. |
+| MLP-U11 | `init_mlp wraps large seeds modulo 2^32 without overflow` | unit | Seeds `10000`, `10000 + 2^32`, and `u64::MAX` initialize without trapping; `10000` and `10000 + 2^32` produce identical weights, pinned values match the modulo-`2^32` reference, and `fit_mlp(..., seed = 10000)` succeeds. |
 | MLP-C1 | `MLP gradient matches central finite differences of log loss` | comprehensive | On eight deterministic points with a two-hidden-unit model, all nine analytic gradient components match central differences (`h = 1e-5`) within `1e-6` and pinned analytic gradients within `1e-12`; loss is `0.6840013682575068`. |
 | MLP-C2 | `XOR-like four-cluster data trains monotonically and generalizes` | comprehensive | On 80 training / 50 holdout points, 200 full-batch epochs (`lr = 2`, four hidden units) decrease loss monotonically from `0.6936938764313485` to `0.1621330670919284`, reach accuracy `1.0` on both slices, holdout loss `0.15094336331946112`, 25 positive predictions, and match pinned weights/`fit_mlp` output. |
 | MLP-C3 | `duplicating every training row leaves gradient and fitted model unchanged` | comprehensive | Duplicating each of five points leaves all nine gradient components within `1e-15`, fitted parameters after 50 epochs within `1e-12`, and loss `0.6710403509448748` unchanged. |

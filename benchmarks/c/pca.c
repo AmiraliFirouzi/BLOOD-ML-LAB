@@ -127,6 +127,16 @@ static int fit_pca(const double *data, size_t n, int dims, int components,
     uint64_t iterations = 0;
 
     for (int comp = 0; comp < components; comp++) {
+        double residual_max = 0.0;
+        for (int idx = 0; idx < dims * dims; idx++) {
+            double mag = fabs(residual[idx]);
+            if (mag > residual_max) {
+                residual_max = mag;
+            }
+        }
+        if (residual_max <= total * tol) {
+            return 2;
+        }
         double v[PCA_DIMS];
         double w[PCA_DIMS];
         double next[PCA_DIMS];
@@ -141,13 +151,15 @@ static int fit_pca(const double *data, size_t n, int dims, int components,
                 }
                 w[i] = acc;
             }
-            for (int prev = 0; prev < comp; prev++) {
-                double dot = 0.0;
-                for (int i = 0; i < dims; i++) {
-                    dot += w[i] * m->eigenvectors[prev * dims + i];
-                }
-                for (int i = 0; i < dims; i++) {
-                    w[i] -= dot * m->eigenvectors[prev * dims + i];
+            for (int pass = 0; pass < 2; pass++) {
+                for (int prev = 0; prev < comp; prev++) {
+                    double dot = 0.0;
+                    for (int i = 0; i < dims; i++) {
+                        dot += w[i] * m->eigenvectors[prev * dims + i];
+                    }
+                    for (int i = 0; i < dims; i++) {
+                        w[i] -= dot * m->eigenvectors[prev * dims + i];
+                    }
                 }
             }
             double norm_sq = 0.0;
@@ -195,6 +207,9 @@ static int fit_pca(const double *data, size_t n, int dims, int components,
                 row += m->covariance[i * dims + j] * v[j];
             }
             lambda += v[i] * row;
+        }
+        if (lambda < 0.0 || lambda <= total * tol) {
+            return 2;
         }
         m->eigenvalues[comp] = lambda;
         m->ratios[comp] = lambda / total;

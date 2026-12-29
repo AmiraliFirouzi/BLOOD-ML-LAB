@@ -13,8 +13,11 @@
 /// The scoring sign convention and deterministic hash-derived starting vectors make the
 /// iteration reproducible across languages. A component is accepted when the Euclidean
 /// change `||v_new - v||_2` is at most `tol`; `max_iter` bounds the iterations per
-/// component. If `C` is zero the fit fails with `Degenerate`; exceeding `max_iter` fails
-/// with `NoConvergence`.
+/// component. If the covariance is zero, or a remaining residual/eigenvalue is at or
+/// below the numerical-rank threshold `total_variance * tol`, the fit fails with
+/// `Degenerate`; exceeding `max_iter` fails with `NoConvergence`. This threshold treats
+/// extra components beyond the numerical rank as degenerate instead of returning
+/// duplicated or non-orthogonal eigenvectors.
 ///
 /// References: T. Hastie, R. Tibshirani, and J. Friedman, The Elements of Statistical
 /// Learning, 2nd ed., Springer 2009, Section 14.5.1 "Principal Components", pp. 534-541,
@@ -71,7 +74,8 @@ pub struct Pca {
 }
 
 /// Deterministic integer mixer used for starting vectors.
-priv fn pca_hash32(i: u64) -> u64 {
+priv fn pca_hash32(raw: u64) -> u64 {
+    let i = raw % 4294967296
     let h0 = (i * 2654435761 + 1013904223) % 4294967296
     let h1 = h0 ^ (h0 / 65536)
     let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
@@ -127,6 +131,17 @@ pub fn fit_pca(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64)
         if !std.f64.is_finite(x) { fail .NotFinite }
     }
 
+    // Detect exactly constant columns so rounded means cannot create spurious variance.
+    let constant_col = Vec.with_capacity<u64>(dims)
+    for j in 0..dims {
+        let first = data[j]
+        let mut_const: u64 = 1
+        for i in 1..rows {
+            if data[i * dims + j] != first { mut_const = 0 }
+        }
+        constant_col.push(mut_const)
+    }
+
     // Feature means with compensated (Kahan) accumulation.
     let mean = Vec.with_capacity<f64>(dims)
     let mean_c = Vec.with_capacity<f64>(dims)
@@ -147,7 +162,7 @@ pub fn fit_pca(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64)
     for j in 0..dims {
         let m = mean[j] / nf
         if !std.f64.is_finite(m) { fail .Overflow }
-        mean[j] = m
+        mean[j] = if constant_col[j] == 1 { data[j] } else { m }
     }
 
     // Full symmetric covariance matrix, computed on the upper triangle with Kahan sums.
@@ -200,6 +215,13 @@ pub fn fit_pca(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64)
     let iterations: u64 = 0
 
     for comp in 0..components {
+        let residual_max: f64 = 0.0
+        for idx in 0..(dims * dims) {
+            let mag = std.f64.abs(residual[idx])
+            if mag > residual_max { residual_max = mag }
+        }
+        if !std.f64.is_finite(residual_max) { fail .Overflow }
+        if residual_max <= total_variance * tol { fail .Degenerate }
         let v = initial_vector(dims, comp)
         let v_norm_sq: f64 = 0.0
         for j in 0..dims {
@@ -219,15 +241,17 @@ pub fn fit_pca(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64)
                 if !std.f64.is_finite(acc) { fail .Overflow }
                 w.push(acc)
             }
-            // Re-orthogonalize against previously found eigenvectors.
-            for prev in 0..comp {
-                let dot: f64 = 0.0
-                for i in 0..dims {
-                    dot += w[i] * eigenvectors[prev * dims + i]
-                }
-                if !std.f64.is_finite(dot) { fail .Overflow }
-                for i in 0..dims {
-                    w[i] = w[i] - dot * eigenvectors[prev * dims + i]
+            // Double modified Gram-Schmidt against previously found eigenvectors.
+            for _pass in 0..2 {
+                for prev in 0..comp {
+                    let dot: f64 = 0.0
+                    for i in 0..dims {
+                        dot += w[i] * eigenvectors[prev * dims + i]
+                    }
+                    if !std.f64.is_finite(dot) { fail .Overflow }
+                    for i in 0..dims {
+                        w[i] = w[i] - dot * eigenvectors[prev * dims + i]
+                    }
                 }
             }
             let norm_sq: f64 = 0.0
@@ -284,7 +308,7 @@ pub fn fit_pca(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64)
             lambda += v[i] * row
         }
         if !std.f64.is_finite(lambda) { fail .Overflow }
-        if lambda < 0.0 { fail .Degenerate }
+        if lambda < 0.0 || lambda <= total_variance * tol { fail .Degenerate }
         let ratio = lambda / total_variance
         if !std.f64.is_finite(ratio) { fail .Overflow }
         eigenvalues.push(lambda)

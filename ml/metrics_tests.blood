@@ -69,6 +69,19 @@ test "constant targets are refused by r2 but accepted by mse and mae" {
 }
 
 @tag("unit")
+test "r2 refuses non-exact constant targets and checks finiteness first" {
+    let predictions: Vec<f64> = [1.0, 2.0, 3.0]
+    let tenth: Vec<f64> = [0.1, 0.1, 0.1]
+    let third: Vec<f64> = [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]
+    assert metric_error(try r2(predictions, tenth)) == .Some(MetricError.ConstantTarget)
+    assert metric_error(try r2(predictions, third)) == .Some(MetricError.ConstantTarget)
+    let bad_targets: Vec<f64> = [0.1, 0.1, std.f64.NAN]
+    assert metric_error(try r2(predictions, bad_targets)) == .Some(MetricError.NotFinite)
+    let bad_predictions: Vec<f64> = [1.0, std.f64.NAN, 3.0]
+    assert metric_error(try r2(bad_predictions, tenth)) == .Some(MetricError.NotFinite)
+}
+
+@tag("unit")
 test "non-finite metric inputs or results are refused" {
     let good: Vec<f64> = [1.0, 2.0]
     let bad: Vec<f64> = [1.0, std.f64.NAN]

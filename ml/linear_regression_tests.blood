@@ -42,6 +42,14 @@ fn closed_form_fails(data: [Point], want: FitError) -> bool {
     }
 }
 
+/// Result of a checked-mse call as an optional failure.
+fn mse_checked_error(r: Result<f64, FitError>) -> Option<FitError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
 /// True when `fit_gradient_descent(data, epochs, lr)` fails with `want`.
 fn descent_fails(data: [Point], epochs: u64, lr: f64, want: FitError) -> bool {
     try {
@@ -93,6 +101,56 @@ test "mse is zero on a perfect fit and exact on the zero model" {
     // (1 + 9 + 25 + 49 + 81) / 5 = 33
     assert approx(zero.mse(data), 33.0, 1e-12)
     assert zero.mse(Vec.new<Point>()) == 0.0
+}
+
+@tag("unit")
+test "closed form refuses non-exact constant x and validates inputs before degeneracy" {
+    let eight = Vec.with_capacity<Point>(8)
+    for i in 0..8 {
+        eight.push(Point { x: 0.1, y: (i + 1).to_f64() })
+    }
+    assert closed_form_fails(eight, FitError.Degenerate)
+    let third = Vec.with_capacity<Point>(5)
+    for i in 0..5 {
+        third.push(Point { x: 1.0 / 3.0, y: (i + 1).to_f64() })
+    }
+    assert closed_form_fails(third, FitError.Degenerate)
+    let large_offset = Vec.with_capacity<Point>(4)
+    for i in 0..4 {
+        large_offset.push(Point { x: 1000000000.1, y: (i + 1).to_f64() })
+    }
+    assert closed_form_fails(large_offset, FitError.Degenerate)
+    let bad_y: Vec<Point> = [Point { x: 2.0, y: std.f64.NAN }]
+    assert closed_form_fails(bad_y, FitError.Overflow)
+    let inf_y: Vec<Point> = [Point { x: 2.0, y: std.f64.INFINITY }]
+    assert closed_form_fails(inf_y, FitError.Overflow)
+    let bad_x: Vec<Point> = [
+        Point { x: std.f64.NAN, y: 1.0 },
+        Point { x: 1.0, y: 2.0 },
+    ]
+    assert closed_form_fails(bad_x, FitError.Overflow)
+}
+
+@tag("comprehensive")
+test "centered closed form is accurate at a large offset and mse_checked validates inputs" {
+    let data = Vec.with_capacity<Point>(5)
+    for i in 0..5 {
+        let x = 1000000000.0 + (i.to_f64() - 2.0)
+        data.push(Point { x, y: 2.0 * x + 1.0 })
+    }
+    let m = fit_closed_form(data)?
+    assert approx(m.w, 2.0, 1e-9)
+    assert approx(m.b, 1.0, 1e-6)
+    assert approx(m.mse_checked(data)?, 0.0, 1e-9)
+    assert approx(m.mse_checked(data)?, m.mse(data), 1e-9)
+    assert m.mse_checked(Vec.new<Point>())? == 0.0
+    let nan_model = LinearRegression { w: std.f64.NAN, b: 0.0 }
+    assert mse_checked_error(try nan_model.mse_checked(data)) == .Some(FitError.Overflow)
+    let nan_data: Vec<Point> = [Point { x: std.f64.NAN, y: 1.0 }]
+    assert mse_checked_error(try m.mse_checked(nan_data)) == .Some(FitError.Overflow)
+    let huge_data: Vec<Point> = [Point { x: 1e308, y: 0.0 }]
+    let two = LinearRegression { w: 2.0, b: 0.0 }
+    assert mse_checked_error(try two.mse_checked(huge_data)) == .Some(FitError.Overflow)
 }
 
 @tag("comprehensive")

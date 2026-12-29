@@ -120,6 +120,37 @@ test "variance floor clamps zero variances" {
 }
 
 @tag("unit")
+test "non-exact constant features are clamped to the variance floor" {
+    let data: Vec<Sample> = [
+        Sample { x1: 0.1, x2: 0.1, label: false },
+        Sample { x1: 0.1, x2: 0.1, label: false },
+        Sample { x1: 0.1, x2: 0.1, label: false },
+        Sample { x1: 0.2, x2: 0.2, label: true },
+        Sample { x1: 0.2, x2: 0.2, label: true },
+        Sample { x1: 0.2, x2: 0.2, label: true },
+    ]
+    let tiny = fit_naive_bayes(data, 1e-100)?
+    assert tiny.class_false.var1 == 1e-100 && tiny.class_false.var2 == 1e-100
+    assert tiny.class_true.var1 == 1e-100 && tiny.class_true.var2 == 1e-100
+    let small = fit_naive_bayes(data, 1e-6)?
+    assert small.class_false.var1 == 1e-6 && small.class_false.var2 == 1e-6
+    assert small.class_true.var1 == 1e-6 && small.class_true.var2 == 1e-6
+    let high = fit_naive_bayes(data, 2.0)?
+    assert high.class_false.var1 == 2.0 && high.class_false.var2 == 2.0
+    assert high.class_true.var1 == 2.0 && high.class_true.var2 == 2.0
+
+    let mixed: Vec<Sample> = [
+        Sample { x1: 0.1, x2: 0.0, label: false },
+        Sample { x1: 0.1, x2: 2.0, label: false },
+        Sample { x1: 0.2, x2: 0.0, label: true },
+        Sample { x1: 0.2, x2: 2.0, label: true },
+    ]
+    let m = fit_naive_bayes(mixed, 1e-6)?
+    assert m.class_false.var1 == 1e-6 && m.class_false.var2 == 1.0
+    assert m.class_true.var1 == 1e-6 && m.class_true.var2 == 1.0
+}
+
+@tag("unit")
 test "predict and probability follow the symmetric Gaussian posterior" {
     let data: Vec<Sample> = [
         Sample { x1: -2.0, x2: -2.0, label: false },

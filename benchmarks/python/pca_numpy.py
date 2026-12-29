@@ -68,14 +68,17 @@ def fit_pca(x, components):
     ratios = []
     iterations = 0
     for comp in range(components):
+        if float(np.max(np.abs(residual))) <= total * TOL:
+            raise RuntimeError("degenerate residual covariance")
         v = initial_vector(comp)
         converged = False
         for _ in range(MAX_ITER):
             iterations += 1
             w = residual @ v
-            for prev in range(comp):
-                q = eigenvectors[prev]
-                w = w - float(w @ q) * q
+            for _pass in range(2):
+                for prev in range(comp):
+                    q = eigenvectors[prev]
+                    w = w - float(w @ q) * q
             norm = math.sqrt(float(w @ w))
             nv = w / norm
             diff = math.sqrt(float((nv - v) @ (nv - v)))

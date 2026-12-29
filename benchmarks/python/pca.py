@@ -108,11 +108,12 @@ def fit_pca(data, components):
                 for j in range(DIMS):
                     acc += residual[i * DIMS + j] * v[j]
                 w.append(acc)
-            for prev in range(comp):
-                q = eigenvectors[prev]
-                dot = sum(w[i] * q[i] for i in range(DIMS))
-                for i in range(DIMS):
-                    w[i] -= dot * q[i]
+            for _pass in range(2):
+                for prev in range(comp):
+                    q = eigenvectors[prev]
+                    dot = sum(w[i] * q[i] for i in range(DIMS))
+                    for i in range(DIMS):
+                        w[i] -= dot * q[i]
             norm = math.sqrt(sum(x * x for x in w))
             nv = [x / norm for x in w]
             diff = math.sqrt(sum((nv[i] - v[i]) ** 2 for i in range(DIMS)))

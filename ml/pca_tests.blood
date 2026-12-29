@@ -204,6 +204,60 @@ test "fit refuses non-finite data and reports degenerate or overflowing covarian
 }
 
 @tag("unit")
+test "constant non-exact data is degenerate and constant columns contribute zero covariance" {
+    let tenth: Vec<f64> = [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+    let third_data = Vec.with_capacity<f64>(8)
+    for _ in 0..4 {
+        third_data.push(1.0 / 3.0)
+        third_data.push(1.0 / 3.0)
+    }
+    assert pca_fit_fails(tenth, 2, 1, 100, 1e-12, PcaError.Degenerate)
+    assert pca_fit_fails(third_data, 2, 1, 100, 1e-12, PcaError.Degenerate)
+
+    let mixed: Vec<f64> = [0.1, 0.0, 0.1, 1.0, 0.1, 2.0]
+    let m = fit_pca(mixed, 2, 1, 200, 1e-12)?
+    assert m.mean[0] == 0.1
+    assert pca_approx(m.mean[1], 1.0, 1e-12)
+    assert m.covariance[0] == 0.0 && m.covariance[1] == 0.0 && m.covariance[2] == 0.0
+    assert pca_approx(m.covariance[3], 2.0 / 3.0, 1e-12)
+    assert pca_approx(m.total_variance, 2.0 / 3.0, 1e-12)
+    assert pca_fit_fails(mixed, 2, 2, 200, 1e-12, PcaError.Degenerate)
+}
+
+@tag("comprehensive")
+test "rank-deficient data does not return duplicate eigenvectors" {
+    let diagonal: Vec<f64> = [
+        1.0, 1.0, 2.0, 2.0, -1.0, -1.0, -2.0, -2.0, 0.0, 0.0,
+    ]
+    assert pca_fit_fails(diagonal, 2, 2, 500, 1e-12, PcaError.Degenerate)
+    assert pca_fit_fails(diagonal, 2, 1, 500, 1e-12, PcaError.Degenerate) == false
+    let axis: Vec<f64> = [
+        1.0, 0.0, 2.0, 0.0, -1.0, 0.0, -2.0, 0.0, 0.0, 0.0,
+    ]
+    assert pca_fit_fails(axis, 2, 2, 500, 1e-12, PcaError.Degenerate)
+    let plane: Vec<f64> = [
+        1.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0,
+    ]
+    let m = fit_pca(plane, 3, 2, 500, 1e-12)?
+    assert pca_approx(m.eigenvalues[0], 0.5, 1e-12)
+    assert pca_approx(m.eigenvalues[1], 0.5, 1e-12)
+    let n0: f64 = 0.0
+    let n1: f64 = 0.0
+    let dot: f64 = 0.0
+    for j in 0..3 {
+        n0 += m.eigenvectors[j] * m.eigenvectors[j]
+        n1 += m.eigenvectors[3 + j] * m.eigenvectors[3 + j]
+        dot += m.eigenvectors[j] * m.eigenvectors[3 + j]
+    }
+    assert pca_approx(n0, 1.0, 1e-12)
+    assert pca_approx(n1, 1.0, 1e-12)
+    assert pca_approx(dot, 0.0, 1e-12)
+    let sum_ratio = m.explained_variance_ratio[0] + m.explained_variance_ratio[1]
+    assert sum_ratio <= 1.0 + 1e-12
+    assert pca_fit_fails(plane, 3, 3, 500, 1e-12, PcaError.Degenerate)
+}
+
+@tag("unit")
 test "non-convergence is reported when max_iter is too small" {
     let data: Vec<f64> = [2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0]
     assert pca_fit_fails(data, 2, 1, 1, 1e-12, PcaError.NoConvergence)

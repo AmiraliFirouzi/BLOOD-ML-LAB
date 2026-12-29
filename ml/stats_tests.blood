@@ -91,6 +91,26 @@ test "constant input has zero variance and undefined correlation" {
 }
 
 @tag("unit")
+test "non-exact constant samples have exact zero variance and undefined correlation" {
+    let tenth: Vec<f64> = [0.1, 0.1, 0.1]
+    let third: Vec<f64> = [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]
+    let ys: Vec<f64> = [1.0, 2.0, 3.0]
+    let ys4: Vec<f64> = [1.0, 2.0, 3.0, 4.0]
+    assert variance(tenth)? == 0.0
+    assert sample_variance(tenth)? == 0.0
+    assert std_dev(tenth)? == 0.0
+    assert variance(third)? == 0.0
+    assert covariance(tenth, ys)? == 0.0
+    assert covariance(ys, tenth)? == 0.0
+    assert stats_error(try correlation(tenth, ys)) == .Some(StatsError.ZeroVariance)
+    assert stats_error(try correlation(ys4, third)) == .Some(StatsError.ZeroVariance)
+    let bad: Vec<f64> = [0.1, 0.1, std.f64.NAN]
+    let infs: Vec<f64> = [std.f64.INFINITY, std.f64.INFINITY]
+    assert stats_error(try variance(bad)) == .Some(StatsError.NotFinite)
+    assert stats_error(try variance(infs)) == .Some(StatsError.NotFinite)
+}
+
+@tag("unit")
 test "non-finite inputs or results are refused" {
     let huge: Vec<f64> = [1e308, 1e308]
     let wide: Vec<f64> = [1e200, -1e200]

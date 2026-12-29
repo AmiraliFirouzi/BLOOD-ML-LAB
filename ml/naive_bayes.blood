@@ -9,8 +9,10 @@
 ///
 /// The joint log score of class `c` is `log(pi_c) + log p(x | c)`. The posterior
 /// probability of the true class is the logistic sigmoid of the score difference,
-/// evaluated stably from the two log scores; prediction is `true` when the true-class
-/// score is at least the false-class score (probability >= 0.5).
+/// evaluated stably from the two log scores. Prediction uses the log-score sign:
+/// `true` when the true-class score is at least the false-class score. The probability
+/// can round to exactly 0.5 for tiny nonzero score differences, so `probability >= 0.5`
+/// is not a reliable boundary test in f64.
 ///
 /// Fitting estimates priors by class counts and class-conditional means and population
 /// variances (denominator n_c) with two-pass compensated (Kahan) summation. Every
@@ -125,9 +127,24 @@ pub fn fit_naive_bayes(data: [Sample], variance_floor: f64) -> NaiveBayes fails 
     let ct1: f64 = 0.0
     let t2: f64 = 0.0
     let ct2: f64 = 0.0
+    let first_f1: f64 = 0.0
+    let first_f2: f64 = 0.0
+    let first_t1: f64 = 0.0
+    let first_t2: f64 = 0.0
+    let same_f1 = true
+    let same_f2 = true
+    let same_t1 = true
+    let same_t2 = true
     for s in data {
         if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
         if s.label {
+            if n_true == 0 {
+                first_t1 = s.x1
+                first_t2 = s.x2
+            } else {
+                if s.x1 != first_t1 { same_t1 = false }
+                if s.x2 != first_t2 { same_t2 = false }
+            }
             n_true += 1
             let y1 = s.x1 - ct1
             let a1 = t1 + y1
@@ -138,6 +155,13 @@ pub fn fit_naive_bayes(data: [Sample], variance_floor: f64) -> NaiveBayes fails 
             ct2 = (a2 - t2) - y2
             t2 = a2
         } else {
+            if n_false == 0 {
+                first_f1 = s.x1
+                first_f2 = s.x2
+            } else {
+                if s.x1 != first_f1 { same_f1 = false }
+                if s.x2 != first_f2 { same_f2 = false }
+            }
             n_false += 1
             let y1 = s.x1 - cf1
             let a1 = f1 + y1
@@ -202,10 +226,10 @@ pub fn fit_naive_bayes(data: [Sample], variance_floor: f64) -> NaiveBayes fails 
         || !std.f64.is_finite(st1) || !std.f64.is_finite(st2) {
         fail .Overflow
     }
-    let raw_f1 = sf1 / nf
-    let raw_f2 = sf2 / nf
-    let raw_t1 = st1 / nt
-    let raw_t2 = st2 / nt
+    let raw_f1 = if same_f1 { 0.0 } else { sf1 / nf }
+    let raw_f2 = if same_f2 { 0.0 } else { sf2 / nf }
+    let raw_t1 = if same_t1 { 0.0 } else { st1 / nt }
+    let raw_t2 = if same_t2 { 0.0 } else { st2 / nt }
     if !std.f64.is_finite(raw_f1) || !std.f64.is_finite(raw_f2)
         || !std.f64.is_finite(raw_t1) || !std.f64.is_finite(raw_t2) {
         fail .Overflow
@@ -236,7 +260,8 @@ pub fn fit_naive_bayes(data: [Sample], variance_floor: f64) -> NaiveBayes fails 
     }
 }
 
-/// Predict the class of `s`; ties (posterior exactly 0.5) predict `true`.
+/// Predict the class of `s`; ties (equal log scores) predict `true`. This uses the exact
+/// log-score sign; the returned probability can round to 0.5 near the boundary.
 pub fn NaiveBayes.predict(m: NaiveBayes, s: Sample) -> bool fails { NaiveBayesError } {
     let ll = log_joints(m, s)?
     ll.1 >= ll.0
@@ -261,10 +286,11 @@ pub fn NaiveBayes.log_loss(m: NaiveBayes, data: [Sample]) -> f64 fails { NaiveBa
         let ll = log_joints(m, s)?
         let hi = if ll.1 > ll.0 { ll.1 } else { ll.0 }
         let lo = if ll.1 > ll.0 { ll.0 } else { ll.1 }
-        let log_norm = hi + std.f64.log1p(std.f64.exp(lo - hi))
-        if !std.f64.is_finite(log_norm) { fail .Overflow }
         let chosen = if s.label { ll.1 } else { ll.0 }
-        let loss = log_norm - chosen
+        let tail = std.f64.log1p(std.f64.exp(lo - hi))
+        if !std.f64.is_finite(tail) { fail .Overflow }
+        // Keep the log-sum-exp loss without cancelling hi against chosen when chosen == hi.
+        let loss = if chosen == hi { tail } else { (hi - chosen) + tail }
         if !std.f64.is_finite(loss) { fail .Overflow }
         let term = loss - c
         let t = total + term

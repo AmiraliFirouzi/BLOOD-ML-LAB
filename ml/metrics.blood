@@ -15,11 +15,31 @@ pub enum MetricError {
     NotFinite
 }
 
+/// Refuse NaN or infinite metric inputs.
+priv fn metrics_check_finite(predictions: [f64], targets: [f64]) fails { MetricError } {
+    for i in 0..predictions.len() {
+        if !std.f64.is_finite(predictions[i]) || !std.f64.is_finite(targets[i]) {
+            fail .NotFinite
+        }
+    }
+}
+
+/// Exact equality test for a finite target slice.
+priv fn metrics_all_equal(xs: [f64]) -> bool {
+    if xs.len() == 0 { return true }
+    let first = xs[0]
+    for x in xs {
+        if x != first { return false }
+    }
+    true
+}
+
 /// Mean squared error: (1/n) * sum((prediction - target)^2).
 pub fn mse(predictions: [f64], targets: [f64]) -> f64 fails { MetricError } {
     if predictions.len() != targets.len() { fail .LengthMismatch }
     let n = predictions.len()
     if n == 0 { fail .Empty }
+    metrics_check_finite(predictions, targets)?
     let total: f64 = 0.0
     let c: f64 = 0.0
     for i in 0..n {
@@ -39,6 +59,7 @@ pub fn mae(predictions: [f64], targets: [f64]) -> f64 fails { MetricError } {
     if predictions.len() != targets.len() { fail .LengthMismatch }
     let n = predictions.len()
     if n == 0 { fail .Empty }
+    metrics_check_finite(predictions, targets)?
     let total: f64 = 0.0
     let c: f64 = 0.0
     for i in 0..n {
@@ -58,6 +79,8 @@ pub fn r2(predictions: [f64], targets: [f64]) -> f64 fails { MetricError } {
     if predictions.len() != targets.len() { fail .LengthMismatch }
     let n = predictions.len()
     if n == 0 { fail .Empty }
+    metrics_check_finite(predictions, targets)?
+    if metrics_all_equal(targets) { fail .ConstantTarget }
     let sum: f64 = 0.0
     let c_sum: f64 = 0.0
     for y in targets {

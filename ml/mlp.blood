@@ -17,7 +17,9 @@
 /// integer mixer as the other benchmarks; biases start at zero:
 ///   w1x1[j] = weight(seed, j), w1x2[j] = weight(seed, hidden + j),
 ///   w2[j] = weight(seed, 2 * hidden + j), b1[j] = 0, b2 = 0.
-/// Prediction uses threshold `p >= 0.5`, equivalently `z >= 0` (a tie predicts `true`).
+/// Prediction uses the logit sign `z >= 0` (a tie predicts `true`). The probability is
+/// `sigmoid(z)` and can round to exactly 0.5 for tiny negative `z`, so `p >= 0.5` is
+/// not a reliable boundary test in f64.
 ///
 /// References: C. M. Bishop, Pattern Recognition and Machine Learning, Springer 2006,
 /// Section 5.1 "Feed-forward Network Functions" (pp. 227-234) and Section 5.3
@@ -76,7 +78,8 @@ pub struct MlpGradient {
 }
 
 /// Deterministic integer mixer for parameter initialization.
-priv fn mlp_hash32(i: u64) -> u64 {
+priv fn mlp_hash32(raw: u64) -> u64 {
+    let i = raw % 4294967296
     let h0 = (i * 2654435761 + 1013904223) % 4294967296
     let h1 = h0 ^ (h0 / 65536)
     let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
@@ -142,7 +145,7 @@ pub fn Mlp.probability(m: Mlp, s: Sample) -> f64 fails { MlpError } {
     p
 }
 
-/// Predicted label (`true` when logit `z >= 0`, i.e. probability >= 0.5).
+/// Predicted label (`true` when logit `z >= 0`); uses the logit sign, not the rounded probability.
 pub fn Mlp.predict(m: Mlp, s: Sample) -> bool fails { MlpError } {
     mlp_score(m, s.x1, s.x2)? >= 0.0
 }

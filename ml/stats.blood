@@ -31,6 +31,24 @@ priv fn stable_sum(xs: [f64]) -> f64 {
     sum
 }
 
+/// Refuse NaN or infinite sample values before any statistic is computed.
+priv fn stats_check_finite(xs: [f64]) fails { StatsError } {
+    for x in xs {
+        if !std.f64.is_finite(x) { fail .NotFinite }
+    }
+}
+
+/// Exact equality test for finite slices; a constant finite slice has zero variance
+/// regardless of rounding in its computed mean.
+priv fn stats_all_equal(xs: [f64]) -> bool {
+    if xs.len() == 0 { return true }
+    let first = xs[0]
+    for x in xs {
+        if x != first { return false }
+    }
+    true
+}
+
 /// Arithmetic mean: (1/n) * sum(x).
 pub fn mean(xs: [f64]) -> f64 fails { StatsError } {
     if xs.len() == 0 { fail .Empty }
@@ -43,6 +61,8 @@ pub fn mean(xs: [f64]) -> f64 fails { StatsError } {
 pub fn variance(xs: [f64]) -> f64 fails { StatsError } {
     let n = xs.len()
     if n == 0 { fail .Empty }
+    stats_check_finite(xs)?
+    if stats_all_equal(xs) { return 0.0 }
     let m = mean(xs)?
     let total: f64 = 0.0
     let c: f64 = 0.0
@@ -63,6 +83,8 @@ pub fn sample_variance(xs: [f64]) -> f64 fails { StatsError } {
     let n = xs.len()
     if n == 0 { fail .Empty }
     if n < 2 { fail .TooFew }
+    stats_check_finite(xs)?
+    if stats_all_equal(xs) { return 0.0 }
     let m = mean(xs)?
     let total: f64 = 0.0
     let c: f64 = 0.0
@@ -87,6 +109,9 @@ pub fn std_dev(xs: [f64]) -> f64 fails { StatsError } {
 pub fn covariance(xs: [f64], ys: [f64]) -> f64 fails { StatsError } {
     if xs.len() != ys.len() { fail .LengthMismatch }
     if xs.len() == 0 { fail .Empty }
+    stats_check_finite(xs)?
+    stats_check_finite(ys)?
+    if stats_all_equal(xs) || stats_all_equal(ys) { return 0.0 }
     let mx = mean(xs)?
     let my = mean(ys)?
     let total: f64 = 0.0
@@ -107,6 +132,9 @@ pub fn covariance(xs: [f64], ys: [f64]) -> f64 fails { StatsError } {
 pub fn correlation(xs: [f64], ys: [f64]) -> f64 fails { StatsError } {
     if xs.len() != ys.len() { fail .LengthMismatch }
     if xs.len() == 0 { fail .Empty }
+    stats_check_finite(xs)?
+    stats_check_finite(ys)?
+    if stats_all_equal(xs) || stats_all_equal(ys) { fail .ZeroVariance }
     let mx = mean(xs)?
     let my = mean(ys)?
     let sxy: f64 = 0.0

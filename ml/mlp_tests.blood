@@ -145,6 +145,25 @@ test "init_mlp is deterministic, bounded, and refuses zero hidden units" {
 }
 
 @tag("unit")
+test "init_mlp wraps large seeds modulo 2^32 without overflow" {
+    let a = init_mlp(2, 10000)?
+    let b = init_mlp(2, 10000 + 4294967296)?
+    assert a.w1x1[0] == b.w1x1[0] && a.w1x2[1] == b.w1x2[1] && a.w2[1] == b.w2[1]
+    assert mlp_approx(a.w1x1[0], -0.3406387537252158, 1e-15)
+    assert mlp_approx(a.w1x1[1], 0.14815980265848339, 1e-15)
+    assert mlp_approx(a.w1x2[0], -0.3115896787494421, 1e-15)
+    assert mlp_approx(a.w1x2[1], 0.38985778065398335, 1e-15)
+    assert mlp_approx(a.w2[0], 0.093698586570099, 1e-15)
+    assert mlp_approx(a.w2[1], -0.07168772094883025, 1e-15)
+    let c = init_mlp(2, 18446744073709551615)?
+    assert mlp_approx(c.w1x1[0], -0.01807546685449779, 1e-15)
+    assert mlp_approx(c.w2[1], -0.11658211355097592, 1e-15)
+    let data = mlp_two_samples()
+    let fitted = fit_mlp(data, 2, 1, 0.5, 10000)?
+    assert fitted.hidden == 2
+}
+
+@tag("unit")
 test "tiny hand-built network matches probability, log loss and accuracy" {
     // hidden h = sigmoid(0) = 0.5, output z = 2*h = 1, p = sigmoid(1).
     let m = mlp_tiny(2.0, 0.0)
