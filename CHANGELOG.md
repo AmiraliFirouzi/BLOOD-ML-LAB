@@ -2,6 +2,21 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.11.0] - 2026-12-29
+
+### Added
+
+- `ml/mlp.blood`: two-layer multilayer perceptron (two inputs → sigmoid hidden layer → one sigmoid output) with stable sigmoid and softplus cross-entropy, full-batch backpropagation gradients using Kahan summation, deterministic hash-derived weight initialization and zero biases, `init_mlp`, `mlp_gradient`, `fit_mlp`, `probability`, `predict`, `log_loss`, and `accuracy`; explicit `MlpError` failures (`Empty`, `BadOption`, `NotFinite`, `Overflow`).
+- 15 new registered tests (10 unit, 4 comprehensive, 1 integration), bringing the suite to 128 tests (82 unit, 37 comprehensive, 9 integration): deterministic initialization, hand-computed outputs and hidden gradients, one-step consistency, large-logit stability, all error variants including update overflow, finite-difference gradient check, monotonic XOR-like training, duplicate-row invariance, XOR capacity of one versus four hidden units, and a train/holdout pipeline test.
+- Four-language MLP benchmark (Blood, C, Python, NumPy) on 1,000 train / 400 holdout deterministic XOR-like four-cluster points (`hidden = 4`, `epochs = 300`, `lr = 2.0`, `seed = 7`) with parity over 22 fields and a 301-point untimed `--history`, three matplotlib figures, three hemocharts figures, and Report 9 (`docs/results/mlp.md`).
+- `scripts/plot_mlp.py`; MLP integrated into `scripts/compare.py`, `scripts/prepare_chart_data.py`, build scripts, CI, the hemocharts history/parity/runtime charts (`mlp_history.png`, `mlp_history_parity.png`, `runtime_mlp.png`), and the nine-benchmark summary chart.
+- `docs/notes/2026-12-29-mlp.md` with MLP implementation notes.
+
+### Changed
+
+- `docs/ROADMAP.md` marks Step 9 done and Step 10 (SIMD/optimization with `blood bench` and `blood profile`) next; `README.md`, `docs/PROJECT.md`, `docs/SETUP.md`, and `docs/TESTS.md` reflect 128 tests and 48 figures (27 matplotlib + 21 hemocharts); earlier reports carry updated total counts, benchmark lists, and reproduction notes.
+- `docs/BACKLOG.md` adds the MLP limitation group (`MLP-01`–`MLP-05`) and refreshes cross-cutting counts for nine benchmarks.
+
 ## [0.10.0] - 2026-12-29
 
 ### Added

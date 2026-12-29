@@ -1,27 +1,28 @@
-"""Collect cross-language histories, k sweep and timing data, then write chart input files.
+"""Collect cross-language histories, sweeps and timing data, then write chart input files.
 
-Runs the four implementations of linear regression and logistic regression in `--history`
-mode (loss at epochs 0..E, before each update and after the last one), k-means in `--history`
-mode (inertia at iterations 1..T), the four k-NN implementations in `--sweep` mode (odd k from
-1 to 29), the four decision tree implementations in `--sweep` mode (max_depth 1..10), the
-four Gaussian naive Bayes implementations in `--sweep` mode (ten variance floors), the
-four PCA implementations in `--sweep` mode (components 1..4), and reads the JSON files
-written by `scripts/compare.py` (which must have been run for all eight benchmarks first).
+Runs the four implementations of linear regression, logistic regression, and MLP in
+`--history` mode (loss at epochs 0..E, before each update and after the last one), k-means in
+`--history` mode (inertia at iterations 1..T), the four k-NN implementations in `--sweep`
+mode (odd k from 1 to 29), the four decision tree implementations in `--sweep` mode
+(max_depth 1..10), the four Gaussian naive Bayes implementations in `--sweep` mode (ten
+variance floors), the four PCA implementations in `--sweep` mode (components 1..4), and
+reads the JSON files written by `scripts/compare.py` (which must have been run for all nine
+benchmarks first).
 
 Checks numerical parity at every epoch/k and writes:
 
   results/tmp/chart_data/<name>_history_<lang>.txt  loss per line (epochs 0..E; k-means 1..T)
   results/tmp/chart_data/<name>_parity.txt          max relative spread across languages, scaled
-                                                    (linear: x 1e12, logistic: x 1e16, k-means: x 1e12)
+                                                    (linear: x 1e12, logistic: x 1e16, MLP: x 1e16, k-means: x 1e12)
   results/tmp/chart_data/k_sweep_<lang>.txt         `k,accuracy` per line
   results/tmp/chart_data/decision_tree_sweep_<lang>.txt
                                                     `depth,test_accuracy` per line
   results/tmp/chart_data/naive_bayes_sweep_<lang>.txt
                                                     `floor,test_log_loss` per line
-  results/tmp/chart_data/pca_sweep_<lang>.txt      `components,cumulative_explained_variance` per line
+  results/tmp/chart_data/pca_sweep_<lang>.txt       `components,cumulative_explained_variance` per line
   results/tmp/chart_data/runtime_<name>.txt         `label,min,q1,median,q3,max[,outliers]`
                                                     for timed samples divided by the median
-  results/tmp/chart_data/summary_<lang>.txt         eight slowdowns (linear, stats, logistic, k-NN, k-means, tree, Bayes, PCA)
+  results/tmp/chart_data/summary_<lang>.txt         nine slowdowns (linear, stats, logistic, k-NN, k-means, tree, Bayes, PCA, MLP)
   results/tmp/chart_checks.json                     summary of every check
 
 Language order in every file and chart: blood, c, numpy, python. Short labels: Blood, C,
@@ -37,6 +38,7 @@ Usage:
     python scripts/compare.py decision_tree --runs 5
     python scripts/compare.py naive_bayes --runs 5
     python scripts/compare.py pca --runs 5
+    python scripts/compare.py mlp --runs 5
     python scripts/prepare_chart_data.py
     blood run charts.main
 """
@@ -56,10 +58,11 @@ EXE = ".exe" if os.name == "nt" else ""
 
 LANGS = ["blood", "c", "numpy", "python"]
 SHORT = {"blood": "Blood", "c": "C", "numpy": "NumPy", "python": "Python"}
-BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree", "naive_bayes", "pca"]
+BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree", "naive_bayes", "pca", "mlp"]
 HISTORY = {
     "linear_regression": {"epochs": 200, "compare_field": "mse", "scale": 1e12},
     "logistic_regression": {"epochs": 100, "compare_field": "log_loss", "scale": 1e16},
+    "mlp": {"epochs": 300, "compare_field": "train_loss", "scale": 1e16},
 }
 K_MAX = 29
 

@@ -1,0 +1,87 @@
+/// Timed benchmark: two-layer multilayer perceptron (2 -> 4 sigmoid hidden -> 1 sigmoid
+/// output) trained with full-batch backpropagation on an XOR-like four-cluster dataset.
+/// Data: 1,000 training and 400 holdout points. Each point draws its quadrant `q = i % 4`
+/// for centre `(-1,-1)` (q=0, true), `(1,-1)` (q=1, false), `(-1,1)` (q=2, false), or
+/// `(1,1)` (q=3, true), then adds uniform `[-0.6, 0.6]` square noise from `hash32(i)` and
+/// `hash32(i + 100003)`. Training uses `hidden = 4`, `epochs = 300`, `lr = 2.0`, `seed = 7`.
+/// Weights are initialized from the deterministic parameter index hash and zero biases;
+/// gradient sums use compensated (Kahan) summation. Only `fit_mlp` is timed.
+/// Default mode prints one `key=value` line that scripts/compare.py parses.
+/// `--history` prints `epoch,train_loss` for epochs 0..300 (loss before each update, then
+/// the final loss) for scripts/prepare_chart_data.py; it is not timed.
+namespace bench.mlp
+
+const N_TRAIN: u64 = 1000
+const N_TEST: u64 = 400
+const HIDDEN: u64 = 4
+const EPOCHS: u64 = 300
+const LR: f64 = 2.0
+const SEED: u64 = 7
+const SPREAD: f64 = 0.6
+
+fn hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+fn make_data(start: u64, n: u64) -> Vec<ml.Sample> {
+    let pts = Vec.with_capacity<ml.Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let q = i % 4
+        let cx: f64 = if q == 1 || q == 3 { 1.0 } else { -1.0 }
+        let cy: f64 = if q >= 2 { 1.0 } else { -1.0 }
+        let label = q == 0 || q == 3
+        let u1 = hash32(i).to_f64() / 4294967296.0
+        let u2 = hash32(i + 100003).to_f64() / 4294967296.0
+        pts.push(ml.Sample {
+            x1: cx + SPREAD * (2.0 * u1 - 1.0),
+            x2: cy + SPREAD * (2.0 * u2 - 1.0),
+            label,
+        })
+    }
+    pts
+}
+
+fn print_history(train: [ml.Sample]) needs { std.sys.Stdio } fails { std.sys.IoError, ml.MlpError } {
+    let m = ml.init_mlp(HIDDEN, SEED)?
+    for epoch in 0..(EPOCHS + 1) {
+        let loss = m.log_loss(train)?
+        std.sys.Stdio.write_out("$epoch,$loss\n")?
+        if epoch < EPOCHS {
+            let g = ml.mlp_gradient(m, train)?
+            for j in 0..HIDDEN {
+                m.w1x1[j] = m.w1x1[j] - LR * g.w1x1[j]
+                m.w1x2[j] = m.w1x2[j] - LR * g.w1x2[j]
+                m.b1[j] = m.b1[j] - LR * g.b1[j]
+                m.w2[j] = m.w2[j] - LR * g.w2[j]
+            }
+            m.b2 = m.b2 - LR * g.b2
+        }
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.MlpError } {
+    let train = make_data(0, N_TRAIN)
+    let holdout = make_data(N_TRAIN, N_TEST)
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "--history" {
+        print_history(train)?
+    } else {
+        let t0 = std.perf.now_ns()
+        let m = ml.fit_mlp(train, HIDDEN, EPOCHS, LR, SEED)?
+        let t1 = std.perf.now_ns()
+        let train_loss = m.log_loss(train)?
+        let train_accuracy = m.accuracy(train)?
+        let test_loss = m.log_loss(holdout)?
+        let test_accuracy = m.accuracy(holdout)?
+        let positives: u64 = 0
+        for s in holdout {
+            if m.predict(s)? { positives += 1 }
+        }
+        let msg = "lang=blood n=$N_TRAIN test_n=$N_TEST hidden=$HIDDEN epochs=$EPOCHS lr=$LR seed=$SEED spread=$SPREAD w1x1_0=${m.w1x1[0]} w1x1_1=${m.w1x1[1]} w1x1_2=${m.w1x1[2]} w1x1_3=${m.w1x1[3]} w1x2_0=${m.w1x2[0]} w1x2_1=${m.w1x2[1]} w1x2_2=${m.w1x2[2]} w1x2_3=${m.w1x2[3]} b1_0=${m.b1[0]} b1_1=${m.b1[1]} b1_2=${m.b1[2]} b1_3=${m.b1[3]} w2_0=${m.w2[0]} w2_1=${m.w2[1]} w2_2=${m.w2[2]} w2_3=${m.w2[3]} b2=${m.b2} train_loss=$train_loss train_accuracy=$train_accuracy test_loss=$test_loss test_accuracy=$test_accuracy predicted_true=$positives fit_ns=${t1 - t0}\n"
+        std.sys.Stdio.write_out(msg)?
+    }
+}

@@ -61,5 +61,7 @@ jobs:
           python scripts/plot_naive_bayes.py
           python scripts/compare.py pca --runs 3
           python scripts/plot_pca.py
+          python scripts/compare.py mlp --runs 3
+          python scripts/plot_mlp.py
           python scripts/prepare_chart_data.py
           blood run charts.main

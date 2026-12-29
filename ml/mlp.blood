@@ -1,0 +1,305 @@
+/// Small two-layer multilayer perceptron (MLP) for binary classification.
+///
+/// Architecture: two numeric inputs -> `hidden` sigmoid units -> one sigmoid output.
+/// For input `x = (x1, x2)` and hidden unit `j`:
+///
+///   pre_j = w1x1[j] * x1 + w1x2[j] * x2 + b1[j],   h_j = sigmoid(pre_j)
+///   z = b2 + sum_j w2[j] * h_j,                    p = sigmoid(z)
+///
+/// Training minimizes average binary cross-entropy on the logits:
+///   L = (1/n) sum_i [ y_i * softplus(-z_i) + (1 - y_i) * softplus(z_i) ],
+/// with softplus(z) = max(z, 0) + ln(1 + exp(-|z|)). The output gradient is
+/// `delta = p - y`; hidden gradients are `delta * w2[j] * h_j * (1 - h_j)`. Full-batch
+/// gradient descent updates all parameters simultaneously with `theta <- theta - lr * grad`.
+/// Gradient sums use compensated (Kahan) summation.
+///
+/// Initial weights are deterministic from `seed` and a parameter index using the same
+/// integer mixer as the other benchmarks; biases start at zero:
+///   w1x1[j] = weight(seed, j), w1x2[j] = weight(seed, hidden + j),
+///   w2[j] = weight(seed, 2 * hidden + j), b1[j] = 0, b2 = 0.
+/// Prediction uses threshold `p >= 0.5`, equivalently `z >= 0` (a tie predicts `true`).
+///
+/// References: C. M. Bishop, Pattern Recognition and Machine Learning, Springer 2006,
+/// Section 5.1 "Feed-forward Network Functions" (pp. 227-234) and Section 5.3
+/// "Error Backpropagation" (pp. 241-246, equations 5.48-5.56),
+/// DOI: 10.1007/978-0-387-45528-0; T. Hastie, R. Tibshirani, and J. Friedman, The
+/// Elements of Statistical Learning, 2nd ed., Springer 2009, Section 11.3 "Neural
+/// Networks" (pp. 392-395) and Section 11.4 "Fitting Neural Networks" (pp. 395-397),
+/// DOI: 10.1007/978-0-387-84858-7; D. E. Rumelhart, G. E. Hinton, and R. J. Williams,
+/// "Learning representations by back-propagating errors", Nature 323, 1986,
+/// pp. 533-536, DOI: 10.1038/323533a0.
+namespace ml
+
+/// Reasons an MLP cannot initialize, fit, or evaluate.
+@derive(Copy, Eq, Show)
+pub enum MlpError {
+    /// A training or evaluation slice is empty.
+    Empty
+    /// `hidden == 0`, `epochs == 0`, or `lr` is not a positive finite number.
+    BadOption
+    /// A feature value is NaN or infinite.
+    NotFinite
+    /// A preactivation, gradient, parameter, or loss left the finite f64 range.
+    Overflow
+}
+
+/// Parameters of a fitted two-layer MLP.
+@derive(Show)
+pub struct Mlp {
+    /// Number of sigmoid hidden units.
+    pub hidden: u64
+    /// First-layer weights for input `x1` (`hidden` values).
+    pub w1x1: Vec<f64>
+    /// First-layer weights for input `x2` (`hidden` values).
+    pub w1x2: Vec<f64>
+    /// First-layer hidden biases (`hidden` values).
+    pub b1: Vec<f64>
+    /// Output-layer weights (`hidden` values).
+    pub w2: Vec<f64>
+    /// Output bias.
+    pub b2: f64
+}
+
+/// Average loss gradient of an MLP over a data slice.
+@derive(Show)
+pub struct MlpGradient {
+    /// Gradient for `w1x1` (`hidden` values).
+    pub w1x1: Vec<f64>
+    /// Gradient for `w1x2` (`hidden` values).
+    pub w1x2: Vec<f64>
+    /// Gradient for `b1` (`hidden` values).
+    pub b1: Vec<f64>
+    /// Gradient for `w2` (`hidden` values).
+    pub w2: Vec<f64>
+    /// Gradient for `b2`.
+    pub b2: f64
+}
+
+/// Deterministic integer mixer for parameter initialization.
+priv fn mlp_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// Deterministic weight value in `[-0.5, 0.5)` from `seed` and parameter `index`.
+priv fn mlp_weight(seed: u64, index: u64) -> f64 {
+    let base = (seed % 4294967296) * 1000003
+    let h = mlp_hash32(base + index * 7919 + 12345)
+    h.to_f64() / 4294967296.0 - 0.5
+}
+
+/// Numerically stable logistic sigmoid for a finite argument.
+priv fn mlp_sigmoid(z: f64) -> f64 {
+    if z >= 0.0 {
+        1.0 / (1.0 + std.f64.exp(-z))
+    } else {
+        let e = std.f64.exp(z)
+        e / (1.0 + e)
+    }
+}
+
+/// Numerically stable softplus `ln(1 + exp(z))` for a finite argument.
+priv fn mlp_softplus(z: f64) -> f64 {
+    std.f64.max(z, 0.0) + std.f64.log1p(std.f64.exp(-std.f64.abs(z)))
+}
+
+/// Create the deterministic initial MLP (`hidden > 0`, zero biases).
+pub fn init_mlp(hidden: u64, seed: u64) -> Mlp fails { MlpError } {
+    if hidden == 0 { fail .BadOption }
+    let w1x1 = Vec.with_capacity<f64>(hidden)
+    let w1x2 = Vec.with_capacity<f64>(hidden)
+    let b1 = Vec.with_capacity<f64>(hidden)
+    let w2 = Vec.with_capacity<f64>(hidden)
+    for j in 0..hidden {
+        w1x1.push(mlp_weight(seed, j))
+        w1x2.push(mlp_weight(seed, hidden + j))
+        b1.push(0.0)
+        w2.push(mlp_weight(seed, 2 * hidden + j))
+    }
+    Mlp { hidden, w1x1, w1x2, b1, w2, b2: 0.0 }
+}
+
+/// Forward logit `z` of `(x1, x2)` under `m`.
+priv fn mlp_score(m: Mlp, x1: f64, x2: f64) -> f64 fails { MlpError } {
+    if !std.f64.is_finite(x1) || !std.f64.is_finite(x2) { fail .NotFinite }
+    let z = m.b2
+    for j in 0..m.hidden {
+        let pre = m.w1x1[j] * x1 + m.w1x2[j] * x2 + m.b1[j]
+        if !std.f64.is_finite(pre) { fail .Overflow }
+        z += m.w2[j] * mlp_sigmoid(pre)
+    }
+    if !std.f64.is_finite(z) { fail .Overflow }
+    z
+}
+
+/// Probability of the positive class for `(x1, x2)`; refuses non-finite inputs.
+pub fn Mlp.probability(m: Mlp, s: Sample) -> f64 fails { MlpError } {
+    let z = mlp_score(m, s.x1, s.x2)?
+    let p = mlp_sigmoid(z)
+    if !std.f64.is_finite(p) { fail .Overflow }
+    p
+}
+
+/// Predicted label (`true` when logit `z >= 0`, i.e. probability >= 0.5).
+pub fn Mlp.predict(m: Mlp, s: Sample) -> bool fails { MlpError } {
+    mlp_score(m, s.x1, s.x2)? >= 0.0
+}
+
+/// Average binary cross-entropy of `m` over `data` (Kahan-summed per-sample losses).
+pub fn Mlp.log_loss(m: Mlp, data: [Sample]) -> f64 fails { MlpError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let total: f64 = 0.0
+    let comp: f64 = 0.0
+    for s in data {
+        let z = mlp_score(m, s.x1, s.x2)?
+        let loss = if s.label { mlp_softplus(-z) } else { mlp_softplus(z) }
+        if !std.f64.is_finite(loss) { fail .Overflow }
+        let y = loss - comp
+        let t = total + y
+        comp = (t - total) - y
+        total = t
+    }
+    let value = total / n.to_f64()
+    if !std.f64.is_finite(value) { fail .Overflow }
+    value
+}
+
+/// Fraction of labelled samples in `data` whose label equals `m.predict`.
+pub fn Mlp.accuracy(m: Mlp, data: [Sample]) -> f64 fails { MlpError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let correct: u64 = 0
+    for s in data {
+        if m.predict(s)? == s.label { correct += 1 }
+    }
+    correct.to_f64() / n.to_f64()
+}
+
+/// Average gradient of `m.log_loss` over `data` with respect to all MLP parameters.
+/// Layout of the internal accumulators is `[w1x1, w1x2, b1, w2, b2]`; gradients are
+/// divided by `data.len()` at the end.
+pub fn mlp_gradient(m: Mlp, data: [Sample]) -> MlpGradient fails { MlpError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    let h = m.hidden
+    let size = 4 * h + 1
+    let g = Vec.with_capacity<f64>(size)
+    let c = Vec.with_capacity<f64>(size)
+    for _ in 0..size {
+        g.push(0.0)
+        c.push(0.0)
+    }
+    let hs = Vec.with_capacity<f64>(h)
+    for _ in 0..h {
+        hs.push(0.0)
+    }
+    for s in data {
+        if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
+        for j in 0..h {
+            let pre = m.w1x1[j] * s.x1 + m.w1x2[j] * s.x2 + m.b1[j]
+            if !std.f64.is_finite(pre) { fail .Overflow }
+            hs[j] = mlp_sigmoid(pre)
+        }
+        let z0 = m.b2
+        for j in 0..h {
+            z0 += m.w2[j] * hs[j]
+        }
+        if !std.f64.is_finite(z0) { fail .Overflow }
+        let p = mlp_sigmoid(z0)
+        let target: f64 = if s.label { 1.0 } else { 0.0 }
+        let delta = p - target
+
+        // Accumulate delta for b2 (index 4h).
+        let i0 = 4 * h
+        let y0 = delta - c[i0]
+        let t0 = g[i0] + y0
+        c[i0] = (t0 - g[i0]) - y0
+        g[i0] = t0
+
+        for j in 0..h {
+            let hj = hs[j]
+            let d_out = delta * hj
+            let iw2 = 3 * h + j
+            let yw = d_out - c[iw2]
+            let tw = g[iw2] + yw
+            c[iw2] = (tw - g[iw2]) - yw
+            g[iw2] = tw
+
+            let d_h = delta * m.w2[j] * hj * (1.0 - hj)
+            let ib1 = 2 * h + j
+            let yb = d_h - c[ib1]
+            let tb = g[ib1] + yb
+            c[ib1] = (tb - g[ib1]) - yb
+            g[ib1] = tb
+
+            let dx1 = d_h * s.x1
+            let y1 = dx1 - c[j]
+            let t1 = g[j] + y1
+            c[j] = (t1 - g[j]) - y1
+            g[j] = t1
+
+            let idx2 = h + j
+            let dx2 = d_h * s.x2
+            let y2 = dx2 - c[idx2]
+            let t2 = g[idx2] + y2
+            c[idx2] = (t2 - g[idx2]) - y2
+            g[idx2] = t2
+        }
+    }
+    for idx in 0..size {
+        if !std.f64.is_finite(g[idx]) { fail .Overflow }
+    }
+    let nf = n.to_f64()
+    let gw1x1 = Vec.with_capacity<f64>(h)
+    let gw1x2 = Vec.with_capacity<f64>(h)
+    let gb1 = Vec.with_capacity<f64>(h)
+    let gw2 = Vec.with_capacity<f64>(h)
+    for j in 0..h {
+        gw1x1.push(g[j] / nf)
+        gw1x2.push(g[h + j] / nf)
+        gb1.push(g[2 * h + j] / nf)
+        gw2.push(g[3 * h + j] / nf)
+    }
+    let gb2 = g[4 * h] / nf
+    if !std.f64.is_finite(gb2) { fail .Overflow }
+    MlpGradient { w1x1: gw1x1, w1x2: gw1x2, b1: gb1, w2: gw2, b2: gb2 }
+}
+
+/// Fit an MLP by full-batch gradient descent from the deterministic initialization.
+/// Validation order: `Empty`, `BadOption`, `NotFinite`; updates leaving f64 range fail
+/// with `Overflow`.
+pub fn fit_mlp(data: [Sample], hidden: u64, epochs: u64, lr: f64, seed: u64) -> Mlp fails { MlpError } {
+    let n = data.len()
+    if n == 0 { fail .Empty }
+    if hidden == 0 || epochs == 0 || !(lr > 0.0) || !std.f64.is_finite(lr) {
+        fail .BadOption
+    }
+    for s in data {
+        if !std.f64.is_finite(s.x1) || !std.f64.is_finite(s.x2) { fail .NotFinite }
+    }
+    let m = init_mlp(hidden, seed)?
+    for _ in 0..epochs {
+        let grad = mlp_gradient(m, data)?
+        for j in 0..hidden {
+            let v1 = m.w1x1[j] - lr * grad.w1x1[j]
+            let v2 = m.w1x2[j] - lr * grad.w1x2[j]
+            let v3 = m.b1[j] - lr * grad.b1[j]
+            let v4 = m.w2[j] - lr * grad.w2[j]
+            if !std.f64.is_finite(v1) || !std.f64.is_finite(v2)
+                || !std.f64.is_finite(v3) || !std.f64.is_finite(v4) {
+                fail .Overflow
+            }
+            m.w1x1[j] = v1
+            m.w1x2[j] = v2
+            m.b1[j] = v3
+            m.w2[j] = v4
+        }
+        let next_b2 = m.b2 - lr * grad.b2
+        if !std.f64.is_finite(next_b2) { fail .Overflow }
+        m.b2 = next_b2
+    }
+    m
+}

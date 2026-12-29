@@ -70,7 +70,7 @@ The covariance entries use Kahan summation in the upper triangle (indices `a <= 
 
 ## 4. Verification
 
-This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The project now has **113 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 72 unit, 33 comprehensive, and 8 integration.
+This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The project now has **128 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 82 unit, 37 comprehensive, and 9 integration.
 
 - **Unit (10):**
   - diagonal 2D covariance: eigenvalues `2.0` and `0.5`, ratios `0.8`/`0.2`, eigenvectors `(0,1)` and `(1,0)`, and `project([2,3]) = [3,2]` all match hand computation;
@@ -90,7 +90,7 @@ This step added 15 tests: 10 unit, 4 comprehensive, and 1 integration. The proje
   - *reconstruction:* on 400 points, rank `k = 1, 2, 3` reconstructions have mean squared error equal to `total_variance - Σ_{c<=k} λ_c` within `1e-10`, and error decreases strictly with `k`.
 - **Integration (1):** on 400 training and 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 58 iterations, the pinned mean/variance/eigenvalues-eigenvectors ratios, and projects all 100 holdout points; rank-2 reconstruction MSE on holdout is `0.439669078390605` (within `1e-9`), below `0.5`.
 
-All 113 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 128 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -203,7 +203,7 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py pca --runs 5
 python scripts\plot_pca.py
-# after compare.py has been run for all eight benchmarks (see README quick start):
+# after compare.py has been run for all nine benchmarks (see README quick start):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

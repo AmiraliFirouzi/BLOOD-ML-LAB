@@ -1,0 +1,457 @@
+/// Tests for `ml/mlp.blood`: hand-computed tiny-network outputs and gradients, deterministic
+/// initialization, one-step update rule, stable softplus loss, explicit error variants,
+/// finite-difference gradient checking, XOR learning, duplicate-row averaging, and XOR
+/// capacity with one versus four hidden units.
+namespace ml
+
+fn mlp_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// Result of a model-returning call as an optional failure.
+fn mlp_model_error(r: Result<Mlp, MlpError>) -> Option<MlpError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Result of a gradient-returning call as an optional failure.
+fn mlp_grad_error(r: Result<MlpGradient, MlpError>) -> Option<MlpError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Result of a scalar call as an optional failure.
+fn mlp_scalar_error(r: Result<f64, MlpError>) -> Option<MlpError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Result of a label call as an optional failure.
+fn mlp_bool_error(r: Result<bool, MlpError>) -> Option<MlpError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// One hidden unit with zero incoming weights and identity-like output weight.
+fn mlp_tiny(w2: f64, b2: f64) -> Mlp {
+    Mlp {
+        hidden: 1,
+        w1x1: [0.0],
+        w1x2: [0.0],
+        b1: [0.0],
+        w2: [w2],
+        b2,
+    }
+}
+
+fn mlp_two_samples() -> Vec<Sample> {
+    let v: Vec<Sample> = [
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 0.0, x2: 1.0, label: false },
+    ]
+    v
+}
+
+/// Deterministic integer mixer used by the XOR-like synthetic dataset.
+fn mlp_test_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// XOR-like clusters: four centres `(-1,-1)` true, `(1,-1)` false, `(-1,1)` false,
+/// `(1,1)` true, each perturbed by uniform `[-0.6, 0.6]` square noise from `hash32`.
+fn mlp_cluster_data(start: u64, n: u64) -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(n)
+    for k in 0..n {
+        let i = start + k
+        let q = i % 4
+        let cx: f64 = if q == 1 || q == 3 { 1.0 } else { -1.0 }
+        let cy: f64 = if q >= 2 { 1.0 } else { -1.0 }
+        let label = q == 0 || q == 3
+        let u1 = mlp_test_hash32(i).to_f64() / 4294967296.0
+        let u2 = mlp_test_hash32(i + 100003).to_f64() / 4294967296.0
+        pts.push(Sample {
+            x1: cx + 0.6 * (2.0 * u1 - 1.0),
+            x2: cy + 0.6 * (2.0 * u2 - 1.0),
+            label,
+        })
+    }
+    pts
+}
+
+/// Eight deterministic points for the finite-difference gradient check.
+fn mlp_finite_diff_data() -> Vec<Sample> {
+    let pts = Vec.with_capacity<Sample>(8)
+    for i in 0..8 {
+        let x1 = ((i % 4).to_f64() - 1.5) * 0.8
+        let x2 = (((i * 3) % 5).to_f64() - 2.0) * 0.6
+        let label = i % 3 != 0
+        pts.push(Sample { x1, x2, label })
+    }
+    pts
+}
+
+fn mlp_five_points() -> Vec<Sample> {
+    let v: Vec<Sample> = [
+        Sample { x1: 0.2, x2: -0.4, label: true },
+        Sample { x1: 0.7, x2: 0.3, label: false },
+        Sample { x1: -0.5, x2: 0.8, label: true },
+        Sample { x1: -0.9, x2: -0.2, label: false },
+        Sample { x1: 0.1, x2: 0.1, label: true },
+    ]
+    v
+}
+
+fn mlp_xor_four() -> Vec<Sample> {
+    let v: Vec<Sample> = [
+        Sample { x1: 0.0, x2: 0.0, label: false },
+        Sample { x1: 0.0, x2: 1.0, label: true },
+        Sample { x1: 1.0, x2: 0.0, label: true },
+        Sample { x1: 1.0, x2: 1.0, label: false },
+    ]
+    v
+}
+
+@tag("unit")
+test "init_mlp is deterministic, bounded, and refuses zero hidden units" {
+    let a = init_mlp(3, 7)?
+    let b = init_mlp(3, 7)?
+    let c = init_mlp(3, 8)?
+    assert a.hidden == 3 && a.w1x1.len() == 3 && a.w1x2.len() == 3
+    assert a.b1.len() == 3 && a.w2.len() == 3
+    for j in 0..3 {
+        assert mlp_approx(a.w1x1[j], b.w1x1[j], 0.0)
+        assert mlp_approx(a.w1x2[j], b.w1x2[j], 0.0)
+        assert mlp_approx(a.b1[j], b.b1[j], 0.0)
+        assert mlp_approx(a.w2[j], b.w2[j], 0.0)
+        assert a.b1[j] == 0.0
+        assert a.w1x1[j] >= -0.5 && a.w1x1[j] < 0.5
+        assert a.w1x2[j] >= -0.5 && a.w1x2[j] < 0.5
+        assert a.w2[j] >= -0.5 && a.w2[j] < 0.5
+    }
+    assert a.b2 == 0.0
+    assert a.w1x1[0] != c.w1x1[0]
+    assert mlp_model_error(try init_mlp(0, 7)) == .Some(MlpError.BadOption)
+}
+
+@tag("unit")
+test "tiny hand-built network matches probability, log loss and accuracy" {
+    // hidden h = sigmoid(0) = 0.5, output z = 2*h = 1, p = sigmoid(1).
+    let m = mlp_tiny(2.0, 0.0)
+    let data = mlp_two_samples()
+    assert mlp_approx(m.probability(data[0])?, 0.7310585786300049, 1e-15)
+    assert mlp_approx(m.probability(data[1])?, 0.7310585786300049, 1e-15)
+    assert m.predict(data[0])? && m.predict(data[1])?
+    assert mlp_approx(m.log_loss(data)?, 0.8132616875182228, 1e-15)
+    assert mlp_approx(m.accuracy(data)?, 0.5, 0.0)
+}
+
+@tag("unit")
+test "zero-logit network predicts true and scores the threshold tie as ln 2" {
+    let m = mlp_tiny(0.0, 0.0)
+    let pos: Vec<Sample> = [Sample { x1: 0.0, x2: 0.0, label: true }]
+    let neg: Vec<Sample> = [Sample { x1: 0.0, x2: 0.0, label: false }]
+    assert m.probability(pos[0])? == 0.5
+    assert m.predict(pos[0])?
+    assert mlp_approx(m.log_loss(pos)?, 0.6931471805599453, 1e-15)
+    assert mlp_approx(m.log_loss(neg)?, 0.6931471805599453, 1e-15)
+    assert m.accuracy(pos)? == 1.0
+    assert m.accuracy(neg)? == 0.0
+}
+
+@tag("unit")
+test "one-hidden-unit gradient matches hand computation" {
+    // h = sigmoid(0) = 0.5, z = h = 0.5, p = sigmoid(0.5).
+    let m = mlp_tiny(1.0, 0.0)
+    let g = mlp_gradient(m, mlp_two_samples())?
+    assert mlp_approx(g.w1x1[0], -0.047192583599768176, 1e-15)
+    assert mlp_approx(g.w1x2[0], 0.07780741640023182, 1e-15)
+    assert mlp_approx(g.b1[0], 0.03061483280046365, 1e-15)
+    assert mlp_approx(g.w2[0], 0.0612296656009273, 1e-15)
+    assert mlp_approx(g.b2, 0.1224593312018546, 1e-15)
+}
+
+@tag("unit")
+test "one epoch of fit_mlp equals one simultaneous gradient step" {
+    let data: Vec<Sample> = [
+        Sample { x1: 0.5, x2: -0.25, label: true },
+        Sample { x1: -0.75, x2: 0.5, label: false },
+        Sample { x1: 0.25, x2: 0.75, label: true },
+    ]
+    let m0 = init_mlp(2, 5)?
+    let g = mlp_gradient(m0, data)?
+    let m1 = fit_mlp(data, 2, 1, 0.5, 5)?
+    for j in 0..2 {
+        assert mlp_approx(m1.w1x1[j], m0.w1x1[j] - 0.5 * g.w1x1[j], 1e-15)
+        assert mlp_approx(m1.w1x2[j], m0.w1x2[j] - 0.5 * g.w1x2[j], 1e-15)
+        assert mlp_approx(m1.b1[j], m0.b1[j] - 0.5 * g.b1[j], 1e-15)
+        assert mlp_approx(m1.w2[j], m0.w2[j] - 0.5 * g.w2[j], 1e-15)
+    }
+    assert mlp_approx(m1.b2, m0.b2 - 0.5 * g.b2, 1e-15)
+}
+
+@tag("unit")
+test "softplus loss stays finite and nonnegative for large logits" {
+    let pos = mlp_tiny(0.0, 100.0)
+    let neg = mlp_tiny(0.0, -100.0)
+    let truth: Vec<Sample> = [Sample { x1: 0.0, x2: 0.0, label: true }]
+    let falsity: Vec<Sample> = [Sample { x1: 0.0, x2: 0.0, label: false }]
+    assert pos.probability(truth[0])? > 0.999999
+    assert pos.accuracy(truth)? == 1.0 && pos.accuracy(falsity)? == 0.0
+    assert pos.log_loss(truth)? > 0.0 && pos.log_loss(truth)? < 1e-40
+    assert mlp_approx(pos.log_loss(falsity)?, 100.0, 1e-12)
+    assert mlp_approx(neg.log_loss(truth)?, 100.0, 1e-12)
+    assert neg.log_loss(falsity)? > 0.0 && neg.log_loss(falsity)? < 1e-40
+}
+
+@tag("unit")
+test "MLP empty inputs are refused by every data entry point" {
+    let empty: Vec<Sample> = []
+    let m = mlp_tiny(1.0, 0.0)
+    assert mlp_model_error(try fit_mlp(empty, 2, 10, 0.5, 7)) == .Some(MlpError.Empty)
+    assert mlp_model_error(try fit_mlp(empty, 0, 0, 0.0, 7)) == .Some(MlpError.Empty)
+    assert mlp_grad_error(try mlp_gradient(m, empty)) == .Some(MlpError.Empty)
+    assert mlp_scalar_error(try m.log_loss(empty)) == .Some(MlpError.Empty)
+    assert mlp_scalar_error(try m.accuracy(empty)) == .Some(MlpError.Empty)
+}
+
+@tag("unit")
+test "MLP bad options are refused" {
+    let data = mlp_two_samples()
+    assert mlp_model_error(try fit_mlp(data, 0, 10, 0.5, 7)) == .Some(MlpError.BadOption)
+    assert mlp_model_error(try fit_mlp(data, 2, 0, 0.5, 7)) == .Some(MlpError.BadOption)
+    assert mlp_model_error(try fit_mlp(data, 2, 10, 0.0, 7)) == .Some(MlpError.BadOption)
+    assert mlp_model_error(try fit_mlp(data, 2, 10, -0.5, 7)) == .Some(MlpError.BadOption)
+    assert mlp_model_error(try fit_mlp(data, 2, 10, std.f64.NAN, 7)) == .Some(MlpError.BadOption)
+    assert mlp_model_error(try fit_mlp(data, 2, 10, std.f64.INFINITY, 7)) == .Some(MlpError.BadOption)
+}
+
+@tag("unit")
+test "MLP non-finite inputs and overflowing evaluations are refused" {
+    let m = mlp_tiny(1.0, 0.0)
+    let nan_data: Vec<Sample> = [Sample { x1: std.f64.NAN, x2: 0.0, label: true }]
+    let inf_data: Vec<Sample> = [Sample { x1: 0.0, x2: std.f64.INFINITY, label: true }]
+    assert mlp_model_error(try fit_mlp(nan_data, 2, 1, 0.5, 7)) == .Some(MlpError.NotFinite)
+    assert mlp_grad_error(try mlp_gradient(m, inf_data)) == .Some(MlpError.NotFinite)
+    assert mlp_scalar_error(try m.probability(nan_data[0])) == .Some(MlpError.NotFinite)
+    assert mlp_bool_error(try m.predict(nan_data[0])) == .Some(MlpError.NotFinite)
+    assert mlp_scalar_error(try m.log_loss(nan_data)) == .Some(MlpError.NotFinite)
+    assert mlp_scalar_error(try m.accuracy(inf_data)) == .Some(MlpError.NotFinite)
+
+    // pre = 2 * 1e308 overflows before the sigmoid can saturate.
+    let huge_model = Mlp {
+        hidden: 1,
+        w1x1: [2.0],
+        w1x2: [0.0],
+        b1: [0.0],
+        w2: [1.0],
+        b2: 0.0,
+    }
+    let huge: Vec<Sample> = [Sample { x1: 1e308, x2: 0.0, label: true }]
+    assert mlp_scalar_error(try huge_model.probability(huge[0])) == .Some(MlpError.Overflow)
+    assert mlp_bool_error(try huge_model.predict(huge[0])) == .Some(MlpError.Overflow)
+    assert mlp_scalar_error(try huge_model.log_loss(huge)) == .Some(MlpError.Overflow)
+    assert mlp_scalar_error(try huge_model.accuracy(huge)) == .Some(MlpError.Overflow)
+    assert mlp_grad_error(try mlp_gradient(huge_model, huge)) == .Some(MlpError.Overflow)
+}
+
+@tag("unit")
+test "overflowing MLP updates are reported instead of returning a model" {
+    let wide: Vec<Sample> = [
+        Sample { x1: 100.0, x2: 0.0, label: true },
+        Sample { x1: 0.0, x2: 100.0, label: false },
+    ]
+    assert mlp_model_error(try fit_mlp(wide, 4, 2, 1e308, 7)) == .Some(MlpError.Overflow)
+}
+
+@tag("comprehensive")
+test "MLP gradient matches central finite differences of log loss" {
+    let data = mlp_finite_diff_data()
+    let m = Mlp {
+        hidden: 2,
+        w1x1: [0.3, -0.7],
+        w1x2: [0.2, 0.5],
+        b1: [-0.1, 0.4],
+        w2: [0.8, -0.6],
+        b2: 0.1,
+    }
+    let g = mlp_gradient(m, data)?
+    assert mlp_approx(m.log_loss(data)?, 0.6840013682575068, 1e-12)
+    assert mlp_approx(g.w1x1[0], 0.01537973770457185, 1e-12)
+    assert mlp_approx(g.w1x1[1], -0.009530026305962645, 1e-12)
+    assert mlp_approx(g.w1x2[0], 0.030140300353740386, 1e-12)
+    assert mlp_approx(g.w1x2[1], -0.02392448990630612, 1e-12)
+    assert mlp_approx(g.b1[0], -0.019482081222982096, 1e-12)
+    assert mlp_approx(g.b1[1], 0.009414147030082183, 1e-12)
+    assert mlp_approx(g.w2[0], -0.03057920440748595, 1e-12)
+    assert mlp_approx(g.w2[1], -0.04800742373467755, 1e-12)
+    assert mlp_approx(g.b2, -0.09271206227365249, 1e-12)
+
+    let h = 1e-5
+    let orig11 = m.w1x1[0]
+    m.w1x1[0] = orig11 + h
+    let p11 = m.log_loss(data)?
+    m.w1x1[0] = orig11 - h
+    let n11 = m.log_loss(data)?
+    m.w1x1[0] = orig11
+    assert mlp_approx(g.w1x1[0], (p11 - n11) / (2.0 * h), 1e-6)
+
+    let orig12 = m.w1x1[1]
+    m.w1x1[1] = orig12 + h
+    let p12 = m.log_loss(data)?
+    m.w1x1[1] = orig12 - h
+    let n12 = m.log_loss(data)?
+    m.w1x1[1] = orig12
+    assert mlp_approx(g.w1x1[1], (p12 - n12) / (2.0 * h), 1e-6)
+
+    let orig21 = m.w1x2[0]
+    m.w1x2[0] = orig21 + h
+    let p21 = m.log_loss(data)?
+    m.w1x2[0] = orig21 - h
+    let n21 = m.log_loss(data)?
+    m.w1x2[0] = orig21
+    assert mlp_approx(g.w1x2[0], (p21 - n21) / (2.0 * h), 1e-6)
+
+    let orig22 = m.w1x2[1]
+    m.w1x2[1] = orig22 + h
+    let p22 = m.log_loss(data)?
+    m.w1x2[1] = orig22 - h
+    let n22 = m.log_loss(data)?
+    m.w1x2[1] = orig22
+    assert mlp_approx(g.w1x2[1], (p22 - n22) / (2.0 * h), 1e-6)
+
+    let origb11 = m.b1[0]
+    m.b1[0] = origb11 + h
+    let pb11 = m.log_loss(data)?
+    m.b1[0] = origb11 - h
+    let nb11 = m.log_loss(data)?
+    m.b1[0] = origb11
+    assert mlp_approx(g.b1[0], (pb11 - nb11) / (2.0 * h), 1e-6)
+
+    let origb12 = m.b1[1]
+    m.b1[1] = origb12 + h
+    let pb12 = m.log_loss(data)?
+    m.b1[1] = origb12 - h
+    let nb12 = m.log_loss(data)?
+    m.b1[1] = origb12
+    assert mlp_approx(g.b1[1], (pb12 - nb12) / (2.0 * h), 1e-6)
+
+    let origw21 = m.w2[0]
+    m.w2[0] = origw21 + h
+    let pw21 = m.log_loss(data)?
+    m.w2[0] = origw21 - h
+    let nw21 = m.log_loss(data)?
+    m.w2[0] = origw21
+    assert mlp_approx(g.w2[0], (pw21 - nw21) / (2.0 * h), 1e-6)
+
+    let origw22 = m.w2[1]
+    m.w2[1] = origw22 + h
+    let pw22 = m.log_loss(data)?
+    m.w2[1] = origw22 - h
+    let nw22 = m.log_loss(data)?
+    m.w2[1] = origw22
+    assert mlp_approx(g.w2[1], (pw22 - nw22) / (2.0 * h), 1e-6)
+
+    let origb2 = m.b2
+    m.b2 = origb2 + h
+    let pb2 = m.log_loss(data)?
+    m.b2 = origb2 - h
+    let nb2 = m.log_loss(data)?
+    m.b2 = origb2
+    assert mlp_approx(g.b2, (pb2 - nb2) / (2.0 * h), 1e-6)
+}
+
+@tag("comprehensive")
+test "XOR-like four-cluster data trains monotonically and generalizes" {
+    let train = mlp_cluster_data(0, 80)
+    let holdout = mlp_cluster_data(80, 50)
+    let m = init_mlp(4, 7)?
+    let start = m.log_loss(train)?
+    assert mlp_approx(start, 0.6936938764313485, 1e-12)
+    let previous = start
+    for _ in 0..200 {
+        let g = mlp_gradient(m, train)?
+        for j in 0..4 {
+            m.w1x1[j] = m.w1x1[j] - 2.0 * g.w1x1[j]
+            m.w1x2[j] = m.w1x2[j] - 2.0 * g.w1x2[j]
+            m.b1[j] = m.b1[j] - 2.0 * g.b1[j]
+            m.w2[j] = m.w2[j] - 2.0 * g.w2[j]
+        }
+        m.b2 = m.b2 - 2.0 * g.b2
+        let loss = m.log_loss(train)?
+        assert loss <= previous + 1e-12
+        previous = loss
+    }
+    assert mlp_approx(previous, 0.1621330670919284, 1e-12)
+    assert mlp_approx(m.log_loss(train)?, 0.1621330670919284, 1e-12)
+    assert mlp_approx(m.accuracy(train)?, 1.0, 1e-15)
+    assert mlp_approx(m.accuracy(holdout)?, 1.0, 1e-15)
+    assert mlp_approx(m.log_loss(holdout)?, 0.15094336331946112, 1e-12)
+    let positives: u64 = 0
+    for s in holdout {
+        if m.predict(s)? { positives += 1 }
+    }
+    assert positives == 25
+
+    let fitted = fit_mlp(train, 4, 200, 2.0, 7)?
+    assert mlp_approx(fitted.w1x1[0], 0.7011269467869571, 1e-12)
+    assert mlp_approx(fitted.w1x2[1], -2.523557103822095, 1e-12)
+    assert mlp_approx(fitted.b1[2], 3.321258826177762, 1e-12)
+    assert mlp_approx(fitted.w2[2], 5.43379555137565, 1e-12)
+    assert mlp_approx(fitted.b2, -1.8996789736311461, 1e-12)
+    assert mlp_approx(fitted.log_loss(train)?, 0.1621330670919284, 1e-12)
+    assert mlp_approx(fitted.accuracy(holdout)?, 1.0, 1e-15)
+}
+
+@tag("comprehensive")
+test "duplicating every training row leaves gradient and fitted model unchanged" {
+    let data = mlp_five_points()
+    let dup = Vec.with_capacity<Sample>(10)
+    for s in data {
+        dup.push(s)
+        dup.push(s)
+    }
+    let m0 = init_mlp(2, 5)?
+    let g1 = mlp_gradient(m0, data)?
+    let g2 = mlp_gradient(m0, dup)?
+    for j in 0..2 {
+        assert mlp_approx(g1.w1x1[j], g2.w1x1[j], 1e-15)
+        assert mlp_approx(g1.w1x2[j], g2.w1x2[j], 1e-15)
+        assert mlp_approx(g1.b1[j], g2.b1[j], 1e-15)
+        assert mlp_approx(g1.w2[j], g2.w2[j], 1e-15)
+    }
+    assert mlp_approx(g1.b2, g2.b2, 1e-15)
+
+    let f1 = fit_mlp(data, 2, 50, 0.5, 5)?
+    let f2 = fit_mlp(dup, 2, 50, 0.5, 5)?
+    for j in 0..2 {
+        assert mlp_approx(f1.w1x1[j], f2.w1x1[j], 1e-12)
+        assert mlp_approx(f1.w1x2[j], f2.w1x2[j], 1e-12)
+        assert mlp_approx(f1.b1[j], f2.b1[j], 1e-12)
+        assert mlp_approx(f1.w2[j], f2.w2[j], 1e-12)
+    }
+    assert mlp_approx(f1.b2, f2.b2, 1e-12)
+    assert mlp_approx(f1.log_loss(data)?, 0.6710403509448748, 1e-12)
+    assert mlp_approx(f2.log_loss(dup)?, 0.6710403509448748, 1e-12)
+}
+
+@tag("comprehensive")
+test "one hidden unit is capped at 3/4 on XOR while four units fit it" {
+    let data = mlp_xor_four()
+    let small = fit_mlp(data, 1, 1000, 2.0, 7)?
+    let large = fit_mlp(data, 4, 1000, 2.0, 7)?
+    assert mlp_approx(small.accuracy(data)?, 0.75, 1e-15)
+    assert mlp_approx(small.log_loss(data)?, 0.6894165210161667, 1e-12)
+    assert mlp_approx(large.accuracy(data)?, 1.0, 1e-15)
+    assert mlp_approx(large.log_loss(data)?, 0.013372837723597378, 1e-12)
+}

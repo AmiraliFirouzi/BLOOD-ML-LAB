@@ -13,8 +13,8 @@ Each step is one algorithm implemented from scratch in `ml/`, with tests, a Bloo
 | 6 | Decision tree (CART with Gini impurity) | recursive enums, sorting, exact rational comparisons | C, Python, NumPy | done |
 | 7 | Gaussian Naive Bayes | classes, two-pass moments, Kahan sums, log-space posterior | C, Python, NumPy | done |
 | 8 | Principal component analysis (PCA) with power iteration | numerical linear algebra, convergence and accuracy | C, Python, NumPy | done |
-| 9 | Small neural network (MLP) with backpropagation | matrices, layers, closures or structs | C, Python, NumPy | next |
-| 10 | Optimization: SIMD with `std.simd`, `blood bench` and `blood profile` | `@budget`, memory, hidden clones | C, NumPy, plain Blood | planned |
+| 9 | Small neural network (MLP) with backpropagation | structs, vector parameters, finite-difference checks | C, Python, NumPy | done |
+| 10 | Optimization: SIMD with `std.simd`, `blood bench` and `blood profile` | `@budget`, memory, hidden clones | C, NumPy, plain Blood | next |
 | 11 | Data pipeline on a real dataset with `pkg/csv` | Blood's bundled packages | Python (pandas/NumPy) | planned |
 | 12 | FFI comparison: BLAS-backed version versus pure Blood | `ffi`, cost of the language boundary | C (BLAS) | idea |
 

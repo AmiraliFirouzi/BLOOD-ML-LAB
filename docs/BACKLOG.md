@@ -10,9 +10,9 @@ This is the single living register of deferred work, known limitations, and foll
 
 | ID | Item | Source | Priority | Status |
 | --- | --- | --- | --- | --- |
-| GEN-01 | Reports 1–8 were timed in separate 5-run sessions on the same machine; the summary chart combines report medians. Run one fresh 8-benchmark session after all algorithms are frozen for camera-ready tables and figures. | [README](../README.md), reports 1–8 | P1 | open |
-| GEN-02 | Timing results cover one Windows 10 machine only. Collect Linux (CI-grade) and macOS numbers and report them separately; macOS workflow has not been run on the full 8-benchmark pipeline yet. | [PROJECT](PROJECT.md) §7, `.github/workflows/` | P1 | open |
-| GEN-03 | Short native fits for naive Bayes (~1 ms) and PCA (~1.5–3 ms) have large relative run-to-run dispersion. Consider more runs, warm-up, CPU pinning/governor control, or larger datasets for final timing claims. | [Report 7](results/naive-bayes.md), [Report 8](results/pca.md) | P1 | open |
+| GEN-01 | Reports 1–9 were timed in separate 5-run sessions on the same machine; the summary chart combines the report-table medians. Run one fresh 9-benchmark session after all algorithms are frozen for camera-ready tables and figures. | [README](../README.md), reports 1–9 | P1 | open |
+| GEN-02 | Timing results cover one Windows 10 machine only. Collect Linux (CI-grade) and macOS numbers and report them separately; macOS workflow has not been run on the full 9-benchmark pipeline yet. | [PROJECT](PROJECT.md) §7, `.github/workflows/` | P1 | open |
+| GEN-03 | Short native fits for naive Bayes (~1 ms) and PCA (~1.5–3 ms) have large relative run-to-run dispersion, and the MLP native timings (~23–32 ms) still show one large C outlier (30.57 ms vs 22.97 ms median). Consider more runs, warm-up, CPU pinning/governor control, or larger datasets for final timing claims. | [Report 7](results/naive-bayes.md), [Report 8](results/pca.md), [Report 9](results/mlp.md) | P1 | open |
 | GEN-04 | No real-world dataset benchmark exists yet; all datasets are deterministic synthetic generators. The roadmap's real-data pipeline (Step 11) should add one and keep the synthetic benchmarks as microbenchmarks. | [ROADMAP](ROADMAP.md) | P1 | open |
 | GEN-05 | Peak memory, binary size, and build time are listed in the roadmap comparison dimensions but not measured in any report yet. | [PROJECT](PROJECT.md) §7, [ROADMAP](ROADMAP.md) | P2 | open |
 | GEN-06 | Raw `compare_*.json` samples and chart data are gitignored; reports contain summary tables and scripts regenerate raw data. Consider an optional artifact/release bundle for archival reproducibility. | [PROJECT](PROJECT.md) §10 | P3 | open |
@@ -89,10 +89,20 @@ This is the single living register of deferred work, known limitations, and foll
 | PCA-04 | Power iteration converges linearly and can be slow when top eigenvalues are close; no shifts, Rayleigh quotient iteration, or adaptive stopping beyond fixed `max_iter`/`tol`. | [Report 8](results/pca.md) §9 | P3 | open |
 | PCA-05 | Benchmark is one synthetic 4D uniform-Hadamard dataset; no real high-dimensional data, probabilistic PCA/EM, kernel PCA, sparse PCA, or reconstruction visualization on a realistic dataset. | [Report 8](results/pca.md) §9 | P2 | open |
 
+## Small neural network / MLP
+
+| ID | Item | Source | Priority | Status |
+| --- | --- | --- | --- | --- |
+| MLP-01 | Only a fixed-shallow `2 -> 4 -> 1` sigmoid MLP is implemented; general layer/matrix APIs, deeper networks, tanh/ReLU activations, and multiclass softmax are not covered. | [Report 9](results/mlp.md) §9 | P2 | open |
+| MLP-02 | Training is plain full-batch gradient descent with fixed epochs/learning rate; momentum, Adam, mini-batches, schedules, early stopping, weight decay, and dropout are not implemented or swept. | [Report 9](results/mlp.md) §9 | P2 | open |
+| MLP-03 | One seed, hidden width, and dataset hyperparameter set are benchmarked; no seed variance, hidden-unit sweep, repeated runs, or cross-validation is reported. | [Report 9](results/mlp.md) §8–9 | P2 | open |
+| MLP-04 | Benchmark data are a synthetic, well-separated 2D XOR-like pattern; no real tabular dataset, feature scaling, class-imbalance study, or shared-data comparison against logistic regression, trees, and naive Bayes exists. | [Report 9](results/mlp.md) §9 | P1 | open |
+| MLP-05 | Sigmoid probabilities saturate and softplus tails underflow for very confident logits; calibration, label noise, and extreme-logit loss behavior are not studied, and the VM test step budget forced smaller test datasets than the benchmark. | [Report 9](results/mlp.md) §9, [notes](notes/2026-12-29-mlp.md) | P3 | open |
+
 ## Documentation and maintenance
 
 | ID | Item | Source | Priority | Status |
 | --- | --- | --- | --- | --- |
 | DOC-01 | Keep test/figure/benchmark counts, version numbers, reproduction commands, and historical decision-log rows consistent in every public Markdown file after each step. | all docs | P1 | ongoing |
 | DOC-02 | Run the documentation hygiene pass (working links, GitHub-safe math macros, registry/name equality, no stale count claims) before each commit and at least once before submission. | all docs | P1 | ongoing |
-| DOC-03 | Consider splitting the README quick-start into a shorter landing page plus per-workflow guides once eight benchmarks make it long. | [README](../README.md) | P3 | deferred |
+| DOC-03 | Consider splitting the README quick-start into a shorter landing page plus per-workflow guides once nine benchmarks make it long. | [README](../README.md) | P3 | deferred |

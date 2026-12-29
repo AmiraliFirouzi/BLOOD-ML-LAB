@@ -13,6 +13,7 @@ Usage:
     python scripts/compare.py decision_tree --runs 5
     python scripts/compare.py naive_bayes --runs 5
     python scripts/compare.py pca --runs 5
+    python scripts/compare.py mlp --runs 5
 
 Every implementation prints one line of `key=value` tokens (at least `fit_ns`). Only the
 timed region inside each program is measured; process startup, dataset construction and
@@ -136,6 +137,22 @@ BENCHMARKS = {
             "eigenvalue_0", "eigenvalue_1", "explained_ratio_0", "explained_ratio_1",
             "eigenvector_0_0", "eigenvector_0_1", "eigenvector_0_2", "eigenvector_0_3",
             "eigenvector_1_0", "eigenvector_1_1", "eigenvector_1_2", "eigenvector_1_3",
+        ],
+    },
+    "mlp": {
+        "implementations": [
+            (blood_label(), [str(ROOT / f"results/tmp/mlp_blood{EXE}")]),
+            ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/mlp_c{EXE}")]),
+            ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/mlp_numpy.py")]),
+            ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/mlp.py")]),
+        ],
+        "table_fields": ["train_loss", "train_accuracy", "test_loss", "test_accuracy"],
+        "parity_fields": [
+            "w1x1_0", "w1x1_1", "w1x1_2", "w1x1_3",
+            "w1x2_0", "w1x2_1", "w1x2_2", "w1x2_3",
+            "b1_0", "b1_1", "b1_2", "b1_3",
+            "w2_0", "w2_1", "w2_2", "w2_3", "b2",
+            "train_loss", "train_accuracy", "test_loss", "test_accuracy", "predicted_true",
         ],
     },
 }

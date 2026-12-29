@@ -1,0 +1,9 @@
+/// Benchmark: two-layer MLP with sigmoid hidden units and backpropagation.
+Package {
+    name: "bench.mlp"
+    version: "0.1.0"
+    entry: "bench.mlp.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio, .Env]
+    test_caps: []
+}

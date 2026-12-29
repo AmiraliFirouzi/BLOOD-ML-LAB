@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 72 | `blood test ml tests/integration --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 33 | `blood test ml tests/integration --tag comprehensive` | all pass |
-| Integration (`integration`) | 8 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 113 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 113 of 113 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 82 | `blood test ml tests/integration --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 37 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Integration (`integration`) | 9 | `blood test ml tests/integration --tag integration` | all pass |
+| Total | 128 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 128 of 128 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -221,6 +221,33 @@ Integration test file: `tests/integration/pca_pipeline_tests.blood`
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | PC-I1 | `PCA pipeline: fit, project holdout and measure reconstruction error` | integration | On 400 train / 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 58 iterations, pinned mean/eigenvalues/ratios/eigenvectors, projects all 100 holdout points, and yields rank-2 reconstruction MSE `0.439669078390605` (within `1e-9`, below `0.5`). |
+
+## Small neural network / MLP (`MLP`)
+
+Unit and comprehensive test file: `ml/mlp_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| MLP-U1 | `init_mlp is deterministic, bounded, and refuses zero hidden units` | unit | Repeated initialization with the same seed gives identical vectors in `[-0.5, 0.5)` and zero biases, a different seed changes the weights, and `hidden = 0` returns `MlpError.BadOption`. |
+| MLP-U2 | `tiny hand-built network matches probability, log loss and accuracy` | unit | A one-hidden-unit model with `w2 = 2`, zero biases and zero incoming weights gives probability `0.7310585786300049`, `log_loss = 0.8132616875182228`, and accuracy `0.5` on two samples. |
+| MLP-U3 | `zero-logit network predicts true and scores the threshold tie as ln 2` | unit | A zero-output model has probability exactly `0.5`, predicts `true`, scores `ln 2 = 0.6931471805599453` on either label, and gives accuracy `1.0` for true labels and `0.0` for false labels. |
+| MLP-U4 | `one-hidden-unit gradient matches hand computation` | unit | On two samples with `w2 = 1` and zero other weights, gradients are `(-0.047192583599768176, 0.07780741640023182)` for incoming weights, `0.03061483280046365` for hidden bias, `0.0612296656009273` for output weight, and `0.1224593312018546` for output bias. |
+| MLP-U5 | `one epoch of fit_mlp equals one simultaneous gradient step` | unit | After one epoch, every parameter of `fit_mlp(..., lr = 0.5)` equals `init_mlp` minus `0.5 * mlp_gradient` at the initial model within `1e-15`. |
+| MLP-U6 | `softplus loss stays finite and nonnegative for large logits` | unit | At logits `±100`, probabilities saturate, the matching-label loss is positive and below `1e-40`, and the opposite-label loss is `100.0` within `1e-12` on both sides. |
+| MLP-U7 | `MLP empty inputs are refused by every data entry point` | unit | `fit_mlp`, `mlp_gradient`, `log_loss`, and `accuracy` return `MlpError.Empty` on empty slices; validation checks emptiness before options. |
+| MLP-U8 | `MLP bad options are refused` | unit | `fit_mlp` returns `MlpError.BadOption` for `hidden = 0`, `epochs = 0`, zero/negative/NaN/infinite `lr`. |
+| MLP-U9 | `MLP non-finite inputs and overflowing evaluations are refused` | unit | NaN/infinite samples return `NotFinite` across fit, gradient, probability, predict, loss and accuracy; a constructed `w1x1 = 2` model on `x1 = 1e308` returns `Overflow` in probability, predict, loss, accuracy and gradient. |
+| MLP-U10 | `overflowing MLP updates are reported instead of returning a model` | unit | `fit_mlp` with `x = 100`, four hidden units, `lr = 1e308`, and two epochs returns `MlpError.Overflow` instead of a non-finite model. |
+| MLP-C1 | `MLP gradient matches central finite differences of log loss` | comprehensive | On eight deterministic points with a two-hidden-unit model, all nine analytic gradient components match central differences (`h = 1e-5`) within `1e-6` and pinned analytic gradients within `1e-12`; loss is `0.6840013682575068`. |
+| MLP-C2 | `XOR-like four-cluster data trains monotonically and generalizes` | comprehensive | On 80 training / 50 holdout points, 200 full-batch epochs (`lr = 2`, four hidden units) decrease loss monotonically from `0.6936938764313485` to `0.1621330670919284`, reach accuracy `1.0` on both slices, holdout loss `0.15094336331946112`, 25 positive predictions, and match pinned weights/`fit_mlp` output. |
+| MLP-C3 | `duplicating every training row leaves gradient and fitted model unchanged` | comprehensive | Duplicating each of five points leaves all nine gradient components within `1e-15`, fitted parameters after 50 epochs within `1e-12`, and loss `0.6710403509448748` unchanged. |
+| MLP-C4 | `one hidden unit is capped at 3/4 on XOR while four units fit it` | comprehensive | On the four XOR corners after 1000 epochs, one hidden unit reaches accuracy `0.75` and loss `0.6894165210161667`, while four hidden units reach accuracy `1.0` and loss `0.013372837723597378`. |
+
+Integration test file: `tests/integration/mlp_pipeline_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| MLP-I1 | `MLP pipeline: train on four clusters and evaluate on the held-out slice` | integration | On 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` returns pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, 50 predicted positives, and `predict` agrees with `probability >= 0.5` on every holdout point. |
 
 ## How to register a new test
 
