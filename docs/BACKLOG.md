@@ -107,4 +107,4 @@ This is the single living register of deferred work, known limitations, and foll
 | --- | --- | --- | --- | --- |
 | DOC-01 | Keep test/figure/benchmark counts, version numbers, reproduction commands, and historical decision-log rows consistent in every public Markdown file after each step. | all docs | P1 | ongoing |
 | DOC-02 | Run the documentation hygiene pass (working links, GitHub-safe math macros, registry/name equality, no stale count claims) before each commit and at least once before submission. | all docs | P1 | ongoing |
-| DOC-03 | Consider splitting the README quick-start into a shorter landing page plus per-workflow guides once nine benchmarks make it long. | [README](../README.md) | P3 | deferred |
+| DOC-03 | README cleanup completed: Key results are split into setup + table + takeaways + summary figure, Documentation is grouped, Quick start is short, the full nine-benchmark pipeline moved to `docs/SETUP.md`, and `docs/README.md` is the documentation index. | [README](../README.md), [docs/README.md](README.md) | P3 | done |

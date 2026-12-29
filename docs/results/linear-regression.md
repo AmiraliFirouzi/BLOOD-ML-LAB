@@ -27,11 +27,12 @@ Each update step:
 
 $$ w \leftarrow w - \eta \frac{\partial L}{\partial w}, \qquad b \leftarrow b - \eta \frac{\partial L}{\partial b} $$
 
-Closed-form solution:
+Closed-form ordinary least squares can be written with centered sums (the form used by the implementation) or equivalently with raw normal-equation sums:
 
-$$ w = \frac{n \sum x_i y_i - \sum x_i \sum y_i}{n \sum x_i^2 - (\sum x_i)^2}, \qquad b = \bar{y} - w \bar{x} $$
+$$ w = \frac{\sum_i (x_i - \bar{x})(y_i - \bar{y})}{\sum_i (x_i - \bar{x})^2}
+= \frac{n \sum x_i y_i - \sum x_i \sum y_i}{n \sum x_i^2 - (\sum x_i)^2}, \qquad b = \bar{y} - w \bar{x}. $$
 
-If all `x` values are equal, the denominator is zero and the slope is not identifiable; the closed-form fitter rejects that case with `FitError.Degenerate`.
+The implementation uses the centered form with two-pass Kahan sums and detects exact constant `x` before subtracting the mean, so non-exact constants such as `0.1` do not produce a spurious slope. If all `x` values are equal, the slope is not identifiable and the closed-form fitter rejects that case with `FitError.Degenerate`.
 
 ## 3. Blood implementation
 
@@ -150,7 +151,7 @@ Figures 1–3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplo
 - Five runs without a separate warm-up; session-to-session variation is a few percent (up to about 36% across NumPy's individual runs here) and does not support precise ranking claims.
 - History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.
 - The integration test uses a deterministic noisy dataset, but none of this replaces evaluation on a real dataset.
-- The closed-form fitter uses the raw normal-equation sums `n*sum(x^2) - sum(x)^2`; with large-offset, nearly constant `x`, cancellation can lose precision even though `variance` and `correlation` use centered two-pass sums. A centered closed-form update is a possible follow-up; the timed benchmark uses gradient descent.
+- The timed benchmark measures gradient descent; the closed-form fitter is verified by unit and comprehensive tests. Centered two-pass Kahan sums handle large offsets (tested near `1e9`) and exact constant `x` is rejected (`Degenerate`), but extreme ill-conditioning in non-constant `x` is not systematically studied. `LinearRegression.mse` remains the documented unchecked fast path; use `mse_checked` when inputs may be non-finite.
 
 ## 10. Reproducibility
 

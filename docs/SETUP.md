@@ -151,7 +151,7 @@ blood run charts.main
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification, fetches the Blood packages pinned in `package.lock` (`blood pkg fetch`), runs `blood check`, the native and VM test suites, `blood lint`, and builds the benchmark binaries. The Linux job also runs every `compare.py`, the matplotlib plot scripts, `prepare_chart_data.py`, and `blood run charts.main`. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods; it runs the same checks and figure pipeline as Linux.
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification, fetches the Blood packages pinned in `package.lock` (`blood pkg fetch`), runs `blood check`, the native and VM test suites, `blood lint`, and builds the benchmark binaries. The Linux job also runs `scripts/test_harness.py`, `scripts/check_docs.py`, every `compare.py`, the matplotlib plot scripts, `prepare_chart_data.py`, and `blood run charts.main`. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods; it runs the same checks and figure pipeline as Linux.
 
 ## Health checklist
 
@@ -161,6 +161,7 @@ blood run charts.main
 - `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 143 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).
 - `blood lint` must report 0 findings.
 - `python scripts/test_harness.py` must print `harness self-test: ok` (checks non-finite token rejection and the finite/relative parity tolerance helper).
+- `python scripts/check_docs.py` must print `docs check: ok ...` (checks relative links, disallowed math macros, test-registry counts, version agreement, and obsolete-claim guards).
 - The nine Python plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, `plot_k_nearest_neighbors.py`, `plot_k_means.py`, `plot_decision_tree.py`, `plot_naive_bayes.py`, `plot_pca.py`, and `plot_mlp.py`) must write twenty-seven PNG files into `docs/results/figures/blood/`.
 - After `python scripts/prepare_chart_data.py`, `blood run charts.main` must write twenty-one more PNG files into `docs/results/figures/blood/` (four histories, three parity charts, four sweep charts, nine runtime distributions, one summary), for 48 PNGs in total.
 

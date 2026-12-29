@@ -54,6 +54,10 @@ Dated notes record environment details, Blood 0.0.26 behavior and pitfalls, impl
 - Generated benchmark binaries, `compare.py` JSON files, and chart input data live in the gitignored `results/tmp/` directory.
 - Every result report contains its own reproducibility block; the complete cross-benchmark pipeline is in [SETUP.md](SETUP.md#reproduce-all-benchmarks-and-figures).
 
+## Documentation checks
+
+Run `python scripts/check_docs.py` after editing docs. It checks relative links and image targets, disallowed `\operatorname` macros, test-registry summary counts and report counts, version agreement across `ml/package.blood`, `CITATION.cff`, and the top `CHANGELOG.md` entry, and guards against known obsolete claims. CI runs it on Linux and macOS.
+
 ## Reading order
 
 1. **New to the project:** [README.md](../README.md) → [PROJECT.md](PROJECT.md) → [ROADMAP.md](ROADMAP.md).

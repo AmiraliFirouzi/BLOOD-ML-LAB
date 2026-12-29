@@ -2,6 +2,18 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.12.2] - 2026-12-29
+
+### Fixed
+
+- `docs/results/linear-regression.md`: removed the stale limitation claiming the closed form uses raw normal-equation sums; it now documents the centered two-pass Kahan implementation, tested large-offset/constant behavior, and the checked `mse_checked` companion.
+- Removed stale cross-benchmark claims from other reports: Report 2 now uses the `2.8e-17` agreement figure, Report 3 points to the nine-benchmark summary, Report 5 includes MLP in the pure-Python ratio context, Report 7 documents exact constant-feature floor handling, and Report 8 states the deterministic rank-threshold behavior.
+- `docs/BACKLOG.md`: marked `DOC-03` done and linked the documentation index.
+
+### Added
+
+- `scripts/check_docs.py`: dependency-free documentation hygiene check for relative links/images, disallowed `\operatorname` macros, test-registry summary/row counts and README/report counts, version agreement across `ml/package.blood`/`CITATION.cff`/`CHANGELOG.md`, and guards against known obsolete claims. It runs in Linux and macOS CI and is listed in the setup health checklist and documentation guide.
+
 ## [0.12.1] - 2026-12-29
 
 ### Changed

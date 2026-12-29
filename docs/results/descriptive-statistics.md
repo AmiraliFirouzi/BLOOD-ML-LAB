@@ -146,7 +146,7 @@ Figures 1–3 are drawn by `scripts/plot_descriptive_stats.py` with matplotlib 3
 
 - **NumPy is at native speed here.** For large one-shot reductions, vectorized NumPy (median 74.8 ms) is the fastest implementation, C `-O3` follows at 79.9 ms (1.07x), and Blood is at 94.5 ms (1.26x NumPy; 1.18x C). In earlier sessions the same three were 74.4, 72.6, 84.5 ms and 62.8, 65.9, 76.2 ms. This is the opposite regime from Report 1: there the small per-epoch operations were dominated by Python overhead, here a single large pass lets NumPy's native kernels close the gap completely.
 - **Blood is about 18% behind C on this benchmark (26% behind NumPy).** The loops are Kahan dependency chains, so vectorization is limited and instruction scheduling and inlining matter more; the gap is small and varies by a few percentage points across sessions. It is not explained further here.
-- **Pure Python is 33x slower**, and the four implementations agree numerically to `2.2e-16` (table above).
+- **Pure Python is 33x slower**, and the four implementations agree numerically to `2.8e-17` (table above).
 - **Run-to-run dispersion is modest in this session** (Figure 4): Blood stayed within 2.1% of its median, NumPy within 5%, and pure Python within 8%, while C produced one high outlier at 106.3 ms (1.33x its median; box within 1%). With five runs, differences of a few percent between native implementations are noise.
 - **Together with Report 1**, the two benchmarks show why a single micro-benchmark cannot rank a language: the same language pair (Blood vs NumPy) spans a 12.5x slowdown (Report 1) and a 1.26x ratio (Report 2) depending on the workload.
 

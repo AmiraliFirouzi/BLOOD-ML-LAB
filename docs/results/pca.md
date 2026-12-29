@@ -188,7 +188,7 @@ Figures 1–3 are drawn by `scripts/plot_pca.py` with matplotlib 3.11.2; Figures
 ## 9. Limitations
 
 - Only dense covariance PCA with power iteration and Hotelling deflation is implemented; SVD-based PCA, QR/Jacobi eigensolvers, incremental/streaming PCA, probabilistic PCA/EM, kernel PCA, sparse PCA, whitening, and correlation-matrix scaling are not implemented.
-- Requesting more components than the numerical positive rank of the covariance can end in `Degenerate` or `NoConvergence` rather than returning arbitrary zero-eigenvalue directions; the covariance `d × d` matrix is stored densely, so very high-dimensional data are not addressed.
+- Requesting more components than the numerical positive rank of the covariance fails with `Degenerate` when the residual/eigenvalue is at or below `total_variance * tol` (or `NoConvergence` if `max_iter` is exhausted first) rather than returning arbitrary zero-eigenvalue directions; the covariance `d × d` matrix is stored densely, so very high-dimensional data are not addressed.
 - Power iteration converges slowly when the top two eigenvalues are close; `max_iter` and `tol` are fixed at 500 and `1e-12` for the benchmark, with no adaptive restart or acceleration.
 - The benchmark uses one synthetic 4D uniform-Hadamard dataset; no real high-dimensional dataset, missing values, or feature scaling is studied. One Windows machine, five runs without separate warm-up, and short native timings with visible dispersion (Figure 5).
 - Memory use, binary size, and cross-platform timings are not measured yet. Deferred work and known limitations across all steps are tracked in [`docs/BACKLOG.md`](../BACKLOG.md).

@@ -2,7 +2,7 @@
 /// No FFI, no capabilities, no dependencies beyond `std`.
 Package {
     name: "ml"
-    version: "0.12.1"
+    version: "0.12.2"
     caps: []
     test_caps: []
 }

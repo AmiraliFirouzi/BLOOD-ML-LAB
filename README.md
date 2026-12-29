@@ -56,7 +56,8 @@ The goal is not to replace NumPy or PyTorch. It is to measure, one algorithm at 
 | Tests | **143 registered tests**: 95 unit, 39 comprehensive, 9 integration. All pass natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings. |
 | Numerical parity | Every benchmark field agrees across Blood, C, Python, and NumPy within `1e-12` (largest observed spread `2.7e-15`, MLP). Histories, sweeps, and discrete predictions agree at every checked point. |
 | Parity harness | `python scripts/test_harness.py` verifies rejection of non-finite tokens and the relative/absolute tolerance gate; CI runs it with the full pipeline. |
-| Figures and registry | 48 figures: 27 matplotlib + 21 hemocharts. Registry names match `blood test ml tests/integration --list`; relative documentation links are checked. |
+| Figures and registry | 48 figures: 27 matplotlib + 21 hemocharts. Registry names match `blood test ml tests/integration --list`. |
+| Documentation checks | `python scripts/check_docs.py` validates relative links, disallowed math macros, test-registry counts, version agreement, and obsolete-claim guards. |
 | CI | Linux is blocking; Windows is experimental (`continue-on-error`); macOS runs weekly and manually. All jobs fetch `hemocharts` from `package.lock` and regenerate the figures. |
 
 See [docs/TESTS.md](docs/TESTS.md) for test IDs and [docs/README.md](docs/README.md) for every guide, report, and engineering note.

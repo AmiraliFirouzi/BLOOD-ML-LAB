@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.11, 2026-12-29
+Version 0.12, 2026-12-29
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -72,6 +72,7 @@ scripts/
   build-benchmarks.sh    same on Linux and macOS
   compare.py             runs each implementation N times, prints a Markdown table, checks numerical parity, saves JSON with raw samples
   test_harness.py        self-test for non-finite token rejection and the parity tolerance helper
+  check_docs.py          documentation hygiene: links, macros, test/version counts, obsolete-claim guards
   prepare_chart_data.py  collects histories and sweeps, validates parity, writes results/tmp/chart_data/ and chart_checks.json
   plot_style.py          shared Blood dark palette, title/axes styling, and timing bars for matplotlib
   plot_<name>.py         builds the matplotlib report figures from the same data and algorithm
@@ -166,7 +167,7 @@ An algorithm is done when all of the following exist:
 ## 9. Documentation standards
 
 - The public documentation is in English. Code, comments, commands, and outputs are English.
-- `docs/README.md` is the documentation index: it groups project guides, algorithm reports, engineering notes, and reading order. README.md gives the short project overview and points to that index.
+- `docs/README.md` is the documentation index: it groups project guides, algorithm reports, engineering notes, and reading order. README.md gives the short project overview and points to that index. Run `python scripts/check_docs.py` after documentation changes; CI runs it on Linux and macOS.
 - Every result report in `docs/results/` contains: problem, mathematics, code, tests, results table, figures, interpretation, limitations, and reproduction commands.
 - Deferred work and known limitations from every step are summarized in `docs/BACKLOG.md` and kept current; fixes or follow-up experiments should update the relevant entries.
 - Every important Blood version change or API break is recorded in `docs/notes/` with a date.
@@ -220,3 +221,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-29 | Step 9 complete: two-layer MLP (`ml/mlp.blood`) with 2 inputs, sigmoid hidden units, one sigmoid output, stable softplus cross-entropy, Kahan-compensated backpropagation gradients, deterministic hash initialization, and full-batch gradient descent; 15 new tests, four-language benchmark with parity over 22 fields plus 301-epoch history, Report 9, and MLP integrated into the hemocharts history/parity/runtime/summary pipeline. Version 0.11.0, 128 tests, 48 figures. |
 | 2026-12-29 | Independent evaluation remediation: exact-constant/degenerate checks for statistics, metrics, naive Bayes, and PCA; centered closed-form OLS and `mse_checked`; PCA rank-deficiency threshold, double Gram-Schmidt, and 57-iteration documentation; seed reduction modulo `2^32` in hash helpers; `log1p` logistic softplus and cancellation-safe naive Bayes log loss across languages; logit/log-score prediction convention; hardened non-finite/all-run parity harness with self-test; model validation; 15 new tests (143 total) and corrected reports/backlog. Version 0.12.0, 48 figures. |
 | 2026-12-29 | Documentation and structure cleanup: added `docs/README.md` documentation index, reorganized README key results into a compact setup+table+takeaways layout with grouped documentation and a short quick start, moved the full nine-benchmark reproduction pipeline to `docs/SETUP.md`, and simplified the repository layout section. Version 0.12.1. |
+| 2026-12-29 | Documentation hygiene follow-up: removed stale raw-normal-equation and outdated benchmark-count claims from reports, updated PCA/naive Bayes limitation wording, added `scripts/check_docs.py` (relative links, macros, registry/counts, versions, obsolete claims) and wired it into Linux/macOS CI. Version 0.12.2. |

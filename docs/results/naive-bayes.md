@@ -74,7 +74,7 @@ priv fn posterior_true(lt: f64, lf: f64) -> f64 {
 }
 ```
 
-Fitting computes each class's means with Kahan sums, then accumulates squared deviations around those means in a second Kahan pass and applies `max(raw_variance, variance_floor)`.
+Fitting computes each class's means with Kahan sums, then accumulates squared deviations around those means in a second Kahan pass. Exact all-equal class features set the raw variance to zero before clamping; otherwise the raw variance is `sum_sq / n_c` and the stored variance is `max(raw_variance, variance_floor)`.
 
 ## 4. Verification
 
