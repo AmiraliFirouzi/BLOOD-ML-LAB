@@ -40,7 +40,7 @@ If all `x` values are equal, the denominator is zero and the slope is not identi
 - Integration test: [`tests/integration/linear_regression_pipeline_tests.blood`](../../tests/integration/linear_regression_pipeline_tests.blood)
 - Blood benchmark: [`benchmarks/blood/linear_regression/main.blood`](../../benchmarks/blood/linear_regression/main.blood)
 
-The averaged gradient is a public function; `fit_gradient_descent` starts from `w = b = 0` and applies `w - lr?g.w`, `b - lr?g.b` once per epoch:
+The averaged gradient is a public function; `fit_gradient_descent` starts from `w = b = 0` and applies `w - lr·g.w`, `b - lr·g.b` once per epoch:
 
 ```blood
 pub fn linear_batch_gradient(m: LinearRegression, data: [Point]) -> LinearGradient fails { FitError } {
@@ -70,7 +70,7 @@ Eleven tests are registered for this algorithm in [`docs/TESTS.md`](../TESTS.md)
 - **Comprehensive (3 tests):** convergence of gradient descent to the closed form on clean and noisy data with tolerance `1e-6`; constant `x` is `Degenerate` for the closed form while gradient descent still predicts the mean of `y`.
 - **Integration (1 test):** full pipeline on 200 deterministic noisy points: 140/60 train/test split, fit with both methods on the training slice, agreement within `1e-6`, and evaluation on the test slice. Train `mse = 0.008978236324531342`, test `mse = 0.009142985041602781`; the generalization gap is about `0.000165`, below `0.001`.
 
-All 70 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
+All 84 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -119,7 +119,7 @@ Figure 3: median fit time across the four implementations (logarithmic horizonta
 
 ![Median fit time comparison](figures/blood/linear_regression_timing.png)
 
-Figure 4: mean-squared-error history of each implementation on a `log10` vertical axis, rendered in Blood with hemocharts from the benchmark `--history` mode (epochs 0?200, loss before each update and after the last). The four curves coincide. Hemocharts' logarithmic tick labels are unreliable below `1e-8`, so the vertical axis plots `log10(MSE)` on a linear scale.
+Figure 4: mean-squared-error history of each implementation on a `log10` vertical axis, rendered in Blood with hemocharts from the benchmark `--history` mode (epochs 0–200, loss before each update and after the last). The four curves coincide. Hemocharts' logarithmic tick labels are unreliable below `1e-8`, so the vertical axis plots `log10(MSE)` on a linear scale.
 
 ![Per-language MSE history](figures/blood/linear_regression_history.png)
 
@@ -131,7 +131,7 @@ Figure 6: run-to-run timing distribution for this benchmark. Each timed sample i
 
 ![Run-to-run timing distribution](figures/blood/runtime_linear_regression.png)
 
-Figures 1?3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplotlib 3.11.2; Figures 4?5 are rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart is in the [README](../../README.md).
+Figures 1–3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplotlib 3.11.2; Figures 4–5 are rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart is in the [README](../../README.md).
 
 ## 8. Discussion
 
@@ -150,6 +150,7 @@ Figures 1?3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplotl
 - Five runs without a separate warm-up; session-to-session variation is a few percent (up to about 36% across NumPy's individual runs here) and does not support precise ranking claims.
 - History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.
 - The integration test uses a deterministic noisy dataset, but none of this replaces evaluation on a real dataset.
+- The closed-form fitter uses the raw normal-equation sums `n*sum(x^2) - sum(x)^2`; with large-offset, nearly constant `x`, cancellation can lose precision even though `variance` and `correlation` use centered two-pass sums. A centered closed-form update is a possible follow-up; the timed benchmark uses gradient descent.
 
 ## 10. Reproducibility
 
@@ -163,7 +164,7 @@ blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py linear_regression --runs 5
 python scripts\plot_linear_regression.py
-# after compare.py has been run for all five benchmarks (see README quick start):
+# after compare.py has been run for all six benchmarks (see README quick start):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

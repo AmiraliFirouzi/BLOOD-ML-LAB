@@ -49,7 +49,7 @@ Statistics test file: `ml/stats_tests.blood`
 | DS-U5 | `empty and too-short inputs are refused` | unit | Empty input returns `StatsError.Empty` for all six statistics; `sample_variance` on one value returns `StatsError.TooFew`. |
 | DS-U6 | `mismatched lengths are refused` | unit | `covariance` and `correlation` return `StatsError.LengthMismatch` when input lengths differ. |
 | DS-U7 | `constant input has zero variance and undefined correlation` | unit | A constant sample has zero variance; `correlation` with a constant input (or two single values) returns `StatsError.ZeroVariance`. |
-| DS-U8 | `non-finite inputs or results are refused` | unit | Overflowing sums, squared deviations, `NaN` values and `INFINITY` produce `StatsError.NotFinite` instead of a value. |
+| DS-U8 | `non-finite inputs or results are refused` | unit | Overflowing sums, squared deviations, correlation variance sums and `NaN`/`INFINITY` values produce `StatsError.NotFinite` instead of a value. |
 | DS-U9 | `mse, mae and r2 match hand computation` | unit | On four points, `mse = 0.375`, `mae = 0.5`, `r2 = -0.2`. |
 | DS-U10 | `perfect predictions give zero error and r2 of one` | unit | Exact predictions give `mse = 0`, `mae = 0`, `r2 = 1`; a constant shift of +1 on five values gives `mse = 1`, `mae = 1`, `r2 = 0.5`. |
 | DS-U11 | `predicting the target mean gives r2 of zero` | unit | Predicting the target mean gives `mse = 1.25`, `mae = 1.0`, `r2 = 0.0`. |
@@ -57,7 +57,7 @@ Statistics test file: `ml/stats_tests.blood`
 | DS-U13 | `constant targets are refused by r2 but accepted by mse and mae` | unit | Constant targets still give `mse = mae = 0.6666666666666666`, while `r2` returns `MetricError.ConstantTarget`. |
 | DS-U14 | `non-finite metric inputs or results are refused` | unit | `NaN` inputs, overflowing squared errors and a non-finite `SS_tot` produce `MetricError.NotFinite`. |
 | DS-C1 | `large offsets do not destroy variance accuracy` | comprehensive | Values around `1e9` with unit spacing keep `variance = 1.25`, `sample_variance = 1.6666666666666667` and `std_dev = 1.118033988749895` (tolerance `1e-12`); constant offset data has zero variance and undefined correlation. |
-| DS-C2 | `correlation is invariant under positive affine transforms` | comprehensive | On an eight-point pair with `r = 0.9511897312113419`, `10y − 7` leaves `r` unchanged and `−2y + 1` negates it (tolerance `1e-12`). |
+| DS-C2 | `correlation is invariant under positive affine transforms` | comprehensive | On an eight-point pair with `r = 0.9511897312113419`, `10y − 7` leaves `r` unchanged and `−2y + 1` negates it; at scale `1e153` the correlations are `+1` and `−1` without cross-product overflow (tolerance `1e-12`). |
 | DS-C3 | `population and sample statistics satisfy their identities on a longer series` | comprehensive | On 100 symmetric values (`−12.375 … 12.375`): `mean = 0`, `variance = 52.078125`, `sample_variance = variance·100/99`, scaling by 2 quadruples variance, doubles covariance, and keeps correlation 1. |
 | DS-C4 | `mse and mae are symmetric and r2 is scale-free` | comprehensive | `mse` and `mae` are symmetric in their arguments; scaling targets and predictions by `3x − 5` leaves `r2` unchanged and multiplies `mse` by 9 (tolerance `1e-12`). |
 | DS-C5 | `r2 equals one minus mse over target variance` | comprehensive | On 200 deterministic points, `r2 = 1 − mse / variance(targets)` within `1e-12`, and `0.99 < r2 < 1.0`. |
@@ -150,7 +150,7 @@ Unit and comprehensive test file: `ml/decision_tree_tests.blood`
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | DT-U1 | `a hand-computed split chooses the midpoint threshold` | unit | On four separable points, feature 0 with midpoint threshold `3.0` gives 3 nodes, 2 leaves, depth 2, two pure leaves (2 samples each) and accuracy `1.0`. |
-| DT-U2 | `majority leaves break ties toward false and pure nodes stop early` | unit | A depth-1 2?2 node predicts `false`, a depth-1 3?1 node predicts `true`, and a pure 3-point node stops as a leaf with its sample count (`1` node, `1` leaf). |
+| DT-U2 | `majority leaves break ties toward false and pure nodes stop early` | unit | A depth-1 2–2 node predicts `false`, a depth-1 3–1 node predicts `true`, and a pure 3-point node stops as a leaf with its sample count (`1` node, `1` leaf). |
 | DT-U3 | `equal scores keep the lower feature and lower threshold` | unit | On the four-point XOR set a depth-2 tree picks root feature 0 threshold `0.5` with 3 nodes, 2 leaves, both leaves `false` and accuracy `0.5`; on `[0F,1T,2T,3F]` the tied best scores keep threshold `0.5` (accuracy `0.75`). |
 | DT-U4 | `min_samples_leaf and max_depth bound the fitted tree` | unit | With `min_samples_leaf = 2` the pure `0,1` vs `2,3,4` split at threshold `1.5` gives 3 nodes and accuracy `1.0`; `min_samples_leaf = 3` or `max_depth = 1` leaves a `true` root leaf with accuracy `0.6`. |
 | DT-U5 | `duplicate values stay together and adjacent floats split at the lower value` | unit | Repeated `0` and `1` values split only at `0.5` (both leaves `false`, accuracy `0.5`); adjacent floats `2.0` and `2.0000000000000004` split at threshold `2.0` and separate both samples with accuracy `1.0`. |

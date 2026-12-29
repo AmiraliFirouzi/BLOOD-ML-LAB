@@ -2,6 +2,15 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.8.1] - 2026-12-29
+
+### Fixed
+
+- `ml/stats.blood`: `correlation` now checks finite variance/covariance sums and evaluates the denominator as `sqrt(sxx) * sqrt(syy)` instead of `sqrt(sxx * syy)`, so finite large-scale inputs no longer overflow the product and return a wrong `0`; added regression assertions in `ml/stats_tests.blood`.
+- `docs/results/decision-tree.md`: replaced `\operatorname{Gini}` with `\mathrm{Gini}` so GitHub renders the math without the disallowed-macro error.
+- Corrected stale test counts (84 tests), benchmark counts (six), literal question-mark encoding glitches, and the k-means++ distance notation in reports; documented the empty-cluster monotonicity argument in Report 5 and the normal-equation cancellation caveat in Report 1.
+- Recorded the independent audit pass in `docs/PROJECT.md` and Report 2; `ml/package.blood` and `CITATION.cff` bumped to `0.8.1`.
+
 ## [0.8.0] - 2026-12-29
 
 ### Added

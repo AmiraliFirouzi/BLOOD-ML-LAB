@@ -10,13 +10,13 @@ The sixth algorithm is a classification tree. It partitions the feature space wi
 
 **Node impurity.** For a node `S` with `n` training samples, let `t` be the number of class-1 (true) samples and `f = n - t` the number of class-0 (false) samples. With `p = t/n`, the two-class Gini index (Hastie et al. 2009, Section 9.2.3 and equation (9.17), pp. 308–310) is
 
-$$ \operatorname{Gini}(S) = 1 - \left(p^2 + (1-p)^2\right) = 2p(1-p) = \frac{2tf}{n^2}. $$
+$$ \mathrm{Gini}(S) = 1 - \left(p^2 + (1-p)^2\right) = 2p(1-p) = \frac{2tf}{n^2}. $$
 
 It is zero for a pure node and maximal (`0.5`) when the two classes are equally frequent.
 
 **Split criterion.** A split sends a candidate node into two non-empty child sets `S_L` (`n_L` samples, `t_L` true, `f_L` false) and `S_R` (`n_R`, `t_R`, `f_R`). CART minimizes the sample-weighted child impurity:
 
-$$ \frac{n_L}{n}\operatorname{Gini}(S_L) + \frac{n_R}{n}\operatorname{Gini}(S_R)
+$$ \frac{n_L}{n}\mathrm{Gini}(S_L) + \frac{n_R}{n}\mathrm{Gini}(S_R)
 = \frac{2}{n}\left(\frac{t_L f_L}{n_L} + \frac{t_R f_R}{n_R}\right)
 = \frac{2}{n}\cdot\frac{t_L f_L n_R + t_R f_R n_L}{n_L n_R}. $$
 

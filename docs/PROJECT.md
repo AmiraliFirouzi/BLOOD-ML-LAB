@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.5, 2026-12-29
+Version 0.6, 2026-12-29
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -209,3 +209,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-28 | Visual refresh: shared Blood dark theme across all matplotlib and hemocharts figures (`scripts/plot_style.py`, `Theme.blood()` palette), new blood-red/black repository banner (`assets/banner-blood.jpg`), and removal of the HOL badge, Blood scan workflow, and HOL branches from the repository. |
 | 2026-12-29 | Dedicated Blood upgrade: installed Blood 0.0.26 (SHA-256 verified), moved the workspace pin to `0.0.26`, confirmed package lock unchanged, compiled and passed all 70 tests natively and on the VM, re-ran all five benchmarks/figures/reports on the new compiler, and updated CI/setup/docs. Version 0.7.0. |
 | 2026-12-29 | Step 6 complete: binary CART classification tree (`ml/decision_tree.blood`) with exact rational Gini split comparison, checked arithmetic, deterministic feature/threshold tie rules, and midpoint rounding fallback; 14 new tests, a four-language benchmark with exact parity over 8 fields and all 10 depth-sweep rows, Report 6, and decision tree integrated into the hemocharts sweep/runtime/summary pipeline. Version 0.8.0, 84 tests, 32 figures. |
+| 2026-12-29 | Independent audit across all six algorithms and reports: fixed correlation overflow at large finite scale (`ml/stats.blood` and test assertions), fixed GitHub math macro (`\mathrm{Gini}`), corrected stale counts/encoding glitches and k-means++ notation, and verified all tests, benchmarks, figures, and references. Version 0.8.1. |

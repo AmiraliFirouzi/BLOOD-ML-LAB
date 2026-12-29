@@ -11,7 +11,7 @@ pub struct Point { pub x: f64, pub y: f64 }
 @derive(Copy, Show)
 pub struct LinearRegression { pub w: f64, pub b: f64 }
 
-/// Gradient of the mean-squared-error loss with respect to `(w, b)`.
+/// Gradient of the half-mean-squared-error loss with respect to `(w, b)`.
 @derive(Copy, Show)
 pub struct LinearGradient { pub w: f64, pub b: f64 }
 

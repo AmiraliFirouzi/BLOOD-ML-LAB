@@ -103,6 +103,10 @@ test "non-finite inputs or results are refused" {
     assert stats_error(try covariance(with_nan, good)) == .Some(StatsError.NotFinite)
     assert stats_error(try correlation(good, with_nan)) == .Some(StatsError.NotFinite)
     assert stats_error(try correlation(good, with_inf)) == .Some(StatsError.NotFinite)
+    // Sum of squared deviations itself overflows for 1e154; refuse it explicitly.
+    let overflowing: Vec<f64> = [1e154, -1e154]
+    let unit_pair: Vec<f64> = [1.0, -1.0]
+    assert stats_error(try correlation(overflowing, unit_pair)) == .Some(StatsError.NotFinite)
 }
 
 @tag("comprehensive")
@@ -135,6 +139,11 @@ test "correlation is invariant under positive affine transforms" {
         lowered.push(-2.0 * y + 1.0)
     }
     assert near_stats(correlation(xs, lowered)?, -original, 1e-12)
+    // Variances are finite (~2e306) but their product overflows f64.
+    let large: Vec<f64> = [-1e153, 1e153]
+    assert near_stats(correlation(large, large)?, 1.0, 1e-12)
+    let opposite: Vec<f64> = [1e153, -1e153]
+    assert near_stats(correlation(large, opposite)?, -1.0, 1e-12)
 }
 
 @tag("comprehensive")

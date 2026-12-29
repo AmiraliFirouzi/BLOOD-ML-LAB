@@ -22,11 +22,11 @@ Distances are squared Euclidean, and an exact tie goes to the **lower centroid i
 
 $$ \mu_c = \frac{1}{|S_c|} \sum_{i \in S_c} x_i, \qquad S_c = \{ i : \text{label}(i) = c \}. $$
 
-Starting from any initial centroids, the assignment step cannot increase `J` and the update step cannot increase `J` (the mean minimizes the sum of squared distances within a fixed cluster), so `J` is non-increasing and the iteration reaches a fixed point in finitely many steps. The fixed point is a local minimum, not necessarily the global one; both the initialization and the convergence criterion matter.
+Starting from any initial centroids, the assignment step cannot increase `J` and the update step cannot increase `J` (the mean minimizes the sum of squared distances within a fixed cluster). The deterministic empty-cluster repair also preserves non-increase: the moved sample becomes a singleton cluster with zero cost, and recomputing the donor's mean cannot increase the cost of its remaining samples. Thus the recorded inertia is non-increasing; the algorithm stops when labels stop changing or at `max_iter`. The fixed point is a local minimum, not necessarily the global one; both initialization and the stopping rule matter.
 
 **Empty clusters.** If a cluster loses every sample during assignment, the split is repaired deterministically: processing clusters in ascending index order, an empty cluster takes the sample farthest from its current centroid among samples whose cluster still has more than one member (ties keep the lower sample index). Centroids are then recomputed from the repaired assignment.
 
-**k-means++ seeding.** The first centroid is a uniformly random sample. Each next centroid is chosen among the samples with probability proportional to `D(x)²`, where `D(x)` is the squared distance from `x` to the nearest centroid chosen so far:
+**k-means++ seeding.** The first centroid is a uniformly random sample. Each next centroid is chosen among the samples with probability proportional to `D(x)²`, where `D(x)` is the Euclidean distance from `x` to the nearest centroid chosen so far (so the probability is proportional to the squared distance):
 
 $$ P(x \text{ is chosen}) = \frac{D(x)^2}{\sum_j D(x_j)^2}. $$
 
@@ -83,7 +83,7 @@ Blood itself ships a more feature-rich package in `anomalyco/blood` (`pkg/kmeans
 
 ## 4. Verification
 
-This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The project now has **70 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The project now has **84 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (6):** hand-computed Lloyd run on four 2D points with supplied centroids; `k = 1` mean and total squared deviation; nearest-centroid tie to the lower index plus `assign_kmeans`; deterministic empty-cluster refill from the farthest sample; invalid inputs for `fit_kmeans` (`Empty`, `BadDims`, `BadK`, `BadOption`, `NotFinite`, `Overflow`); invalid inputs for `fit_kmeans_from` and `assign_kmeans` (`BadCentroids`, `BadK`, `BadOption`, `NotFinite`, `Empty`, `BadDims`).
 - **Comprehensive (5):**
@@ -94,7 +94,7 @@ This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The projec
   - *History:* on 90 overlapping points, `history.len() == iterations`, consecutive inertias never increase, and the last history value equals the final inertia.
 - **Integration (1):** on 240 deterministic points around `(0,0)`, `(3,0)`, `(0,3)` with spread 1.4, split 160 train / 80 holdout: `fit_kmeans(train, 2, 3, 50, 19)` returns 7 iterations, counts `[54,53,53]`, inertia `204.66586068287424`; holdout assignment reaches mean squared distance `1.4711493246427956` against `5.821935187448171` for the single-centroid baseline, and all 80 holdout points map to their generator cluster.
 
-All 70 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 84 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -169,9 +169,9 @@ Figures 1–3 are drawn by `scripts/plot_k_means.py` with matplotlib 3.11.2; Fig
 
 ## 8. Discussion
 
-- **C is fastest (5.27 ms); Blood is 2.13x slower (11.20 ms).** This is the largest Blood/C gap among the five reports (the others are 1.02x-1.18x between Blood and C, and the k-NN C baseline is slower than Blood because of `qsort`). The k-means inner loop is a tight double loop over `Vec` slices with bounds-checked indexing and a helper call per centroid; `clang -O3` sees raw pointers and can keep values in registers. The gap is an implementation observation on this workload, not a language-wide claim; checking hoisted bounds checks or slice iteration in the inner loop is a natural follow-up experiment.
+- **C is fastest (5.27 ms); Blood is 2.13x slower (11.20 ms).** This is the largest Blood/C gap among the six reports (the others are 1.00x-1.18x between Blood and C, and the k-NN C baseline is slower than Blood because of `qsort`). The k-means inner loop is a tight double loop over `Vec` slices with bounds-checked indexing and a helper call per centroid; `clang -O3` sees raw pointers and can keep values in registers. The gap is an implementation observation on this workload, not a language-wide claim; checking hoisted bounds checks or slice iteration in the inner loop is a natural follow-up experiment.
 - **NumPy is 49.9x slower than C and 23.5x slower than Blood (263.0 ms).** Unlike k-NN, where `argsort` kept the whole loop inside NumPy's C code, k-means++ weighted selection and the inertia sum are sequential Python loops in this baseline to match the scalar addition order bit-for-bit. An earlier fully vectorized `.sum()` version was identical in every output except a `5.8e-11` inertia rounding difference (relative `4.6e-16`), which would still pass a relative test but not the project's absolute `1e-12` gate on inertia `≈ 1.3e5`. The vectorized path also allocates `n × k × d` distance arrays on every iteration. NumPy's result here is therefore a statement about the exact-parity implementation, not about NumPy's ceiling.
-- **Pure Python is 481x slower than C (2531.5 ms).** The `36 × 12,000 × 6` distance evaluations run in the interpreter; this is the largest pure-Python/C ratio of the five benchmarks (81x for linear regression, 33x for statistics, 32x for logistic regression, 7x for k-NN), as expected for nested scalar loops.
+- **Pure Python is 481x slower than C (2531.5 ms).** The `36 × 12,000 × 6` distance evaluations run in the interpreter; this is the largest pure-Python/C ratio of the six benchmarks (81x for linear regression, 33x for statistics, 32x for logistic regression, 7x for k-NN, and 9x for the decision tree), as expected for nested scalar loops.
 - **Numerical parity is exact at every step.** All 14 benchmark outputs and all 36 history values agree to the last bit across the four languages. This required matching Blood's SplitMix64 stream (including the rejection rule in `below(n)`), the k-means++ scan order, tie handling, empty-cluster recovery, and summation order; the effort paid off in deterministic parity rather than tolerance-only agreement.
 - **Determinism and convergence.** The same seed reproduces the same clustering; the objective is non-increasing over the 36 iterations (checked by a test and visible in Figure 2); the final inertia matches the analytic expectation for the generating uniform squares to `0.24%`.
 
@@ -196,7 +196,7 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py k_means --runs 5
 python scripts\plot_k_means.py
-# after compare.py has been run for all five benchmarks (see README quick start):
+# after compare.py has been run for all six benchmarks (see README quick start):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

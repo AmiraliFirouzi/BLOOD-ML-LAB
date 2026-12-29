@@ -131,8 +131,15 @@ pub fn correlation(xs: [f64], ys: [f64]) -> f64 fails { StatsError } {
         cyy = (t_yy - syy) - term_yy
         syy = t_yy
     }
+    if !std.f64.is_finite(sxy) || !std.f64.is_finite(sxx) || !std.f64.is_finite(syy) {
+        fail .NotFinite
+    }
     if sxx == 0.0 || syy == 0.0 { fail .ZeroVariance }
-    let r = sxy / std.f64.sqrt(sxx * syy)
+    // Multiply the square roots rather than the sums so finite variances do not overflow.
+    let denom = std.f64.sqrt(sxx) * std.f64.sqrt(syy)
+    if denom == 0.0 { fail .ZeroVariance }
+    if !std.f64.is_finite(denom) { fail .NotFinite }
+    let r = sxy / denom
     if !std.f64.is_finite(r) { fail .NotFinite }
     r
 }
