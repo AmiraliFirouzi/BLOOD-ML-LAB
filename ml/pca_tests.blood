@@ -1,0 +1,410 @@
+/// Tests for `ml/pca.blood`: hand-computed eigensystems, correlated directions, projection
+/// and reconstruction identities, explicit error variants, deterministic signs, a 4D
+/// reference spectrum, order invariance, and a train/holdout pipeline.
+namespace ml
+
+fn pca_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+/// True when `fit_pca(data, dims, components, max_iter, tol)` fails with `want`.
+fn pca_fit_fails(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64, want: PcaError) -> bool {
+    try {
+        let _ = fit_pca(data, dims, components, max_iter, tol)?
+        false
+    } catch {
+        PcaError.Empty => want == PcaError.Empty,
+        PcaError.TooFew => want == PcaError.TooFew,
+        PcaError.BadDims => want == PcaError.BadDims,
+        PcaError.BadOption => want == PcaError.BadOption,
+        PcaError.NotFinite => want == PcaError.NotFinite,
+        PcaError.Degenerate => want == PcaError.Degenerate,
+        PcaError.NoConvergence => want == PcaError.NoConvergence,
+        PcaError.Overflow => want == PcaError.Overflow,
+    }
+}
+
+/// Result of a projection call as an optional failure.
+fn pca_project_error(r: Result<Vec<f64>, PcaError>) -> Option<PcaError> {
+    match r {
+        .Ok(_) => .None,
+        .Err(e) => .Some(e),
+    }
+}
+
+/// Deterministic 4D synthetic data: four uniform [-1, 1] streams scaled by
+/// [3, 2, 1, 0.5], mixed with the 4x4 Hadamard matrix (half). Population covariance is
+/// (1/3) * Q * diag(9, 4, 1, 0.25) * Q^T, with eigenvalues 3, 4/3, 1/3, 1/12 and
+/// eigenvectors equal to the columns of Q/2.
+fn pca_test_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+fn pca_dataset(start: u64, n: u64) -> Vec<f64> {
+    let data = Vec.with_capacity<f64>(n * 4)
+    for k in 0..n {
+        let i = start + k
+        let z0 = 2.0 * (pca_test_hash32(i + 17).to_f64() / 4294967296.0) - 1.0
+        let z1 = 2.0 * (pca_test_hash32(i + 100020).to_f64() / 4294967296.0) - 1.0
+        let z2 = 2.0 * (pca_test_hash32(i + 200023).to_f64() / 4294967296.0) - 1.0
+        let z3 = 2.0 * (pca_test_hash32(i + 300026).to_f64() / 4294967296.0) - 1.0
+        let w0 = 3.0 * z0
+        let w1 = 2.0 * z1
+        let w2 = z2
+        let w3 = 0.5 * z3
+        data.push(0.5 * (w0 + w1 + w2 + w3))
+        data.push(0.5 * (w0 - w1 + w2 - w3))
+        data.push(0.5 * (w0 + w1 - w2 - w3))
+        data.push(0.5 * (w0 - w1 - w2 + w3))
+    }
+    data
+}
+
+@tag("unit")
+test "fit recovers diagonal covariance eigensystem and project scores" {
+    let data: Vec<f64> = [1.0, 0.0, -1.0, 0.0, 0.0, 2.0, 0.0, -2.0]
+    let m = fit_pca(data, 2, 2, 200, 1e-12)?
+    assert m.dims == 2 && m.components == 2
+    assert pca_approx(m.mean[0], 0.0, 0.0) && pca_approx(m.mean[1], 0.0, 0.0)
+    assert pca_approx(m.covariance[0], 0.5, 1e-12)
+    assert pca_approx(m.covariance[1], 0.0, 1e-12)
+    assert pca_approx(m.covariance[2], 0.0, 1e-12)
+    assert pca_approx(m.covariance[3], 2.0, 1e-12)
+    assert pca_approx(m.total_variance, 2.5, 1e-12)
+    assert pca_approx(m.eigenvalues[0], 2.0, 1e-12)
+    assert pca_approx(m.eigenvalues[1], 0.5, 1e-12)
+    assert pca_approx(m.eigenvectors[0], 0.0, 1e-12)
+    assert pca_approx(m.eigenvectors[1], 1.0, 1e-12)
+    assert pca_approx(m.eigenvectors[2], 1.0, 1e-12)
+    assert pca_approx(m.eigenvectors[3], 0.0, 1e-12)
+    assert pca_approx(m.explained_variance_ratio[0], 0.8, 1e-12)
+    assert pca_approx(m.explained_variance_ratio[1], 0.2, 1e-12)
+    assert m.iterations > 0
+    let scores = m.project([2.0, 3.0])?
+    assert scores.len() == 2
+    assert pca_approx(scores[0], 3.0, 1e-12)
+    assert pca_approx(scores[1], 2.0, 1e-12)
+}
+
+@tag("unit")
+test "PCA finds the dominant direction of collinear data" {
+    let data: Vec<f64> = [
+        1.0, 1.0, 2.0, 2.0, -1.0, -1.0, -2.0, -2.0, 0.0, 0.0,
+    ]
+    let m = fit_pca(data, 2, 1, 500, 1e-12)?
+    let inv_sqrt2 = 1.0 / std.f64.sqrt(2.0)
+    assert pca_approx(m.total_variance, 4.0, 1e-12)
+    assert pca_approx(m.eigenvalues[0], 4.0, 1e-12)
+    assert pca_approx(m.eigenvectors[0], inv_sqrt2, 1e-12)
+    assert pca_approx(m.eigenvectors[1], inv_sqrt2, 1e-12)
+    assert pca_approx(m.explained_variance_ratio[0], 1.0, 1e-12)
+    let scores = m.project([2.0, 2.0])?
+    assert pca_approx(scores[0], 2.0 * std.f64.sqrt(2.0), 1e-12)
+}
+
+@tag("unit")
+test "three-dimensional diagonal dataset returns ordered spectrum and ratios summing to one" {
+    let data: Vec<f64> = [
+        3.0, 0.0, 0.0, -3.0, 0.0, 0.0,
+        0.0, 2.0, 0.0, 0.0, -2.0, 0.0,
+        0.0, 0.0, 1.0, 0.0, 0.0, -1.0,
+    ]
+    let m = fit_pca(data, 3, 3, 500, 1e-12)?
+    assert m.dims == 3 && m.components == 3
+    assert pca_approx(m.total_variance, 14.0 / 3.0, 1e-12)
+    assert pca_approx(m.eigenvalues[0], 3.0, 1e-12)
+    assert pca_approx(m.eigenvalues[1], 4.0 / 3.0, 1e-12)
+    assert pca_approx(m.eigenvalues[2], 1.0 / 3.0, 1e-12)
+    assert pca_approx(m.explained_variance_ratio[0], 9.0 / 14.0, 1e-12)
+    assert pca_approx(m.explained_variance_ratio[1], 4.0 / 14.0, 1e-12)
+    assert pca_approx(m.explained_variance_ratio[2], 1.0 / 14.0, 1e-12)
+    let sum = m.explained_variance_ratio[0] + m.explained_variance_ratio[1] + m.explained_variance_ratio[2]
+    assert pca_approx(sum, 1.0, 1e-12)
+    // The three raw eigenvectors are the coordinate axes (orthonormal, canonical signs).
+    assert pca_approx(m.eigenvectors[0], 1.0, 1e-12)
+    assert pca_approx(m.eigenvectors[3], 0.0, 1e-12)
+    assert pca_approx(m.eigenvectors[4], 1.0, 1e-12)
+    assert pca_approx(m.eigenvectors[8], 1.0, 1e-12)
+}
+
+@tag("unit")
+test "projection scores have eigenvalue variances and reconstruction error equals discarded variance" {
+    let data: Vec<f64> = [2.0, 1.0, 2.0, -1.0, -2.0, 1.0, -2.0, -1.0]
+    let m1 = fit_pca(data, 2, 1, 200, 1e-12)?
+    assert pca_approx(m1.eigenvalues[0], 4.0, 1e-12)
+    assert pca_approx(m1.total_variance, 5.0, 1e-12)
+    let scores = m1.project(data)?
+    assert scores.len() == 4
+    assert pca_approx(scores[0], 2.0, 1e-12)
+    assert pca_approx(scores[1], 2.0, 1e-12)
+    assert pca_approx(scores[2], -2.0, 1e-12)
+    assert pca_approx(scores[3], -2.0, 1e-12)
+    // Reconstruct each point with the first component and compare the error to
+    // total_variance - eigenvalue = 5 - 4 = 1.
+    let error: f64 = 0.0
+    for i in 0..4 {
+        let s = scores[i]
+        for j in 0..2 {
+            let rec = m1.mean[j] + s * m1.eigenvectors[j]
+            let x = data[i * 2 + j]
+            let d = x - rec
+            error += d * d
+        }
+    }
+    let mse = error / 4.0
+    assert pca_approx(mse, 1.0, 1e-12)
+    assert pca_approx(mse, m1.total_variance - m1.eigenvalues[0], 1e-12)
+
+    let m2 = fit_pca(data, 2, 2, 200, 1e-12)?
+    let scores2 = m2.project(data)?
+    assert scores2.len() == 8
+    let mean0 = (scores2[0] + scores2[2] + scores2[4] + scores2[6]) / 4.0
+    let mean1 = (scores2[1] + scores2[3] + scores2[5] + scores2[7]) / 4.0
+    assert pca_approx(mean0, 0.0, 1e-12) && pca_approx(mean1, 0.0, 1e-12)
+    let var0 = (scores2[0] * scores2[0] + scores2[2] * scores2[2]
+        + scores2[4] * scores2[4] + scores2[6] * scores2[6]) / 4.0
+    let var1 = (scores2[1] * scores2[1] + scores2[3] * scores2[3]
+        + scores2[5] * scores2[5] + scores2[7] * scores2[7]) / 4.0
+    assert pca_approx(var0, m2.eigenvalues[0], 1e-12)
+    assert pca_approx(var1, m2.eigenvalues[1], 1e-12)
+}
+
+@tag("unit")
+test "fit refuses empty, malformed, too-small and bad-option inputs" {
+    let empty: Vec<f64> = []
+    let one_row: Vec<f64> = [1.0, 2.0]
+    let two_rows: Vec<f64> = [1.0, 2.0, 3.0, 4.0]
+    let bad_len: Vec<f64> = [1.0, 2.0, 3.0]
+    assert pca_fit_fails(empty, 2, 1, 10, 1e-9, PcaError.Empty)
+    assert pca_fit_fails(two_rows, 0, 1, 10, 1e-9, PcaError.BadDims)
+    assert pca_fit_fails(bad_len, 2, 1, 10, 1e-9, PcaError.BadDims)
+    assert pca_fit_fails(one_row, 2, 1, 10, 1e-9, PcaError.TooFew)
+    assert pca_fit_fails(two_rows, 2, 0, 10, 1e-9, PcaError.BadOption)
+    assert pca_fit_fails(two_rows, 2, 3, 10, 1e-9, PcaError.BadOption)
+    assert pca_fit_fails(two_rows, 2, 1, 0, 1e-9, PcaError.BadOption)
+    assert pca_fit_fails(two_rows, 2, 1, 10, 0.0, PcaError.BadOption)
+    assert pca_fit_fails(two_rows, 2, 1, 10, -1e-9, PcaError.BadOption)
+    assert pca_fit_fails(two_rows, 2, 1, 10, std.f64.NAN, PcaError.BadOption)
+    assert pca_fit_fails(two_rows, 2, 1, 10, std.f64.INFINITY, PcaError.BadOption)
+}
+
+@tag("unit")
+test "fit refuses non-finite data and reports degenerate or overflowing covariance" {
+    let nan_data: Vec<f64> = [0.0, 1.0, std.f64.NAN, 2.0, 3.0, 4.0, 5.0, 6.0]
+    let inf_data: Vec<f64> = [0.0, 1.0, 2.0, std.f64.INFINITY, 3.0, 4.0, 5.0, 6.0]
+    assert pca_fit_fails(nan_data, 2, 1, 100, 1e-9, PcaError.NotFinite)
+    assert pca_fit_fails(inf_data, 2, 1, 100, 1e-9, PcaError.NotFinite)
+    let constant: Vec<f64> = [1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0]
+    assert pca_fit_fails(constant, 2, 1, 100, 1e-9, PcaError.Degenerate)
+    let huge: Vec<f64> = [1e308, 0.0, 1e308, 0.0, 1e308, 0.0, 1e308, 0.0]
+    assert pca_fit_fails(huge, 2, 1, 100, 1e-9, PcaError.Overflow)
+}
+
+@tag("unit")
+test "non-convergence is reported when max_iter is too small" {
+    let data: Vec<f64> = [2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0]
+    assert pca_fit_fails(data, 2, 1, 1, 1e-12, PcaError.NoConvergence)
+}
+
+@tag("unit")
+test "project refuses empty, malformed and non-finite data and reports overflow" {
+    let data: Vec<f64> = [2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0]
+    let m = fit_pca(data, 2, 1, 200, 1e-12)?
+    let empty: Vec<f64> = []
+    let malformed: Vec<f64> = [1.0, 2.0, 3.0]
+    let nan_data: Vec<f64> = [1.0, std.f64.NAN, 2.0, 0.0]
+    assert pca_project_error(try m.project(empty)) == .Some(PcaError.Empty)
+    assert pca_project_error(try m.project(malformed)) == .Some(PcaError.BadDims)
+    assert pca_project_error(try m.project(nan_data)) == .Some(PcaError.NotFinite)
+
+    let big_data = pca_dataset(0, 20)
+    let big = fit_pca(big_data, 4, 1, 500, 1e-12)?
+    let huge: Vec<f64> = [1e308, 1e308, 1e308, 1e308]
+    assert pca_project_error(try big.project(huge)) == .Some(PcaError.Overflow)
+}
+
+@tag("unit")
+test "sign convention and repeated fits are deterministic" {
+    let data: Vec<f64> = [1.0, -1.0, 2.0, -2.0, -1.0, 1.0, -2.0, 2.0, 0.0, 0.0]
+    let a = fit_pca(data, 2, 1, 500, 1e-12)?
+    let b = fit_pca(data, 2, 1, 500, 1e-12)?
+    let inv_sqrt2 = 1.0 / std.f64.sqrt(2.0)
+    assert pca_approx(a.eigenvalues[0], 4.0, 1e-12)
+    assert pca_approx(a.eigenvectors[0], inv_sqrt2, 1e-12)
+    assert pca_approx(a.eigenvectors[1], -inv_sqrt2, 1e-12)
+    assert a.iterations == b.iterations
+    assert a.eigenvalues[0] == b.eigenvalues[0]
+    assert a.eigenvectors[0] == b.eigenvectors[0]
+    assert a.eigenvectors[1] == b.eigenvectors[1]
+    assert a.covariance[0] == b.covariance[0]
+}
+
+@tag("unit")
+test "all-components projection reconstructs a full-rank dataset" {
+    let data: Vec<f64> = [
+        1.0, 0.0, 0.0, 2.0, -1.0, 0.0, 0.0, -2.0, 2.0, 1.0, -2.0, -1.0,
+    ]
+    let m = fit_pca(data, 2, 2, 500, 1e-12)?
+    assert m.components == 2 && m.eigenvalues.len() == 2
+    let scores = m.project(data)?
+    assert scores.len() == 12
+    let err: f64 = 0.0
+    for i in 0..6 {
+        for j in 0..2 {
+            let rec = m.mean[j]
+            for c in 0..2 {
+                rec += scores[i * 2 + c] * m.eigenvectors[c * 2 + j]
+            }
+            let d = data[i * 2 + j] - rec
+            err += d * d
+        }
+    }
+    assert pca_approx(err, 0.0, 1e-20)
+    // Scores have zero mean and diagonal covariance equal to the eigenvalues.
+    let s0: f64 = 0.0
+    let s1: f64 = 0.0
+    for i in 0..6 {
+        s0 += scores[i * 2]
+        s1 += scores[i * 2 + 1]
+    }
+    assert pca_approx(s0 / 6.0, 0.0, 1e-12)
+    assert pca_approx(s1 / 6.0, 0.0, 1e-12)
+    let cov01: f64 = 0.0
+    let var0: f64 = 0.0
+    let var1: f64 = 0.0
+    for i in 0..6 {
+        var0 += scores[i * 2] * scores[i * 2]
+        var1 += scores[i * 2 + 1] * scores[i * 2 + 1]
+        cov01 += scores[i * 2] * scores[i * 2 + 1]
+    }
+    assert pca_approx(var0 / 6.0, m.eigenvalues[0], 1e-10)
+    assert pca_approx(var1 / 6.0, m.eigenvalues[1], 1e-10)
+    assert pca_approx(cov01 / 6.0, 0.0, 1e-10)
+}
+
+@tag("comprehensive")
+test "reference 4D dataset matches eigenvalues, eigenvectors and ratios" {
+    let data = pca_dataset(0, 400)
+    let m = fit_pca(data, 4, 2, 500, 1e-12)?
+    assert m.iterations == 57
+    assert pca_approx(m.total_variance, 4.929341271572937, 1e-12)
+    let expected_mean: Vec<f64> = [
+        -0.028630425193114206, -0.007224479799624532,
+        -0.034484408447751774, -0.01926804051036015,
+    ]
+    for j in 0..4 { assert pca_approx(m.mean[j], expected_mean[j], 1e-12) }
+    assert pca_approx(m.eigenvalues[0], 3.110035809862228, 1e-12)
+    assert pca_approx(m.eigenvalues[1], 1.4156564273035683, 1e-12)
+    assert pca_approx(m.explained_variance_ratio[0], 0.6309232082991537, 1e-12)
+    assert pca_approx(m.explained_variance_ratio[1], 0.28718977837211845, 1e-12)
+    assert pca_approx(m.eigenvectors[0], 0.5075189258963873, 1e-12)
+    assert pca_approx(m.eigenvectors[1], 0.49887981382990654, 1e-12)
+    assert pca_approx(m.eigenvectors[2], 0.4927858608284536, 1e-12)
+    assert pca_approx(m.eigenvectors[3], 0.5007050694546391, 1e-12)
+    assert pca_approx(m.eigenvectors[4], -0.5062870840942283, 1e-12)
+    assert pca_approx(m.eigenvectors[5], 0.49138481224048863, 1e-12)
+    assert pca_approx(m.eigenvectors[6], -0.4931519957932261, 1e-12)
+    assert pca_approx(m.eigenvectors[7], 0.5089356185451177, 1e-12)
+    // Unit norm and orthogonality of the two eigenvectors.
+    let n0: f64 = 0.0
+    let n1: f64 = 0.0
+    let dot: f64 = 0.0
+    for j in 0..4 {
+        n0 += m.eigenvectors[j] * m.eigenvectors[j]
+        n1 += m.eigenvectors[4 + j] * m.eigenvectors[4 + j]
+        dot += m.eigenvectors[j] * m.eigenvectors[4 + j]
+    }
+    assert pca_approx(n0, 1.0, 1e-12)
+    assert pca_approx(n1, 1.0, 1e-12)
+    assert pca_approx(dot, 0.0, 1e-12)
+}
+
+@tag("comprehensive")
+test "component sweep is nested, ordered and reaches full variance" {
+    let data = pca_dataset(0, 400)
+    let full = fit_pca(data, 4, 4, 500, 1e-12)?
+    let cumulative_prev = 0.0
+    let total_sum: f64 = 0.0
+    for c in 0..4 {
+        assert full.eigenvalues[c] > 0.0
+        total_sum += full.explained_variance_ratio[c]
+        assert total_sum > cumulative_prev
+        cumulative_prev = total_sum
+    }
+    assert pca_approx(total_sum, 1.0, 1e-12)
+    assert full.eigenvalues[0] > full.eigenvalues[1]
+    assert full.eigenvalues[1] > full.eigenvalues[2]
+    assert full.eigenvalues[2] > full.eigenvalues[3]
+    for k in 1..5 {
+        let m = fit_pca(data, 4, k, 500, 1e-12)?
+        assert m.components == k
+        for c in 0..k {
+            assert pca_approx(m.eigenvalues[c], full.eigenvalues[c], 1e-12)
+            assert pca_approx(m.explained_variance_ratio[c], full.explained_variance_ratio[c], 1e-12)
+        }
+    }
+}
+
+@tag("comprehensive")
+test "row order does not change the fitted PCA model or projections" {
+    let data = pca_dataset(0, 200)
+    let reversed = Vec.with_capacity<f64>(200 * 4)
+    for i in 0..200 {
+        let src = (199 - i) * 4
+        for j in 0..4 {
+            reversed.push(data[src + j])
+        }
+    }
+    let a = fit_pca(data, 4, 2, 500, 1e-12)?
+    let b = fit_pca(reversed, 4, 2, 500, 1e-12)?
+    for j in 0..4 {
+        assert pca_approx(a.mean[j], b.mean[j], 1e-12)
+        for k in 0..4 {
+            assert pca_approx(a.covariance[j * 4 + k], b.covariance[j * 4 + k], 1e-12)
+        }
+    }
+    for c in 0..2 {
+        assert pca_approx(a.eigenvalues[c], b.eigenvalues[c], 1e-10)
+        assert pca_approx(a.explained_variance_ratio[c], b.explained_variance_ratio[c], 1e-10)
+        for j in 0..4 {
+            assert pca_approx(a.eigenvectors[c * 4 + j], b.eigenvectors[c * 4 + j], 1e-10)
+        }
+    }
+    let holdout = pca_dataset(400, 100)
+    let sa = a.project(holdout)?
+    let sb = b.project(holdout)?
+    assert sa.len() == 200 && sb.len() == 200
+    for i in 0..200 {
+        assert pca_approx(sa[i], sb[i], 1e-10)
+    }
+}
+
+@tag("comprehensive")
+test "reconstruction error matches discarded variance for one to three components" {
+    let data = pca_dataset(0, 400)
+    let prev_error = 1e9
+    for k in 1..4 {
+        let m = fit_pca(data, 4, k, 500, 1e-12)?
+        let scores = m.project(data)?
+        let error: f64 = 0.0
+        for i in 0..400 {
+            for j in 0..4 {
+                let rec = m.mean[j]
+                for c in 0..k {
+                    rec += scores[i * k + c] * m.eigenvectors[c * 4 + j]
+                }
+                let d = data[i * 4 + j] - rec
+                error += d * d
+            }
+        }
+        let mse = error / 400.0
+        let captured = 0.0
+        for c in 0..k { captured += m.eigenvalues[c] }
+        assert pca_approx(mse, m.total_variance - captured, 1e-10)
+        assert mse < prev_error
+        prev_error = mse
+    }
+}

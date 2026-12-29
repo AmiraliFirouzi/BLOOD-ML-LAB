@@ -4,9 +4,9 @@ Runs the four implementations of linear regression and logistic regression in `-
 mode (loss at epochs 0..E, before each update and after the last one), k-means in `--history`
 mode (inertia at iterations 1..T), the four k-NN implementations in `--sweep` mode (odd k from
 1 to 29), the four decision tree implementations in `--sweep` mode (max_depth 1..10), the
-four Gaussian naive Bayes implementations in `--sweep` mode (ten variance floors), and
-reads the JSON files written by `scripts/compare.py` (which must have been run for all
-seven benchmarks first).
+four Gaussian naive Bayes implementations in `--sweep` mode (ten variance floors), the
+four PCA implementations in `--sweep` mode (components 1..4), and reads the JSON files
+written by `scripts/compare.py` (which must have been run for all eight benchmarks first).
 
 Checks numerical parity at every epoch/k and writes:
 
@@ -18,9 +18,10 @@ Checks numerical parity at every epoch/k and writes:
                                                     `depth,test_accuracy` per line
   results/tmp/chart_data/naive_bayes_sweep_<lang>.txt
                                                     `floor,test_log_loss` per line
+  results/tmp/chart_data/pca_sweep_<lang>.txt      `components,cumulative_explained_variance` per line
   results/tmp/chart_data/runtime_<name>.txt         `label,min,q1,median,q3,max[,outliers]`
                                                     for timed samples divided by the median
-  results/tmp/chart_data/summary_<lang>.txt         seven slowdowns (linear, stats, logistic, k-NN, k-means, tree, Bayes)
+  results/tmp/chart_data/summary_<lang>.txt         eight slowdowns (linear, stats, logistic, k-NN, k-means, tree, Bayes, PCA)
   results/tmp/chart_checks.json                     summary of every check
 
 Language order in every file and chart: blood, c, numpy, python. Short labels: Blood, C,
@@ -35,6 +36,7 @@ Usage:
     python scripts/compare.py k_means --runs 5
     python scripts/compare.py decision_tree --runs 5
     python scripts/compare.py naive_bayes --runs 5
+    python scripts/compare.py pca --runs 5
     python scripts/prepare_chart_data.py
     blood run charts.main
 """
@@ -54,7 +56,7 @@ EXE = ".exe" if os.name == "nt" else ""
 
 LANGS = ["blood", "c", "numpy", "python"]
 SHORT = {"blood": "Blood", "c": "C", "numpy": "NumPy", "python": "Python"}
-BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree", "naive_bayes"]
+BENCHMARKS = ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree", "naive_bayes", "pca"]
 HISTORY = {
     "linear_regression": {"epochs": 200, "compare_field": "mse", "scale": 1e12},
     "logistic_regression": {"epochs": 100, "compare_field": "log_loss", "scale": 1e16},
@@ -427,6 +429,36 @@ def collect_naive_bayes_sweep():
     }
 
 
+def collect_pca_sweep():
+    name = "pca"
+    rows = {}
+    for lang in LANGS:
+        parsed = []
+        for row in run_lines(commands(name)[lang], "--sweep"):
+            parts = row.split(",")
+            if len(parts) != 2:
+                raise SystemExit(f"{name}/{lang}: bad sweep row {row!r}")
+            parsed.append((int(parts[0]), float(parts[1])))
+        expected_components = [1, 2, 3, 4]
+        if [p[0] for p in parsed] != expected_components:
+            raise SystemExit(f"{name}/{lang}: expected components {expected_components}, got {[p[0] for p in parsed]}")
+        rows[lang] = parsed
+    max_spread = 0.0
+    for i in range(len(rows["blood"])):
+        vals = [rows[lang][i][1] for lang in LANGS]
+        spread = max(vals) - min(vals)
+        if spread > 1e-12:
+            raise SystemExit(f"{name}: cumulative ratio spread at components {i + 1}: {spread:.3g}")
+        max_spread = max(max_spread, spread)
+    for lang in LANGS:
+        lines = "\n".join(f"{k},{val!r}" for k, val in rows[lang]) + "\n"
+        (CHART_DIR / f"{name}_sweep_{lang}.txt").write_text(lines, encoding="utf-8")
+    comps = [p[0] for p in rows["blood"]]
+    cum = [p[1] for p in rows["blood"]]
+    print(f"PCA sweep: components {comps}, cumulative variance {cum[0]:.4f}..{cum[-1]:.4f}, spread {max_spread:.3g}")
+    return {"components": comps, "cumulative_variance": cum, "max_cumulative_spread": max_spread}
+
+
 def collect_timings():
     summary = {}
     for name in BENCHMARKS:
@@ -472,6 +504,7 @@ def main():
     checks["k_nearest_neighbors_sweep"] = collect_sweep()
     checks["decision_tree_sweep"] = collect_decision_tree_sweep()
     checks["naive_bayes_sweep"] = collect_naive_bayes_sweep()
+    checks["pca_sweep"] = collect_pca_sweep()
     checks["timings"] = collect_timings()
     (TMP / "chart_checks.json").write_text(json.dumps(checks, indent=2) + "\n", encoding="utf-8")
     print(f"wrote chart data to {CHART_DIR.relative_to(ROOT)} and checks to results/tmp/chart_checks.json")

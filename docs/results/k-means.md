@@ -83,7 +83,7 @@ Blood itself ships a more feature-rich package in `anomalyco/blood` (`pkg/kmeans
 
 ## 4. Verification
 
-This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The project now has **98 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The project now has **113 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (6):** hand-computed Lloyd run on four 2D points with supplied centroids; `k = 1` mean and total squared deviation; nearest-centroid tie to the lower index plus `assign_kmeans`; deterministic empty-cluster refill from the farthest sample; invalid inputs for `fit_kmeans` (`Empty`, `BadDims`, `BadK`, `BadOption`, `NotFinite`, `Overflow`); invalid inputs for `fit_kmeans_from` and `assign_kmeans` (`BadCentroids`, `BadK`, `BadOption`, `NotFinite`, `Empty`, `BadDims`).
 - **Comprehensive (5):**
@@ -94,7 +94,7 @@ This step added 12 tests: 6 unit, 5 comprehensive, and 1 integration. The projec
   - *History:* on 90 overlapping points, `history.len() == iterations`, consecutive inertias never increase, and the last history value equals the final inertia.
 - **Integration (1):** on 240 deterministic points around `(0,0)`, `(3,0)`, `(0,3)` with spread 1.4, split 160 train / 80 holdout: `fit_kmeans(train, 2, 3, 50, 19)` returns 7 iterations, counts `[54,53,53]`, inertia `204.66586068287424`; holdout assignment reaches mean squared distance `1.4711493246427956` against `5.821935187448171` for the single-centroid baseline, and all 80 holdout points map to their generator cluster.
 
-All 98 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 113 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -169,9 +169,9 @@ Figures 1–3 are drawn by `scripts/plot_k_means.py` with matplotlib 3.11.2; Fig
 
 ## 8. Discussion
 
-- **C is fastest (5.27 ms); Blood is 2.13x slower (11.20 ms).** This is the largest Blood/C gap among the seven reports (the others are 1.00x-1.18x between Blood and C, and the k-NN C baseline is slower than Blood because of `qsort`). The k-means inner loop is a tight double loop over `Vec` slices with bounds-checked indexing and a helper call per centroid; `clang -O3` sees raw pointers and can keep values in registers. The gap is an implementation observation on this workload, not a language-wide claim; checking hoisted bounds checks or slice iteration in the inner loop is a natural follow-up experiment.
+- **C is fastest (5.27 ms); Blood is 2.13x slower (11.20 ms).** This is the largest Blood/C gap among the eight reports (the others are 1.00x-1.83x between Blood and C, and the k-NN C baseline is slower than Blood because of `qsort`). The k-means inner loop is a tight double loop over `Vec` slices with bounds-checked indexing and a helper call per centroid; `clang -O3` sees raw pointers and can keep values in registers. The gap is an implementation observation on this workload, not a language-wide claim; checking hoisted bounds checks or slice iteration in the inner loop is a natural follow-up experiment.
 - **NumPy is 49.9x slower than C and 23.5x slower than Blood (263.0 ms).** Unlike k-NN, where `argsort` kept the whole loop inside NumPy's C code, k-means++ weighted selection and the inertia sum are sequential Python loops in this baseline to match the scalar addition order bit-for-bit. An earlier fully vectorized `.sum()` version was identical in every output except a `5.8e-11` inertia rounding difference (relative `4.6e-16`), which would still pass a relative test but not the project's absolute `1e-12` gate on inertia `≈ 1.3e5`. The vectorized path also allocates `n × k × d` distance arrays on every iteration. NumPy's result here is therefore a statement about the exact-parity implementation, not about NumPy's ceiling.
-- **Pure Python is 481x slower than C (2531.5 ms).** The `36 × 12,000 × 6` distance evaluations run in the interpreter; this is the largest pure-Python/C ratio of the seven benchmarks (81x for linear regression, 33x for statistics, 32x for logistic regression, 7x for k-NN, 9x for the decision tree, and 123x for naive Bayes), as expected for nested scalar loops.
+- **Pure Python is 481x slower than C (2531.5 ms).** The `36 × 12,000 × 6` distance evaluations run in the interpreter; this is the largest pure-Python/C ratio of the eight benchmarks (81x for linear regression, 33x for statistics, 32x for logistic regression, 7x for k-NN, 9x for the decision tree, 123x for naive Bayes, and 329x for PCA), as expected for nested scalar loops.
 - **Numerical parity is exact at every step.** All 14 benchmark outputs and all 36 history values agree to the last bit across the four languages. This required matching Blood's SplitMix64 stream (including the rejection rule in `below(n)`), the k-means++ scan order, tie handling, empty-cluster recovery, and summation order; the effort paid off in deterministic parity rather than tolerance-only agreement.
 - **Determinism and convergence.** The same seed reproduces the same clustering; the objective is non-increasing over the 36 iterations (checked by a test and visible in Figure 2); the final inertia matches the analytic expectation for the generating uniform squares to `0.24%`.
 
@@ -196,7 +196,7 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py k_means --runs 5
 python scripts\plot_k_means.py
-# after compare.py has been run for all seven benchmarks (see README quick start):
+# after compare.py has been run for all eight benchmarks (see README quick start):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

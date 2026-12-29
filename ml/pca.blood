@@ -1,0 +1,340 @@
+/// Principal component analysis (PCA) with power iteration and Hotelling deflation.
+///
+/// Input is `n` samples of `dims` features in row-major order (`data[i * dims + j]`).
+/// The implementation computes the feature means, the population covariance matrix
+/// `C = (1/n) * sum_i (x_i - mean)(x_i - mean)^T` (two-pass Kahan accumulation), and the
+/// leading `components` eigenpairs of `C` (ordered by decreasing eigenvalue). Each
+/// eigenvector is found by power iteration, orthogonalized against previous eigenvectors,
+/// and deflated from the residual covariance matrix. Eigenvalues are Rayleigh quotients
+/// against the original covariance, and `explained_variance_ratio[k] = lambda_k / trace(C)`.
+/// Eigenvectors are unit-length and sign-canonicalized so that the entry of largest
+/// absolute value (lowest index on a tie) is positive.
+///
+/// The scoring sign convention and deterministic hash-derived starting vectors make the
+/// iteration reproducible across languages. A component is accepted when the Euclidean
+/// change `||v_new - v||_2` is at most `tol`; `max_iter` bounds the iterations per
+/// component. If `C` is zero the fit fails with `Degenerate`; exceeding `max_iter` fails
+/// with `NoConvergence`.
+///
+/// References: T. Hastie, R. Tibshirani, and J. Friedman, The Elements of Statistical
+/// Learning, 2nd ed., Springer 2009, Section 14.5.1 "Principal Components", pp. 534-541,
+/// equations (14.49)-(14.54), DOI: 10.1007/978-0-387-84858-7; C. M. Bishop, Pattern
+/// Recognition and Machine Learning, Springer 2006, Section 12.1 "Principal Component
+/// Analysis", pp. 561-565, equations (12.1)-(12.6) (population covariance and power
+/// method, p. 563), DOI: 10.1007/978-0-387-45528-0; L. N. Trefethen and D. Bau, III,
+/// Numerical Linear Algebra, SIAM 1997, Lecture 27, Algorithm 27.1 (Power Iteration),
+/// pp. 202-209, DOI: 10.1137/1.9780898719574.
+namespace ml
+
+/// Reasons PCA cannot fit, project, or converge.
+@derive(Copy, Eq, Show)
+pub enum PcaError {
+    /// The input slice is empty.
+    Empty
+    /// Fewer than two samples are available.
+    TooFew
+    /// `dims == 0` or a data length is not a multiple of `dims`.
+    BadDims
+    /// Invalid `components`, `max_iter`, or `tol`, or a malformed model.
+    BadOption
+    /// A data value is NaN or infinite.
+    NotFinite
+    /// The covariance is zero or a power iteration step has zero norm.
+    Degenerate
+    /// Power iteration did not reach `tol` within `max_iter` steps.
+    NoConvergence
+    /// A mean, covariance entry, eigenvalue, ratio, or projection left f64 range.
+    Overflow
+}
+
+/// A fitted PCA model.
+@derive(Show)
+pub struct Pca {
+    /// Number of features `d`.
+    pub dims: u64
+    /// Number of principal components retained `k` (`1 <= k <= d`).
+    pub components: u64
+    /// Feature means (`d` values).
+    pub mean: Vec<f64>
+    /// Row-major symmetric covariance matrix (`d * d` values, population denominator `n`).
+    pub covariance: Vec<f64>
+    /// Eigenvalues of the retained components in decreasing order (`k` values).
+    pub eigenvalues: Vec<f64>
+    /// Unit eigenvectors as rows, row-major (`k * d` values): component `c` starts at `c * d`.
+    pub eigenvectors: Vec<f64>
+    /// Per-component variance divided by `total_variance` (`k` values).
+    pub explained_variance_ratio: Vec<f64>
+    /// Sum of all covariance diagonal entries (`trace(C)`).
+    pub total_variance: f64
+    /// Total power-iteration steps used across all components.
+    pub iterations: u64
+}
+
+/// Deterministic integer mixer used for starting vectors.
+priv fn pca_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// Deterministic unit starting vector for component `component` (zero-based).
+priv fn initial_vector(dims: u64, component: u64) -> Vec<f64> {
+    let v = Vec.with_capacity<f64>(dims)
+    let seed = component + 1
+    let ss = 0.0
+    for j in 0..dims {
+        let h = pca_hash32(seed * 1000003 + j * 7919 + 12345)
+        let x = h.to_f64() / 4294967296.0 - 0.5
+        v.push(x)
+        ss += x * x
+    }
+    let norm = std.f64.sqrt(ss)
+    if norm > 0.0 && std.f64.is_finite(norm) {
+        for idx in 0..dims {
+            v[idx] = v[idx] / norm
+        }
+    }
+    v
+}
+
+/// Validate data shape for fitting and return the `(rows, dims)` shape.
+priv fn pca_data_shape(data: [f64], dims: u64) -> u64 fails { PcaError } {
+    if data.len() == 0 { fail .Empty }
+    if dims == 0 || data.len() % dims != 0 { fail .BadDims }
+    data.len() / dims
+}
+
+/// Validate the feature rows of `data` for a model with `dims` features.
+priv fn pca_check_rows(data: [f64], dims: u64) fails { PcaError } {
+    if data.len() == 0 { fail .Empty }
+    if data.len() % dims != 0 { fail .BadDims }
+    for x in data {
+        if !std.f64.is_finite(x) { fail .NotFinite }
+    }
+}
+
+/// Fit PCA on row-major `data` and retain `components` leading principal components.
+/// Validation order: `Empty`, `BadDims`, `TooFew`, `BadOption`, `NotFinite`; a zero
+/// covariance fails with `Degenerate`; iteration failure is `NoConvergence`.
+pub fn fit_pca(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64) -> Pca fails { PcaError } {
+    let rows = pca_data_shape(data, dims)?
+    if rows < 2 { fail .TooFew }
+    if components == 0 || components > dims || max_iter == 0 || !(tol > 0.0) || !std.f64.is_finite(tol) {
+        fail .BadOption
+    }
+    for x in data {
+        if !std.f64.is_finite(x) { fail .NotFinite }
+    }
+
+    // Feature means with compensated (Kahan) accumulation.
+    let mean = Vec.with_capacity<f64>(dims)
+    let mean_c = Vec.with_capacity<f64>(dims)
+    for j in 0..dims {
+        mean.push(0.0)
+        mean_c.push(0.0)
+    }
+    for i in 0..rows {
+        for j in 0..dims {
+            let x = data[i * dims + j]
+            let y = x - mean_c[j]
+            let t = mean[j] + y
+            mean_c[j] = (t - mean[j]) - y
+            mean[j] = t
+        }
+    }
+    let nf = rows.to_f64()
+    for j in 0..dims {
+        let m = mean[j] / nf
+        if !std.f64.is_finite(m) { fail .Overflow }
+        mean[j] = m
+    }
+
+    // Full symmetric covariance matrix, computed on the upper triangle with Kahan sums.
+    let cov_sum = Vec.with_capacity<f64>(dims * dims)
+    let cov_comp = Vec.with_capacity<f64>(dims * dims)
+    for _ in 0..(dims * dims) {
+        cov_sum.push(0.0)
+        cov_comp.push(0.0)
+    }
+    for i in 0..rows {
+        for a in 0..dims {
+            let da = data[i * dims + a] - mean[a]
+            for b in a..dims {
+                let db = data[i * dims + b] - mean[b]
+                let idx = a * dims + b
+                let prod = da * db
+                let y = prod - cov_comp[idx]
+                let t = cov_sum[idx] + y
+                cov_comp[idx] = (t - cov_sum[idx]) - y
+                cov_sum[idx] = t
+            }
+        }
+    }
+    let covariance = Vec.with_capacity<f64>(dims * dims)
+    for _ in 0..(dims * dims) {
+        covariance.push(0.0)
+    }
+    for a in 0..dims {
+        for b in a..dims {
+            let value = cov_sum[a * dims + b] / nf
+            if !std.f64.is_finite(value) { fail .Overflow }
+            covariance[a * dims + b] = value
+            covariance[b * dims + a] = value
+        }
+    }
+    let total_variance: f64 = 0.0
+    for j in 0..dims {
+        total_variance += covariance[j * dims + j]
+    }
+    if !std.f64.is_finite(total_variance) { fail .Overflow }
+    if !(total_variance > 0.0) { fail .Degenerate }
+
+    let eigenvalues = Vec.with_capacity<f64>(components)
+    let eigenvectors = Vec.with_capacity<f64>(components * dims)
+    let ratios = Vec.with_capacity<f64>(components)
+    let residual = Vec.with_capacity<f64>(dims * dims)
+    for k in 0..(dims * dims) {
+        residual.push(covariance[k])
+    }
+    let iterations: u64 = 0
+
+    for comp in 0..components {
+        let v = initial_vector(dims, comp)
+        let v_norm_sq: f64 = 0.0
+        for j in 0..dims {
+            v_norm_sq += v[j] * v[j]
+        }
+        if !std.f64.is_finite(v_norm_sq) { fail .Overflow }
+        if !(v_norm_sq > 0.0) { fail .Degenerate }
+
+        let converged = for _ in 0..max_iter {
+            iterations += 1
+            let w = Vec.with_capacity<f64>(dims)
+            for i in 0..dims {
+                let acc: f64 = 0.0
+                for j in 0..dims {
+                    acc += residual[i * dims + j] * v[j]
+                }
+                if !std.f64.is_finite(acc) { fail .Overflow }
+                w.push(acc)
+            }
+            // Re-orthogonalize against previously found eigenvectors.
+            for prev in 0..comp {
+                let dot: f64 = 0.0
+                for i in 0..dims {
+                    dot += w[i] * eigenvectors[prev * dims + i]
+                }
+                if !std.f64.is_finite(dot) { fail .Overflow }
+                for i in 0..dims {
+                    w[i] = w[i] - dot * eigenvectors[prev * dims + i]
+                }
+            }
+            let norm_sq: f64 = 0.0
+            for i in 0..dims {
+                norm_sq += w[i] * w[i]
+            }
+            if !std.f64.is_finite(norm_sq) { fail .Overflow }
+            let norm = std.f64.sqrt(norm_sq)
+            if !(norm > 0.0) { fail .Degenerate }
+            let next = Vec.with_capacity<f64>(dims)
+            for i in 0..dims {
+                next.push(w[i] / norm)
+            }
+            let diff_sq: f64 = 0.0
+            for i in 0..dims {
+                let d = next[i] - v[i]
+                diff_sq += d * d
+            }
+            if !std.f64.is_finite(diff_sq) { fail .Overflow }
+            for i in 0..dims {
+                v[i] = next[i]
+            }
+            if std.f64.sqrt(diff_sq) <= tol {
+                break true
+            }
+        } else {
+            false
+        }
+        if !converged { fail .NoConvergence }
+
+        // Canonical sign: largest absolute entry (lowest index on a tie) is positive.
+        let sign_idx: u64 = 0
+        let best_abs = std.f64.abs(v[0])
+        for j in 1..dims {
+            let a = std.f64.abs(v[j])
+            if a > best_abs {
+                best_abs = a
+                sign_idx = j
+            }
+        }
+        if v[sign_idx] < 0.0 {
+            for j in 0..dims {
+                v[j] = -v[j]
+            }
+        }
+
+        // Rayleigh quotient against the original covariance matrix.
+        let lambda: f64 = 0.0
+        for i in 0..dims {
+            let row: f64 = 0.0
+            for j in 0..dims {
+                row += covariance[i * dims + j] * v[j]
+            }
+            lambda += v[i] * row
+        }
+        if !std.f64.is_finite(lambda) { fail .Overflow }
+        if lambda < 0.0 { fail .Degenerate }
+        let ratio = lambda / total_variance
+        if !std.f64.is_finite(ratio) { fail .Overflow }
+        eigenvalues.push(lambda)
+        ratios.push(ratio)
+        for j in 0..dims {
+            eigenvectors.push(v[j])
+        }
+        // Hotelling deflation of the residual covariance matrix.
+        for i in 0..dims {
+            for j in 0..dims {
+                let update = lambda * v[i] * v[j]
+                if !std.f64.is_finite(update) { fail .Overflow }
+                residual[i * dims + j] = residual[i * dims + j] - update
+            }
+        }
+    }
+
+    Pca {
+        dims
+        components
+        mean
+        covariance
+        eigenvalues
+        eigenvectors
+        explained_variance_ratio: ratios
+        total_variance
+        iterations
+    }
+}
+
+/// Project row-major `data` onto the retained principal components: returns an
+/// `(rows * components)` row-major score matrix `s[i*k + c] = v_c^T (x_i - mean)`.
+pub fn Pca.project(m: Pca, data: [f64]) -> Vec<f64> fails { PcaError } {
+    if m.dims == 0 || m.components == 0 || m.components > m.dims
+        || m.mean.len() != m.dims || m.eigenvectors.len() != m.components * m.dims {
+        fail .BadDims
+    }
+    if data.len() == 0 { fail .Empty }
+    pca_check_rows(data, m.dims)?
+    let rows = data.len() / m.dims
+    let out = Vec.with_capacity<f64>(rows * m.components)
+    for i in 0..rows {
+        for c in 0..m.components {
+            let score: f64 = 0.0
+            for j in 0..m.dims {
+                score += m.eigenvectors[c * m.dims + j] * (data[i * m.dims + j] - m.mean[j])
+            }
+            if !std.f64.is_finite(score) { fail .Overflow }
+            out.push(score)
+        }
+    }
+    out
+}

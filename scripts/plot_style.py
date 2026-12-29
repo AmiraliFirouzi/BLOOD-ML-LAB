@@ -4,7 +4,7 @@ The palette follows the Blood language's dark visual identity: near-black canvas
 fine charcoal grid, off-white text and a blood-red accent (matching Theme.blood()
 and the repository banner). Importing this module configures matplotlib; the
 helpers below keep titles, axes, legends and timing bars consistent across the
-seven plot scripts.
+eight plot scripts.
 """
 
 import json

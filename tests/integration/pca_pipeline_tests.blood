@@ -1,0 +1,79 @@
+/// End-to-end PCA pipeline test: deterministic 4D data, 400 train / 100 holdout,
+/// fit two principal components on the training slice, project the holdout slice, and
+/// measure the rank-2 reconstruction error against the discarded variance.
+namespace tests.integration
+
+fn pca_pipeline_hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+/// Four-dimensional points formed by scaling four uniform streams by [3, 2, 1, 0.5]
+/// and applying the 4x4 Hadamard transform.
+fn pca_pipeline_dataset(start: u64, n: u64) -> Vec<f64> {
+    let data = Vec.with_capacity<f64>(n * 4)
+    for k in 0..n {
+        let i = start + k
+        let z0 = 2.0 * (pca_pipeline_hash32(i + 17).to_f64() / 4294967296.0) - 1.0
+        let z1 = 2.0 * (pca_pipeline_hash32(i + 100020).to_f64() / 4294967296.0) - 1.0
+        let z2 = 2.0 * (pca_pipeline_hash32(i + 200023).to_f64() / 4294967296.0) - 1.0
+        let z3 = 2.0 * (pca_pipeline_hash32(i + 300026).to_f64() / 4294967296.0) - 1.0
+        let w0 = 3.0 * z0
+        let w1 = 2.0 * z1
+        let w2 = z2
+        let w3 = 0.5 * z3
+        data.push(0.5 * (w0 + w1 + w2 + w3))
+        data.push(0.5 * (w0 - w1 + w2 - w3))
+        data.push(0.5 * (w0 + w1 - w2 - w3))
+        data.push(0.5 * (w0 - w1 - w2 + w3))
+    }
+    data
+}
+
+fn pca_pipeline_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+@tag("integration")
+test "PCA pipeline: fit, project holdout and measure reconstruction error" {
+    let train = pca_pipeline_dataset(0, 400)
+    let holdout = pca_pipeline_dataset(400, 100)
+    let m = ml.fit_pca(train, 4, 2, 500, 1e-12)?
+    assert m.dims == 4 && m.components == 2 && m.iterations == 57
+    assert pca_pipeline_approx(m.total_variance, 4.929341271572937, 1e-12)
+    assert pca_pipeline_approx(m.mean[0], -0.028630425193114206, 1e-12)
+    assert pca_pipeline_approx(m.mean[1], -0.007224479799624532, 1e-12)
+    assert pca_pipeline_approx(m.mean[2], -0.034484408447751774, 1e-12)
+    assert pca_pipeline_approx(m.mean[3], -0.01926804051036015, 1e-12)
+    assert pca_pipeline_approx(m.eigenvalues[0], 3.110035809862228, 1e-12)
+    assert pca_pipeline_approx(m.eigenvalues[1], 1.4156564273035683, 1e-12)
+    assert pca_pipeline_approx(m.explained_variance_ratio[0], 0.6309232082991537, 1e-12)
+    assert pca_pipeline_approx(m.explained_variance_ratio[1], 0.28718977837211845, 1e-12)
+    assert pca_pipeline_approx(m.eigenvectors[0], 0.5075189258963873, 1e-12)
+    assert pca_pipeline_approx(m.eigenvectors[1], 0.49887981382990654, 1e-12)
+    assert pca_pipeline_approx(m.eigenvectors[2], 0.4927858608284536, 1e-12)
+    assert pca_pipeline_approx(m.eigenvectors[3], 0.5007050694546391, 1e-12)
+    assert pca_pipeline_approx(m.eigenvectors[4], -0.5062870840942283, 1e-12)
+    assert pca_pipeline_approx(m.eigenvectors[5], 0.49138481224048863, 1e-12)
+    assert pca_pipeline_approx(m.eigenvectors[6], -0.4931519957932261, 1e-12)
+    assert pca_pipeline_approx(m.eigenvectors[7], 0.5089356185451177, 1e-12)
+
+    let scores = m.project(holdout)?
+    assert scores.len() == 200
+    let error: f64 = 0.0
+    for i in 0..100 {
+        for j in 0..4 {
+            let rec = m.mean[j]
+                + scores[i * 2] * m.eigenvectors[j]
+                + scores[i * 2 + 1] * m.eigenvectors[4 + j]
+            let d = holdout[i * 4 + j] - rec
+            error += d * d
+        }
+    }
+    let mse = error / 100.0
+    assert pca_pipeline_approx(mse, 0.439669078390605, 1e-9)
+    assert mse < 0.5
+    assert mse > 0.0
+}

@@ -1,0 +1,9 @@
+/// Benchmark: principal component analysis with power iteration and deflation.
+Package {
+    name: "bench.pca"
+    version: "0.1.0"
+    entry: "bench.pca.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio, .Env]
+    test_caps: []
+}

@@ -12,6 +12,7 @@ Usage:
     python scripts/compare.py k_means --runs 5
     python scripts/compare.py decision_tree --runs 5
     python scripts/compare.py naive_bayes --runs 5
+    python scripts/compare.py pca --runs 5
 
 Every implementation prints one line of `key=value` tokens (at least `fit_ns`). Only the
 timed region inside each program is measured; process startup, dataset construction and
@@ -117,6 +118,24 @@ BENCHMARKS = {
             "mean_false_x1", "mean_false_x2", "mean_true_x1", "mean_true_x2",
             "var_false_x1", "var_false_x2", "var_true_x1", "var_true_x2",
             "train_accuracy", "test_accuracy", "test_log_loss", "predicted_true",
+        ],
+    },
+    "pca": {
+        "implementations": [
+            (blood_label(), [str(ROOT / f"results/tmp/pca_blood{EXE}")]),
+            ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/pca_c{EXE}")]),
+            ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/pca_numpy.py")]),
+            ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/pca.py")]),
+        ],
+        "table_fields": ["iterations", "eigenvalue_0", "eigenvalue_1", "explained_ratio_0"],
+        "parity_fields": [
+            "iterations", "total_variance",
+            "mean_0", "mean_1", "mean_2", "mean_3",
+            "cov_00", "cov_01", "cov_02", "cov_03", "cov_11", "cov_12", "cov_13",
+            "cov_22", "cov_23", "cov_33",
+            "eigenvalue_0", "eigenvalue_1", "explained_ratio_0", "explained_ratio_1",
+            "eigenvector_0_0", "eigenvector_0_1", "eigenvector_0_2", "eigenvector_0_3",
+            "eigenvector_1_0", "eigenvector_1_1", "eigenvector_1_2", "eigenvector_1_3",
         ],
     },
 }

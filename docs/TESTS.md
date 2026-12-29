@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 62 | `blood test ml tests/integration --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 29 | `blood test ml tests/integration --tag comprehensive` | all pass |
-| Integration (`integration`) | 7 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 98 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 98 of 98 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 72 | `blood test ml tests/integration --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 33 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Integration (`integration`) | 8 | `blood test ml tests/integration --tag integration` | all pass |
+| Total | 113 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 113 of 113 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -194,6 +194,33 @@ Integration test file: `tests/integration/naive_bayes_pipeline_tests.blood`
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | NB-I1 | `Gaussian naive Bayes pipeline: fit train, evaluate holdout and match Bayes accuracy` | integration | On 400 train / 200 holdout deterministic points, `fit_naive_bayes(train, 1e-6)` returns counts `200`/`200`, priors `0.5`, pinned means/variances, train accuracy `0.865` with log loss `0.3193337484897338`, holdout accuracy `0.875` with log loss `0.3057773593853605` and 103 positives; holdout accuracy exceeds `0.80`, exceeds the majority baseline `0.5`, and is within `0.05` of Bayes accuracy `0.8710504823538303`. |
+
+## PCA with power iteration (`PC`)
+
+Unit and comprehensive test file: `ml/pca_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| PC-U1 | `fit recovers diagonal covariance eigensystem and project scores` | unit | Diagonal 2D covariance gives eigenvalues `2.0`/`0.5`, ratios `0.8`/`0.2`, eigenvectors `(0,1)`/`(1,0)`, covariance `(0.5,0,0,2)`, and `project([2,3]) = [3,2]`. |
+| PC-U2 | `PCA finds the dominant direction of collinear data` | unit | Collinear points on `y = x` give eigenvalue `4`, eigenvector `(1/sqrt(2), 1/sqrt(2))`, ratio `1.0`, and projection of `(2,2)` equal to `2*sqrt(2)` within `1e-12`. |
+| PC-U3 | `three-dimensional diagonal dataset returns ordered spectrum and ratios summing to one` | unit | 3D axis amplitudes `3,2,1` give eigenvalues `3, 4/3, 1/3`, ratios `9/14, 4/14, 1/14` summing to `1`, and canonical axis eigenvectors. |
+| PC-U4 | `projection scores have eigenvalue variances and reconstruction error equals discarded variance` | unit | On a `±2 × ±1` grid, scores are `[2,2,-2,-2]`, variance of two-component scores equals eigenvalues `4` and `1`, and rank-1 reconstruction MSE equals `1 = total_variance - eigenvalue_0`. |
+| PC-U5 | `fit refuses empty, malformed, too-small and bad-option inputs` | unit | Empty data returns `Empty`, zero/non-divisible dims `BadDims`, a single sample `TooFew`, and components `0`/`>dims`, `max_iter = 0`, non-positive/NaN/infinite tolerance `BadOption`. |
+| PC-U6 | `fit refuses non-finite data and reports degenerate or overflowing covariance` | unit | NaN/`inf` data returns `NotFinite`, constant data returns `Degenerate`, and `1e308` samples overflow the means (`Overflow`). |
+| PC-U7 | `non-convergence is reported when max_iter is too small` | unit | On 2D diagonal covariance data with `max_iter = 1` and `tol = 1e-12`, `fit_pca` returns `NoConvergence`. |
+| PC-U8 | `project refuses empty, malformed and non-finite data and reports overflow` | unit | `project` returns `Empty` on empty data, `BadDims` on a partial row, `NotFinite` on NaN, and `Overflow` for a `1e308` query against a fitted 4D model. |
+| PC-U9 | `sign convention and repeated fits are deterministic` | unit | Negative-slope collinear data give canonical eigenvector `(1/sqrt(2), -1/sqrt(2))`; a repeated fit gives identical eigenvalues, eigenvectors, covariance, and iteration count. |
+| PC-U10 | `all-components projection reconstructs a full-rank dataset` | unit | On a full-rank 2D dataset, two-component projection reconstructs every point within `1e-20` squared error; scores have zero mean, diagonal covariance equal to eigenvalues, and zero cross-covariance. |
+| PC-C1 | `reference 4D dataset matches eigenvalues, eigenvectors and ratios` | comprehensive | On 400 deterministic 4D points, 58 iterations, total variance `4.929341271572937`, four means, eigenvalues `3.110035809862228`/`1.4156564273035683`, ratios `0.6309232082991537`/`0.28718977837211845`, and eight eigenvector entries match within `1e-12` with unit norm and orthogonality. |
+| PC-C2 | `component sweep is nested, ordered and reaches full variance` | comprehensive | Fits with `components = 1..4` have identical leading eigenvalues/ratios across `k`, strictly decreasing positive eigenvalues, increasing cumulative variance, and cumulative ratio `1` at `k = 4`. |
+| PC-C3 | `row order does not change the fitted PCA model or projections` | comprehensive | Reversing 200 rows preserves means and covariance within `1e-12`, eigenvalues/eigenvectors/ratios within `1e-10`, and 100 holdout projections within `1e-10`. |
+| PC-C4 | `reconstruction error matches discarded variance for one to three components` | comprehensive | On 400 4D points, rank `1,2,3` reconstruction MSE equals `total_variance - sum(lambda)` within `1e-10` and strictly decreases with `k`. |
+
+Integration test file: `tests/integration/pca_pipeline_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| PC-I1 | `PCA pipeline: fit, project holdout and measure reconstruction error` | integration | On 400 train / 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 58 iterations, pinned mean/eigenvalues/ratios/eigenvectors, projects all 100 holdout points, and yields rank-2 reconstruction MSE `0.439669078390605` (within `1e-9`, below `0.5`). |
 
 ## How to register a new test
 

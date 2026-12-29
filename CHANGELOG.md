@@ -2,6 +2,22 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.10.0] - 2026-12-29
+
+### Added
+
+- `ml/pca.blood`: population-covariance PCA on row-major data with two-pass Kahan means/covariance, deterministic hash-derived power iteration, re-orthogonalization against previous eigenvectors, Hotelling deflation, canonical eigenvector signs, Rayleigh-quotient eigenvalues, explained-variance ratios, and `Pca.project`; explicit `PcaError` failures (`Empty`, `TooFew`, `BadDims`, `BadOption`, `NotFinite`, `Degenerate`, `NoConvergence`, `Overflow`).
+- 15 new registered tests (10 unit, 4 comprehensive, 1 integration), bringing the suite to 113 tests (72 unit, 33 comprehensive, 8 integration): hand-computed diagonal/correlated/3D eigensystems, projection variances and reconstruction errors, all error variants including non-convergence and overflow, deterministic signs, 4D reference spectrum, nested component sweep, order invariance, and a train/holdout PCA reconstruction pipeline.
+- Four-language PCA benchmark (Blood, C, Python, NumPy) on 100,000 4D deterministic Hadamard-mixed uniform points with parity over 28 fields and a 4-component untimed `--sweep`, three matplotlib figures, two hemocharts figures, and Report 8 (`docs/results/pca.md`).
+- `scripts/plot_pca.py`; PCA integrated into `scripts/compare.py`, `scripts/prepare_chart_data.py`, build scripts, CI, the hemocharts sweep/runtime charts (`pca_sweep.png`, `runtime_pca.png`), and the eight-benchmark summary chart.
+- `docs/BACKLOG.md`: consolidated living register of deferred work, known limitations, and risks across all steps; linked from the README, PROJECT.md, and reports.
+- `docs/notes/2026-12-29-pca.md` with PCA implementation notes.
+
+### Changed
+
+- `docs/ROADMAP.md` marks Step 8 done and Step 9 (small MLP with backpropagation) next; `README.md`, `docs/PROJECT.md`, `docs/SETUP.md`, and `docs/TESTS.md` reflect 113 tests and 42 figures (24 matplotlib + 18 hemocharts); earlier reports carry updated total counts, benchmark lists, and reproduction notes.
+- Documentation hygiene pass: corrected stale counts, links, and Markdown math macros; added the backlog to the repository layout.
+
 ## [0.9.0] - 2026-12-29
 
 ### Added
