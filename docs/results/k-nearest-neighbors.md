@@ -179,7 +179,7 @@ blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py k_nearest_neighbors --runs 5
 python scripts\plot_k_nearest_neighbors.py
-# after compare.py has been run for all nine benchmarks (see README quick start):
+# after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

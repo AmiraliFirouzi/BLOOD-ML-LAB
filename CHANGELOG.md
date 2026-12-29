@@ -2,6 +2,15 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.12.1] - 2026-12-29
+
+### Changed
+
+- Documentation restructure: added [`docs/README.md`](docs/README.md) as the grouped documentation index (project guides, nine reports, engineering notes, figures, reading order).
+- README.md cleanup: replaced the long benchmark narrative with a compact setup note, results table, three takeaways, and summary figure; grouped the documentation links; simplified the repository layout; shortened Quick start and moved the full nine-benchmark reproduction pipeline to [`docs/SETUP.md`](docs/SETUP.md#reproduce-all-benchmarks-and-figures).
+- Report reproducibility notes now point to the full pipeline in `docs/SETUP.md`; `PROJECT.md` layout and documentation standards list the index and the new placement of the pipeline.
+- No algorithm or benchmark logic changed; test counts and benchmark results are unchanged.
+
 ## [0.12.0] - 2026-12-29
 
 ### Fixed

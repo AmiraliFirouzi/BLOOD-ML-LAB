@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.10, 2026-12-29
+Version 0.11, 2026-12-29
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -71,16 +71,18 @@ scripts/
   build-benchmarks.ps1   builds all benchmark binaries into results/tmp/ (Windows)
   build-benchmarks.sh    same on Linux and macOS
   compare.py             runs each implementation N times, prints a Markdown table, checks numerical parity, saves JSON with raw samples
+  test_harness.py        self-test for non-finite token rejection and the parity tolerance helper
   prepare_chart_data.py  collects histories and sweeps, validates parity, writes results/tmp/chart_data/ and chart_checks.json
   plot_style.py          shared Blood dark palette, title/axes styling, and timing bars for matplotlib
   plot_<name>.py         builds the matplotlib report figures from the same data and algorithm
 docs/
+  README.md              documentation index (guides, reports, notes, reading order)
   PROJECT.md             this document
   ROADMAP.md             algorithm ladder and comparison plan
-  SETUP.md               setup on a fresh machine (Windows, Linux, macOS)
+  SETUP.md               setup on a fresh machine and full reproduction pipeline
   TESTS.md               registered inventory of every test: ID, level, guarantee, status
-  notes/                 dated notes on installation, API changes, and pitfalls
   BACKLOG.md             living register of deferred work, known limitations, and follow-up experiments
+  notes/                 dated notes on installation, API changes, pitfalls, and remediation
   results/<name>.md      result report for each algorithm
   results/figures/blood/     report figures (PNG, Blood dark theme)
 assets/                  repository banner
@@ -164,6 +166,7 @@ An algorithm is done when all of the following exist:
 ## 9. Documentation standards
 
 - The public documentation is in English. Code, comments, commands, and outputs are English.
+- `docs/README.md` is the documentation index: it groups project guides, algorithm reports, engineering notes, and reading order. README.md gives the short project overview and points to that index.
 - Every result report in `docs/results/` contains: problem, mathematics, code, tests, results table, figures, interpretation, limitations, and reproduction commands.
 - Deferred work and known limitations from every step are summarized in `docs/BACKLOG.md` and kept current; fixes or follow-up experiments should update the relevant entries.
 - Every important Blood version change or API break is recorded in `docs/notes/` with a date.
@@ -216,3 +219,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-29 | Step 8 complete: PCA with power iteration (`ml/pca.blood`) on population covariance with Kahan two-pass moments, deterministic orthogonalized power iteration, Hotelling deflation, canonical eigenvector signs, and projection; 15 new tests, four-language benchmark with parity over 28 fields and a 4-component sweep, Report 8, and PCA integrated into the hemocharts sweep/runtime/summary pipeline. Added `docs/BACKLOG.md` and performed a documentation cleanup pass. Version 0.10.0, 113 tests, 42 figures. |
 | 2026-12-29 | Step 9 complete: two-layer MLP (`ml/mlp.blood`) with 2 inputs, sigmoid hidden units, one sigmoid output, stable softplus cross-entropy, Kahan-compensated backpropagation gradients, deterministic hash initialization, and full-batch gradient descent; 15 new tests, four-language benchmark with parity over 22 fields plus 301-epoch history, Report 9, and MLP integrated into the hemocharts history/parity/runtime/summary pipeline. Version 0.11.0, 128 tests, 48 figures. |
 | 2026-12-29 | Independent evaluation remediation: exact-constant/degenerate checks for statistics, metrics, naive Bayes, and PCA; centered closed-form OLS and `mse_checked`; PCA rank-deficiency threshold, double Gram-Schmidt, and 57-iteration documentation; seed reduction modulo `2^32` in hash helpers; `log1p` logistic softplus and cancellation-safe naive Bayes log loss across languages; logit/log-score prediction convention; hardened non-finite/all-run parity harness with self-test; model validation; 15 new tests (143 total) and corrected reports/backlog. Version 0.12.0, 48 figures. |
+| 2026-12-29 | Documentation and structure cleanup: added `docs/README.md` documentation index, reorganized README key results into a compact setup+table+takeaways layout with grouped documentation and a short quick start, moved the full nine-benchmark reproduction pipeline to `docs/SETUP.md`, and simplified the repository layout section. Version 0.12.1. |

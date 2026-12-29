@@ -79,6 +79,76 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
   sh scripts/build-benchmarks.sh
   ```
 
+## Reproduce all benchmarks and figures
+
+After installing the toolchain and Python dependencies, run the checks and one benchmark with the short sequence in [README.md](../README.md#quick-start). The complete reproduction pipeline for all nine benchmarks is below. It writes build outputs and comparison data to the gitignored `results/tmp/`, then regenerates all 48 PNGs in `docs/results/figures/blood/`.
+
+### Windows (PowerShell)
+
+```powershell
+. .\scripts\env.ps1
+blood pkg fetch
+blood check
+blood test ml tests/integration
+blood test ml tests/integration --engine vm
+blood lint
+python scripts\test_harness.py
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
+python scripts\compare.py linear_regression --runs 5
+python scripts\plot_linear_regression.py
+python scripts\compare.py descriptive_stats --runs 5
+python scripts\plot_descriptive_stats.py
+python scripts\compare.py logistic_regression --runs 5
+python scripts\plot_logistic_regression.py
+python scripts\compare.py k_nearest_neighbors --runs 5
+python scripts\plot_k_nearest_neighbors.py
+python scripts\compare.py k_means --runs 5
+python scripts\plot_k_means.py
+python scripts\compare.py decision_tree --runs 5
+python scripts\plot_decision_tree.py
+python scripts\compare.py naive_bayes --runs 5
+python scripts\plot_naive_bayes.py
+python scripts\compare.py pca --runs 5
+python scripts\plot_pca.py
+python scripts\compare.py mlp --runs 5
+python scripts\plot_mlp.py
+python scripts\prepare_chart_data.py
+blood run charts.main
+```
+
+### Linux / macOS
+
+```sh
+. ./scripts/env.sh
+blood pkg fetch
+blood check
+blood test ml tests/integration
+blood test ml tests/integration --engine vm
+blood lint
+python scripts/test_harness.py
+sh scripts/build-benchmarks.sh
+python scripts/compare.py linear_regression --runs 5
+python scripts/plot_linear_regression.py
+python scripts/compare.py descriptive_stats --runs 5
+python scripts/plot_descriptive_stats.py
+python scripts/compare.py logistic_regression --runs 5
+python scripts/plot_logistic_regression.py
+python scripts/compare.py k_nearest_neighbors --runs 5
+python scripts/plot_k_nearest_neighbors.py
+python scripts/compare.py k_means --runs 5
+python scripts/plot_k_means.py
+python scripts/compare.py decision_tree --runs 5
+python scripts/plot_decision_tree.py
+python scripts/compare.py naive_bayes --runs 5
+python scripts/plot_naive_bayes.py
+python scripts/compare.py pca --runs 5
+python scripts/plot_pca.py
+python scripts/compare.py mlp --runs 5
+python scripts/plot_mlp.py
+python scripts/prepare_chart_data.py
+blood run charts.main
+```
+
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification, fetches the Blood packages pinned in `package.lock` (`blood pkg fetch`), runs `blood check`, the native and VM test suites, `blood lint`, and builds the benchmark binaries. The Linux job also runs every `compare.py`, the matplotlib plot scripts, `prepare_chart_data.py`, and `blood run charts.main`. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods; it runs the same checks and figure pipeline as Linux.

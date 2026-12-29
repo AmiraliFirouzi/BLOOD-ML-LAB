@@ -205,7 +205,7 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py pca --runs 5
 python scripts\plot_pca.py
-# after compare.py has been run for all nine benchmarks (see README quick start):
+# after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```
