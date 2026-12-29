@@ -2,6 +2,15 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.7.0] - 2026-12-29
+
+### Changed
+
+- Upgraded the pinned Blood toolchain from `0.0.25` to `0.0.26` (`#2be6ca2d`): verified the Windows archive SHA-256, moved `workspace.blood`, and updated CI (`BLOOD_VERSION`), setup docs, version badges, and prerequisite text.
+- `blood pkg update --dry-run` reported the lock unchanged; `blood pkg fetch` verified both hemocharts packages; the pinned hemocharts commit compiles unchanged on 0.0.26. `blood rewrite --to 0.0.26 --from 0.0.25` is not available on Windows, so the migration/API diff was checked manually; no workspace source changes were required.
+- All 70 tests pass natively and on the VM engine; `blood check` is clean and `blood lint` reports 0 findings on 0.0.26.
+- Rebuilt all five benchmark binaries with Blood 0.0.26, reran 5-run comparisons, histories, figures (all 27 in `docs/results/figures/blood/`), and refreshed report/README tables from the new session; numerical parity is unchanged.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

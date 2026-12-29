@@ -1,6 +1,6 @@
 # Report 4: k-Nearest-Neighbours Classification
 
-**Date:** 2026-12-28 · **Algorithm:** brute-force k-nearest-neighbours classifier with squared Euclidean distance and majority vote · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-29 · **Algorithm:** brute-force k-nearest-neighbours classifier with squared Euclidean distance and majority vote · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -96,11 +96,11 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and rules 
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-28 |
+| Date | 2026-12-29 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.25 (`#02fef4fd`) |
+| Blood | 0.0.26 (`#2be6ca2d`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -110,10 +110,10 @@ Timing (5 runs per implementation):
 
 | Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown |
 | --- | ---: | ---: | ---: | ---: |
-| Blood 0.0.25 (`--release`) | 119.99 | 125.14 | 123.95 | 1.15x |
-| C (clang 23.1.7, `-O3`) | 205.59 | 207.34 | 208.59 | 1.91x |
-| Python + NumPy | 104.02 | 108.46 | 127.87 | 1.00x |
-| Python (CPython 3.11) | 790.67 | 835.78 | 828.66 | 7.71x |
+| Blood 0.0.26 (`--release`) | 157.60 | 169.33 | 171.82 | 1.11x |
+| C (clang 23.1.7, `-O3`) | 221.12 | 276.42 | 261.20 | 1.81x |
+| Python + NumPy | 115.17 | 152.98 | 170.41 | 1.00x |
+| Python (CPython 3.11) | 908.35 | 1070.83 | 1064.48 | 7.00x |
 
 Output values (identical in all four implementations; the parity gate in `scripts/compare.py` allows `1e-12` and the observed spread is exactly `0`):
 
@@ -142,7 +142,7 @@ Figure 4: holdout accuracy for every odd `k` from 1 to 29, one curve per impleme
 
 ![Accuracy for each implementation across k](figures/blood/k_nearest_neighbors_k_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples stay within `0.959x-1.017x` its median, C's within `0.992x-1.008x`, pure Python's within `0.946x-1.024x`, while NumPy's spread from `0.959x` to `1.645x` around `108.46 ms` (box `0.986x-1.305x`), showing that its per-query overhead varies most across runs.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples span `0.931x-1.132x` its median (169.33 ms), C's `0.800x-1.036x` (276.42 ms), pure Python's `0.848x-1.126x` (1070.83 ms), and NumPy's `0.753x-1.861x` around `152.98 ms` (one high run at 284.66 ms).
 
 ![Run-to-run timing distribution](figures/blood/runtime_k_nearest_neighbors.png)
 
@@ -150,11 +150,11 @@ Figures 1-3 and 5 are drawn by `scripts/plot_k_nearest_neighbors.py` with matplo
 
 ## 8. Discussion
 
-- **NumPy is fastest here (108.46 ms).** Each query needs a vector of 2,400 squared distances and an `argsort`; both run inside NumPy's C loops, and the per-query Python overhead (600 iterations) is small compared with the `O(n log n)` sorting work. Blood is close behind at 125.14 ms (1.15x). NumPy's run-to-run spread is also the widest in this session (`0.96x-1.65x` its median, Figure 5), so its median advantage over Blood is smaller than that dispersion.
-- **Blood is faster than the C baseline (125 ms vs 207 ms) in this experiment.** The C baseline sorts with the standard-library `qsort`, which calls a comparison function through a pointer for every comparison; Blood's generic `sort_by` is specialized per element type by the compiler. This measures the baseline implementations, not an inherent C limitation: a C baseline with an inlined sort or a partial selection of the `k` smallest distances would be faster. A fairer C baseline is a natural follow-up experiment.
-- **Pure Python is 7.71x slower than NumPy** (835.78 ms) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
+- **NumPy is fastest here (152.98 ms).** Each query needs a vector of 2,400 squared distances and an `argsort`; both run inside NumPy's C loops, and the per-query Python overhead (600 iterations) is small compared with the `O(n log n)` sorting work. Blood is close behind at 169.33 ms (1.11x). NumPy's run-to-run spread is also the widest in this session (`0.753x-1.861x` its median, Figure 5), so its median advantage over Blood is smaller than that dispersion.
+- **Blood is faster than the C baseline (169 ms vs 276 ms) in this experiment.** The C baseline sorts with the standard-library `qsort`, which calls a comparison function through a pointer for every comparison; Blood's generic `sort_by` is specialized per element type by the compiler. This measures the baseline implementations, not an inherent C limitation: a C baseline with an inlined sort or a partial selection of the `k` smallest distances would be faster. A fairer C baseline is a natural follow-up experiment.
+- **Pure Python is 7.00x slower than NumPy** (1070.83 ms) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
 - **The empirical accuracy agrees with theory.** The Bayes accuracy of the overlapping uniform squares is `≈ 0.892`; the `k = 5` holdout accuracy `0.8667` on 600 queries is within about 0.025 of it, the original accuracy-versus-`k` curve stays in `[0.860, 0.877]`, and the extended sweep over odd `k = 1..29` stays in `[0.8600, 0.8867]`. All four implementations agree exactly at every `k` (Figure 4).
-- **Across the first four reports**, Blood and C remain within a small factor of each other on every workload, while NumPy ranges from 10.5x slower than Blood (Report 1) to level with C (Report 2) to 3.99x slower than C (Report 3) to fastest overall (Report 4). Report 5 adds k-means, where C leads Blood by 2.81x and NumPy is 49.6x slower than C because its exact-parity baseline keeps sequential Python loops. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all five benchmarks in one chart.
+- **Across the first four reports**, Blood and C remain within a small factor of each other on every workload (except the k-NN C baseline's slow `qsort`), while NumPy ranges from 13.2x slower than C (Report 1) to fastest (Report 2) to 5.19x slower than C (Report 3) to fastest overall (Report 4). Report 5 adds k-means, where C leads Blood by 2.13x and NumPy is 49.9x slower than C because its exact-parity baseline keeps sequential Python loops. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all five benchmarks in one chart.
 
 ## 9. Limitations
 

@@ -4,11 +4,11 @@
 
 [![CI](https://github.com/AmiraliFirouzi/BLOOD-ML-LAB/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AmiraliFirouzi/BLOOD-ML-LAB/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Blood 0.0.25](https://img.shields.io/badge/Blood-0.0.25-b91c1c.svg)](https://github.com/anomalyco/blood/releases/tag/v0.0.25)
+[![Blood 0.0.26](https://img.shields.io/badge/Blood-0.0.26-b91c1c.svg)](https://github.com/anomalyco/blood/releases/tag/v0.0.26)
 
 **From-scratch machine-learning algorithms in [Blood](https://github.com/anomalyco/blood), with reproducible cross-language benchmarks, tests, and plots.**
 
-> **Research status.** Exploratory study of Blood 0.0.25 (early pre-alpha, December 2026). Syntax and APIs change without notice and Windows support is experimental. The compiler version is pinned in `workspace.blood`, and every result records the exact toolchain, hardware, and date.
+> **Research status.** Exploratory study of Blood 0.0.26 (early pre-alpha, December 2026). Syntax and APIs change without notice and Windows support is experimental. The compiler version is pinned in `workspace.blood`, and every result records the exact toolchain, hardware, and date.
 
 ## Overview
 
@@ -25,17 +25,17 @@ The goal is not to replace NumPy or PyTorch. It is to measure, one algorithm at 
 
 ## Key results
 
-Machine (2026-12-28, fresh 5-run session): Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, Windows 10 (19045) x64. Toolchains: Blood 0.0.25 (`--release`), clang 23.1.7 (`-O3`), Python 3.11.9, NumPy 2.4.6. Timed region: the fit (or the 600-query batch for k-NN) only; 5 runs; median.
+Machine (2026-12-29, fresh 5-run session on Blood 0.0.26): Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, Windows 10 (19045) x64. Toolchains: Blood 0.0.26 (`--release`), clang 23.1.7 (`-O3`), Python 3.11.9, NumPy 2.4.6. Timed region: the fit (or the 600-query batch for k-NN) only; 5 runs; median.
 
 | # | Algorithm | Blood | C (`-O3`) | Python + NumPy | Python | Numerical parity | Report |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
-| 1 | Linear regression, batch gradient descent (100k points x 200 epochs) | 25.3 ms (1.00x) | 25.6 ms (1.01x) | 266.6 ms (10.53x) | 1904.5 ms (75.22x) | `w`, `b`, `mse` identical | [Report 1](docs/results/linear-regression.md) |
-| 2 | Descriptive statistics and regression metrics (8 quantities, 1,024,000 points) | 84.5 ms (1.16x) | 72.6 ms (1.00x) | 74.4 ms (1.02x) | 1688.7 ms (23.25x) | 8 fields within `2.2e-16` | [Report 2](docs/results/descriptive-statistics.md) |
-| 3 | Binary logistic regression (2 features, 20k points x 100 epochs) | 33.4 ms (1.26x) | 26.4 ms (1.00x) | 105.4 ms (3.99x) | 978.1 ms (37.01x) | 5 fields within `4.4e-16` | [Report 3](docs/results/logistic-regression.md) |
-| 4 | k-nearest neighbours (2,400 train / 600 queries, k = 5) | 125.1 ms (1.15x) | 207.3 ms (1.91x) | 108.5 ms (1.00x) | 835.8 ms (7.71x) | `accuracy`, `predicted_true` identical | [Report 4](docs/results/k-nearest-neighbors.md) |
-| 5 | k-means clustering (12,000 points, k = 6, 36 Lloyd iterations) | 14.2 ms (2.81x) | 5.1 ms (1.00x) | 251.6 ms (49.64x) | 2027.7 ms (400.00x) | 14 fields and 36 history values identical | [Report 5](docs/results/k-means.md) |
+| 1 | Linear regression, batch gradient descent (100k points x 200 epochs) | 34.1 ms (1.05x) | 32.4 ms (1.00x) | 426.9 ms (13.17x) | 2633.1 ms (81.22x) | `w`, `b`, `mse` identical | [Report 1](docs/results/linear-regression.md) |
+| 2 | Descriptive statistics and regression metrics (8 quantities, 1,024,000 points) | 94.5 ms (1.26x) | 79.9 ms (1.07x) | 74.8 ms (1.00x) | 2488.9 ms (33.27x) | 8 fields within `2.2e-16` | [Report 2](docs/results/descriptive-statistics.md) |
+| 3 | Binary logistic regression (2 features, 20k points x 100 epochs) | 39.6 ms (1.02x) | 38.7 ms (1.00x) | 200.9 ms (5.19x) | 1228.5 ms (31.76x) | 5 fields within `4.4e-16` | [Report 3](docs/results/logistic-regression.md) |
+| 4 | k-nearest neighbours (2,400 train / 600 queries, k = 5) | 169.3 ms (1.11x) | 276.4 ms (1.81x) | 153.0 ms (1.00x) | 1070.8 ms (7.00x) | `accuracy`, `predicted_true` identical | [Report 4](docs/results/k-nearest-neighbors.md) |
+| 5 | k-means clustering (12,000 points, k = 6, 36 Lloyd iterations) | 11.2 ms (2.13x) | 5.3 ms (1.00x) | 263.0 ms (49.94x) | 2531.5 ms (480.72x) | 14 fields and 36 history values identical | [Report 5](docs/results/k-means.md) |
 
-Run-to-run variance is a few percent, and individual outliers occur (see the runtime-distribution figures in each report): in an earlier session of Report 1 on the same machine Blood and C were 29.4 ms vs 29.7 ms and in another 34.7 ms vs 32.0 ms. Slowdowns are relative to the fastest median in each row. In row 1 Blood and C are level (1% apart), while NumPy pays per-epoch dispatch overhead and is 10.5x slower and pure Python 75x slower. In row 2 C (72.6 ms), NumPy (74.4 ms, 1.02x) and Blood (84.5 ms, 1.16x) are all near native speed, while pure Python is 23x slower. In row 3 C is fastest (26.4 ms), Blood follows at 1.26x (33.4 ms), NumPy at 3.99x (105.4 ms), and pure Python at 37x (978.1 ms). In row 4 NumPy is fastest (108.5 ms), Blood follows at 1.15x (125.1 ms), the C baseline is 1.91x (207.3 ms) because its qsort comparator is called through a function pointer, and pure Python is 7.7x slower (835.8 ms). In row 5 C is fastest (5.1 ms), Blood follows at 2.81x (14.2 ms), NumPy at 49.64x (251.6 ms) because the exact-parity baseline keeps sequential Python loops for seeding and inertia, and pure Python at 400x (2027.7 ms). Treat small differences as noise, not a ranking.
+Run-to-run variance is a few percent, and individual outliers occur (see the runtime-distribution figures in each report); this session ran on the newly installed Blood 0.0.26, and the host was slower across all languages than the previous session. Slowdowns are relative to the fastest median in each row. In row 1 C is fastest (32.4 ms), Blood is 1.05x slower (34.1 ms), while NumPy pays per-epoch dispatch overhead and is 13.2x slower and pure Python 81x slower. In row 2 NumPy (74.8 ms), C (79.9 ms, 1.07x) and Blood (94.5 ms, 1.26x) are all near native speed, while pure Python is 33x slower. In row 3 C is fastest (38.7 ms), Blood follows at 1.02x (39.6 ms), NumPy at 5.19x (200.9 ms), and pure Python at 31.8x (1228.5 ms). In row 4 NumPy is fastest (153.0 ms), Blood follows at 1.11x (169.3 ms), the C baseline is 1.81x (276.4 ms) because its qsort comparator is called through a function pointer, and pure Python is 7.0x slower (1070.8 ms). In row 5 C is fastest (5.3 ms), Blood follows at 2.13x (11.2 ms), NumPy at 49.94x (263.0 ms) because the exact-parity baseline keeps sequential Python loops for seeding and inertia, and pure Python is 481x slower (2531.5 ms). Treat small differences as noise, not a ranking.
 
 ![MSE per epoch for batch gradient descent](docs/results/figures/blood/linear_regression_loss.png)
 
@@ -74,7 +74,7 @@ Toolchains live outside the repository: Blood under `%LOCALAPPDATA%\Programs\Blo
 
 ## Quick start
 
-Prerequisites: Git, Python 3.11+, `pip install -r requirements.txt`, Blood 0.0.25, and a platform toolchain (on Windows: Visual Studio Build Tools with the C++ x64 workload, Windows SDK, and LLVM 23.1.7; on Linux: Clang 16+; on macOS 15+ arm64: Xcode Command Line Tools). See [docs/SETUP.md](docs/SETUP.md) for exact versions and install commands.
+Prerequisites: Git, Python 3.11+, `pip install -r requirements.txt`, Blood 0.0.26, and a platform toolchain (on Windows: Visual Studio Build Tools with the C++ x64 workload, Windows SDK, and LLVM 23.1.7; on Linux: Clang 16+; on macOS 15+ arm64: Xcode Command Line Tools). See [docs/SETUP.md](docs/SETUP.md) for exact versions and install commands.
 
 ```powershell
 # Windows
@@ -127,6 +127,7 @@ blood run charts.main
 - [docs/SETUP.md](docs/SETUP.md) — reproducible setup on Windows, Linux, and macOS
 - [docs/notes/2026-12-28-blood-setup-windows.md](docs/notes/2026-12-28-blood-setup-windows.md) — environment note: install log, syntax notes, pitfalls
 - [docs/notes/2026-12-28-hemocharts-and-cross-language-charts.md](docs/notes/2026-12-28-hemocharts-and-cross-language-charts.md) - hemocharts pilot, pinned commit, and chart-generation notes
+- [docs/notes/2026-12-29-blood-0.0.26-upgrade.md](docs/notes/2026-12-29-blood-0.0.26-upgrade.md) - dedicated Blood 0.0.26 upgrade record and verification
 - [docs/results/linear-regression.md](docs/results/linear-regression.md) — Report 1: linear regression, with plots
 - [docs/results/descriptive-statistics.md](docs/results/descriptive-statistics.md) — Report 2: descriptive statistics and regression metrics
 - [docs/results/logistic-regression.md](docs/results/logistic-regression.md) — Report 3: binary logistic regression with gradient descent

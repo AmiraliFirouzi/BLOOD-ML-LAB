@@ -1,6 +1,6 @@
 # Report 1: Simple Linear Regression with Batch Gradient Descent
 
-**Date:** 2026-12-28 · **Algorithm:** ordinary least squares with one feature · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-29 · **Algorithm:** ordinary least squares with one feature · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -84,11 +84,11 @@ The problem is identical in every language:
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-28 |
+| Date | 2026-12-29 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.25 (`#02fef4fd`) |
+| Blood | 0.0.26 (`#2be6ca2d`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -96,12 +96,12 @@ The problem is identical in every language:
 
 | Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown | `w` | `b` | `mse` |
 | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| Blood 0.0.25 (`--release`) | 24.11 | 25.32 | 25.18 | 1.00x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| C (clang 23.1.7, `-O3`) | 25.02 | 25.58 | 25.87 | 1.01x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| Python + NumPy | 249.91 | 266.65 | 295.96 | 10.53x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
-| Python (CPython 3.11) | 1849.28 | 1904.50 | 1894.62 | 75.22x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| Blood 0.0.26 (`--release`) | 32.62 | 34.06 | 33.95 | 1.05x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| C (clang 23.1.7, `-O3`) | 32.27 | 32.42 | 32.88 | 1.00x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| Python + NumPy | 390.86 | 426.92 | 451.25 | 13.17x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
+| Python (CPython 3.11) | 2377.21 | 2633.06 | 2625.59 | 81.22x | `1.9999999999999996` | `1.5` | `7.857954410471296e-32` |
 
-**Run-to-run variance.** This table is one fresh 5-run session on the same machine; earlier sessions recorded 32.02 ms (C) vs 34.69 ms (Blood) and 29.44 vs 29.74 ms. Across the three sessions Blood and C stay within a few percent of each other, so the correct reading is that Blood's native code is in the same performance class as C `-O3`, not that one is precisely faster. The raw samples are plotted in Figure 6.
+**Run-to-run variance.** This table is one fresh 5-run session on the same machine with Blood 0.0.26; earlier sessions on 0.0.25 recorded 25.32 vs 25.58 ms, 32.02 vs 34.69 ms (C vs Blood), and 29.44 vs 29.74 ms. Across sessions Blood and C stay within a few percent of each other, so the correct reading is that Blood's native code is in the same performance class as C `-O3`, not that one is precisely faster. This session ran slower overall across all languages (C and pure Python included), so compare within a row rather than across dates. The raw samples are plotted in Figure 6.
 
 Numerical parity holds: every implementation produced the same `w`, `b`, and `mse` (checked to within `1e-12` by `scripts/compare.py`), and the final values are bit-identical across all four languages. At every intermediate epoch the histories agree within `1.02e-14` absolute (Figure 5); Blood, C, and pure Python are bit-identical at all 201 points, while NumPy's vectorized reductions differ only at rounding level.
 
@@ -127,7 +127,7 @@ Figure 5: maximum relative difference across the four implementations at each ep
 
 ![Per-epoch parity of the four implementations](figures/blood/linear_regression_history_parity.png)
 
-Figure 6: run-to-run timing distribution for this benchmark. Each timed sample is divided by that implementation's median, so all four groups share one dispersion scale (`1.0` = median). NumPy's samples spread from `0.94x` to `1.37x` its median (box `0.99x?1.25x`), wider than the other languages in this session.
+Figure 6: run-to-run timing distribution for this benchmark. Each timed sample is divided by that implementation's median, so all four groups share one dispersion scale (`1.0` = median). NumPy's samples spread from `0.916x` to `1.358x` its median (426.92 ms) and pure Python's from `0.903x` to `1.137x` (2633.06 ms), while Blood and C stay within 7% of their medians (box `1.0x` for both).
 
 ![Run-to-run timing distribution](figures/blood/runtime_linear_regression.png)
 
@@ -135,10 +135,10 @@ Figures 1?3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplotl
 
 ## 8. Discussion
 
-- **Blood performs at C level on this loop.** In this session Blood and C are level (25.32 ms vs 25.58 ms, 1.0% apart); two earlier sessions recorded 29.4 vs 29.7 ms and 34.7 vs 32.0 ms. That spread is run-to-run noise on this machine. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`.
+- **Blood performs at C level on this loop.** In this session C is 5% faster than Blood (32.42 ms vs 34.06 ms); earlier sessions recorded 25.32 vs 25.58 ms, 29.4 vs 29.7 ms, and 34.7 vs 32.0 ms. That spread is run-to-run noise on this machine. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`.
 - **Numerical parity is exact at the final point and holds per epoch.** The same `w`, `b`, and `mse` bits appear in all four implementations. The new per-epoch histories show Blood, C, and pure Python agree bit-for-bit at all 201 points; NumPy differs only through pairwise summation (at most `1.02e-14` absolute, and at most `1.33e-12` relative as the loss approaches `1e-20`). The curves on a `log10` scale are indistinguishable (Figure 4).
-- **The gap to Python is large, but not a general claim.** NumPy is 10.5x slower than Blood here because of per-epoch dispatch overhead at `N = 100k`, and pure Python is 75.2x slower because it interprets every point. On larger vectorized workloads NumPy and BLAS close the gap; later steps will measure that fairly.
-- **Run-to-run dispersion is visible.** NumPy's five timed samples ranged from 250 to 366 ms around a 267 ms median (Figure 6), while Blood and C stayed within about 4% of their medians. With five runs, small ordering differences between languages are noise; the order-of-magnitude contrast is the robust result.
+- **The gap to Python is large, but not a general claim.** NumPy is 12.5x slower than Blood here because of per-epoch dispatch overhead at `N = 100k`, and pure Python is 77.3x slower because it interprets every point. On larger vectorized workloads NumPy and BLAS close the gap; later steps will measure that fairly.
+- **Run-to-run dispersion is visible.** NumPy's five timed samples ranged from 391 to 580 ms around a 427 ms median (`0.916x-1.358x`; Figure 6), while Blood and C stayed within 7% of their medians. With five runs, small ordering differences between languages are noise; the order-of-magnitude contrast is the robust result.
 - **Speed is not the only metric.** Build time, executable size, memory, and developer ergonomics will be added in later reports.
 
 ## 9. Limitations
@@ -147,7 +147,7 @@ Figures 1?3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplotl
 - One dataset size and one algorithm on noiseless data. This is a micro-benchmark, not a general evaluation of the language.
 - Single-threaded, no parallelization.
 - Memory use and binary size are not measured yet.
-- Five runs without a separate warm-up; session-to-session variation is a few percent (up to about 37% across NumPy's individual runs here) and does not support precise ranking claims.
+- Five runs without a separate warm-up; session-to-session variation is a few percent (up to about 36% across NumPy's individual runs here) and does not support precise ranking claims.
 - History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.
 - The integration test uses a deterministic noisy dataset, but none of this replaces evaluation on a real dataset.
 

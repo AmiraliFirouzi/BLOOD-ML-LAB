@@ -1,6 +1,6 @@
 # Report 3: Binary Logistic Regression with Full-Batch Gradient Descent
 
-**Date:** 2026-12-28 · **Algorithm:** binary logistic regression with two features · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-29 · **Algorithm:** binary logistic regression with two features · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -101,11 +101,11 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formul
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-28 |
+| Date | 2026-12-29 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.25 (`#02fef4fd`) |
+| Blood | 0.0.26 (`#2be6ca2d`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -115,10 +115,10 @@ Timing (5 runs per implementation):
 
 | Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown |
 | --- | ---: | ---: | ---: | ---: |
-| Blood 0.0.25 (`--release`) | 32.20 | 33.41 | 33.55 | 1.26x |
-| C (clang 23.1.7, `-O3`) | 24.87 | 26.43 | 26.65 | 1.00x |
-| Python + NumPy | 84.43 | 105.42 | 100.28 | 3.99x |
-| Python (CPython 3.11) | 954.84 | 978.14 | 997.97 | 37.01x |
+| Blood 0.0.26 (`--release`) | 36.01 | 39.63 | 39.03 | 1.02x |
+| C (clang 23.1.7, `-O3`) | 35.47 | 38.68 | 37.99 | 1.00x |
+| Python + NumPy | 143.91 | 200.88 | 206.25 | 5.19x |
+| Python (CPython 3.11) | 1211.81 | 1228.48 | 1283.02 | 31.76x |
 
 Output values (all four implementations agree within `4.4e-16`; `scripts/compare.py` enforces `1e-12`):
 
@@ -154,7 +154,7 @@ Figure 5: maximum relative difference across the four implementations at each ep
 
 ![Per-epoch parity of the four implementations](figures/blood/logistic_regression_history_parity.png)
 
-Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's and C's boxes are narrow (within 3% of the median) but each has two outlier runs (Blood from `0.964x` to `1.058x`, C from `0.941x` to `1.081x`); NumPy's samples spread from `0.801x` to `1.033x` and pure Python's from `0.976x` to `1.072x`.
+Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples span `0.909x-1.025x` its median (39.63 ms), C's `0.917x-1.047x` (38.68 ms), NumPy's `0.716x-1.403x` (200.88 ms), and pure Python's `0.986x-1.164x` (1228.48 ms).
 
 ![Run-to-run timing distribution](figures/blood/runtime_logistic_regression.png)
 
@@ -162,10 +162,10 @@ Figures 1?3 and 6 are drawn by `scripts/plot_logistic_regression.py` with matplo
 
 ## 8. Discussion
 
-- **Blood is 1.26x slower than C here** (33.41 ms vs 26.43 ms). The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains. This is a similar small gap to Report 2 (1.16x) and larger than Report 1 (level); C's `-O3` output remains the native ceiling, and Blood stays in the same order of magnitude.
-- **NumPy is 3.99x slower than C and 3.15x slower than Blood on this workload.** Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate. With a much larger `N` this overhead would amortize; that is a hypothesis for a later experiment, not a claim made here.
-- **Pure Python is 37.0x slower than C**, and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The new history check strengthens this: at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5), though NumPy's vectorized summation differs from the Kahan/sequential sum at 38 epochs by one or two last-place units, and C and pure Python differ from Blood at five epochs.
-- **The three benchmarks tell one story.** Report 1 (many small per-epoch loops) had NumPy 10.5x behind Blood; Report 2 (large one-shot reductions) had NumPy level with C; Report 3 (a medium-sized iterative loop with `exp`) puts NumPy 3.99x behind C and between Blood and pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all four.
+- **Blood is 1.02x slower than C here** (39.63 ms vs 38.68 ms). The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains. This is a similar small gap to Report 2 (Blood 1.18x slower than C) and Report 1 (1.05x slower than C); C's `-O3` output remains the native ceiling, and Blood stays in the same order of magnitude.
+- **NumPy is 5.19x slower than C and 5.07x slower than Blood on this workload** (200.88 ms). Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate. With a much larger `N` this overhead would amortize; that is a hypothesis for a later experiment, not a claim made here.
+- **Pure Python is 31.8x slower than C** (1228.48 ms), and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The new history check strengthens this: at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5), though NumPy's vectorized summation differs from the Kahan/sequential sum at 38 epochs by one or two last-place units, and C and pure Python differ from Blood at five epochs.
+- **The three benchmarks tell one story.** Report 1 (many small per-epoch loops) had NumPy 12.5x behind Blood; Report 2 (large one-shot reductions) had NumPy ahead of Blood and level with C; Report 3 (a medium-sized iterative loop with `exp`) puts NumPy 5.19x behind C and between Blood and pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all five.
 
 ## 9. Limitations
 

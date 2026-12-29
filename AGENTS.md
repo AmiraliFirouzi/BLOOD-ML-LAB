@@ -4,7 +4,7 @@ Read [docs/PROJECT.md](docs/PROJECT.md) (project charter, layout, test policy, b
 
 ## What this repo is
 
-BLOOD ML LAB: from-scratch ML algorithms in Blood 0.0.25 (early pre-alpha) plus reproducible cross-language benchmarks, tests, plots, and reports. Public content is English only. Blood is pinned by `toolchain: "0.0.25"` in `workspace.blood`; do not bump it as a side effect of another task.
+BLOOD ML LAB: from-scratch ML algorithms in Blood 0.0.26 (early pre-alpha) plus reproducible cross-language benchmarks, tests, plots, and reports. Public content is English only. Blood is pinned by `toolchain: "0.0.26"` in `workspace.blood`; do not bump it as a side effect of another task.
 
 ## Commands (from the repo root)
 
@@ -53,7 +53,7 @@ python scripts/plot_linear_regression.py
 4. Blood benchmark + Python/NumPy and C baselines agree numerically (`|diff| <= 1e-12`); `scripts/compare.py` output and plots are written into `docs/results/<name>.md` with date, machine, and versions; state run-to-run variance honestly; update `docs/ROADMAP.md` status.
 5. Anything surprising about Blood (API breaks, workarounds, compiler bugs) goes into a dated `docs/notes/` file.
 
-## Blood 0.0.25 pitfalls (learned the hard way)
+## Blood 0.0.26 pitfalls (learned the hard way)
 
 - Native link on Windows needs the MSVC/UCRT libs in the environment: `scripts/env.ps1` imports `vcvars64.bat` (`LIB`, `INCLUDE`, `LIBPATH`, `WindowsSdkDir`, ...). Without it: `lld-link: error: could not open 'msvcrt.lib'`. Plain `blood check` and `blood test --engine vm` work without clang.
 - `catch` arms must name the error type: `FitError.Empty => ...`; a bare `.Empty` is rejected (`unsupported_pattern`). A catch on a fallible call must produce the call's success type; wrap in `try { let _ = f()?; false } catch { ... }` to map failures to another type.

@@ -1,6 +1,6 @@
 # Setup on a Fresh Machine
 
-This guide explains how to install the toolchain on a fresh machine (Windows, Linux, or macOS) and verify that everything works. Pinned versions: Blood 0.0.25, LLVM 23.1.7 (any clang 16 or newer is sufficient), Python 3.11 or newer.
+This guide explains how to install the toolchain on a fresh machine (Windows, Linux, or macOS) and verify that everything works. Pinned versions: Blood 0.0.26, LLVM 23.1.7 (any clang 16 or newer is sufficient), Python 3.11 or newer.
 
 ## Common prerequisites
 
@@ -12,14 +12,14 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 
 1. **Visual Studio Build Tools:** install Visual Studio Build Tools 2022 with the "Desktop development with C++" workload and the Windows SDK. `scripts/env.ps1` checks for `vswhere.exe` and the toolchain later.
 
-2. **Blood compiler:** download the official installer script and the 0.0.25 archive, verify the SHA-256, and install:
+2. **Blood compiler:** download the official installer script and the 0.0.26 archive, verify the SHA-256, and install:
 
    ```powershell
    $tmp = "$env:TEMP\blood-setup"; New-Item -ItemType Directory -Force $tmp | Out-Null
    curl.exe -fsSL "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -o "$tmp\install.ps1"
-   curl.exe -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-windows-x86_64.zip" -o "$tmp\blood-0.0.25-windows-x86_64.zip"
-   curl.exe -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.25/SHA256SUMS.txt" -o "$tmp\SHA256SUMS.txt"
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$tmp\install.ps1" -ArchivePath "$tmp\blood-0.0.25-windows-x86_64.zip" -ChecksumsPath "$tmp\SHA256SUMS.txt"
+   curl.exe -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-windows-x86_64.zip" -o "$tmp\blood-0.0.26-windows-x86_64.zip"
+   curl.exe -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.26/SHA256SUMS.txt" -o "$tmp\SHA256SUMS.txt"
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$tmp\install.ps1" -ArchivePath "$tmp\blood-0.0.26-windows-x86_64.zip" -ChecksumsPath "$tmp\SHA256SUMS.txt"
    ```
 
    The installer verifies the checksum first, installs Blood under `%LOCALAPPDATA%\Programs\Blood`, and adds `bin` to the user PATH. Open a new terminal and run `blood --version`.
@@ -54,7 +54,7 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 ## Linux (x86-64-v3 or arm64)
 
 - Requirements: glibc 2.27 or newer, Clang 16 or newer, and on x86-64 a CPU with AVX2 (Haswell or Zen and later; for older CPUs set `BLOOD_CPU=generic`). On Ubuntu: `sudo apt-get install -y clang lld`.
-- Install Blood with the official installer: `curl -fsSL https://blood-lang.org/install.sh | sh` (installs into `~/.blood/bin`), or use the manual archive `blood-0.0.25-linux-x86_64.tar.gz` together with `SHA256SUMS.txt` in `~/.local/blood`.
+- Install Blood with the official installer: `curl -fsSL https://blood-lang.org/install.sh | sh` (installs into `~/.blood/bin`), or use the manual archive `blood-0.0.26-linux-x86_64.tar.gz` together with `SHA256SUMS.txt` in `~/.local/blood`.
 - Then:
 
   ```sh
@@ -68,7 +68,7 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 ## macOS (macOS 15 or newer on Apple Silicon)
 
 - Requirements: Xcode Command Line Tools (`xcode-select --install`).
-- Install Blood with the official `install.sh` or the `blood-0.0.25-macos-arm64.tar.gz` archive.
+- Install Blood with the official `install.sh` or the `blood-0.0.26-macos-arm64.tar.gz` archive.
 - Then:
 
   ```sh
@@ -85,7 +85,7 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 
 ## Health checklist
 
-- `blood --version` must print `blood 0.0.25`.
+- `blood --version` must print `blood 0.0.26`.
 - `blood check` must print `ok: check`.
 - `blood pkg fetch` must report two verified dependencies.
 - `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 70 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).

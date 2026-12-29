@@ -1,6 +1,6 @@
 # Report 5: k-Means Clustering with Lloyd's Algorithm and Seeded k-Means++
 
-**Date:** 2026-12-28 · **Algorithm:** Lloyd's k-means clustering with seeded k-means++ initialization · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2026-12-29 · **Algorithm:** Lloyd's k-means clustering with seeded k-means++ initialization · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -107,11 +107,11 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, seeding, 
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-28 |
+| Date | 2026-12-29 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.25 (`#02fef4fd`) |
+| Blood | 0.0.26 (`#2be6ca2d`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -121,10 +121,10 @@ Timing (5 runs per implementation):
 
 | Implementation | Min (ms) | Median (ms) | Mean (ms) | Slowdown | `iterations` | `inertia` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.25 (`--release`) | 9.71 | 14.24 | 13.39 | 2.81x | 36 | `127698.20244749759` |
-| C (clang 23.1.7, `-O3`) | 4.43 | 5.07 | 5.53 | 1.00x | 36 | `127698.20244749759` |
-| Python + NumPy | 246.29 | 251.63 | 277.54 | 49.64x | 36 | `127698.20244749759` |
-| Python (CPython 3.11) | 1770.40 | 2027.66 | 2158.17 | 400.00x | 36 | `127698.20244749759` |
+| Blood 0.0.26 (`--release`) | 9.60 | 11.20 | 11.45 | 2.13x | 36 | `127698.20244749759` |
+| C (clang 23.1.7, `-O3`) | 4.48 | 5.27 | 5.94 | 1.00x | 36 | `127698.20244749759` |
+| Python + NumPy | 258.23 | 263.01 | 270.28 | 49.94x | 36 | `127698.20244749759` |
+| Python (CPython 3.11) | 2373.19 | 2531.47 | 2659.51 | 480.72x | 36 | `127698.20244749759` |
 
 Output values: all four implementations produce identical `iterations`, `inertia`, and 12 centroid coordinates — the maximum spread is exactly `0` for all 14 fields (the parity gate allows `1e-12`):
 
@@ -141,7 +141,7 @@ Output values: all four implementations produce identical `iterations`, `inertia
 
 The 36-entry inertia history is also bit-identical across all four languages (first `186480.9156760544`, last `127698.20244749759`; Section 7 shows it). The final inertia `127,698.20` is within `0.24%` of the `128,000` expected for six independent uniform `8 × 8` squares.
 
-**Run-to-run variance.** This session showed larger timing dispersion than earlier reports: Blood's five samples ranged from `9.71` to `15.56 ms` around a `14.24 ms` median, C's from `4.43` to `7.05 ms` around `5.07 ms`, NumPy's from `246` to `344 ms`, and pure Python's from `1770` to `2830 ms` (Figure 5). The robust readings are the order of magnitude and the exact numerical parity; the precise 2.8x Blood/C ratio can move by a factor within this noise.
+**Run-to-run variance.** This session showed larger timing dispersion than earlier reports: Blood's five samples ranged from `9.60` to `14.25 ms` around an `11.20 ms` median, C's from `4.48` to `8.30 ms` around `5.27 ms`, NumPy's from `258` to `298 ms`, and pure Python's from `2373` to `2994 ms` (Figure 5). The robust readings are the order of magnitude and the exact numerical parity; the precise 2.13x Blood/C ratio can move within this noise.
 
 ## 7. Figures
 
@@ -161,7 +161,7 @@ Figure 4: the same inertia history for all four implementations, rendered in Blo
 
 ![Per-language inertia history](figures/blood/k_means_history.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood ranges from `0.68x` to `1.09x` its median, C from `0.87x` to `1.39x`, NumPy from `0.98x` to `1.37x`, and pure Python from `0.87x` to `1.40x`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood ranges from `0.857x` to `1.273x` its median, C from `0.850x` to `1.575x`, NumPy from `0.982x` to `1.131x`, and pure Python from `0.937x` to `1.183x`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_k_means.png)
 
@@ -169,9 +169,9 @@ Figures 1–3 are drawn by `scripts/plot_k_means.py` with matplotlib 3.11.2; Fig
 
 ## 8. Discussion
 
-- **C is fastest (5.07 ms); Blood is 2.81x slower (14.24 ms).** This is the largest Blood/C gap among the five reports (the others are 1.00x–1.26x, apart from the k-NN C baseline's slow `qsort`). The k-means inner loop is a tight double loop over `Vec` slices with bounds-checked indexing and a helper call per centroid; `clang -O3` sees raw pointers and can keep values in registers. The gap is an implementation observation on this workload, not a language-wide claim; checking hoisted bounds checks or slice iteration in the inner loop is a natural follow-up experiment.
-- **NumPy is 49.6x slower than C and 17.7x slower than Blood (251.6 ms).** Unlike k-NN, where `argsort` kept the whole loop inside NumPy's C code, k-means++ weighted selection and the inertia sum are sequential Python loops in this baseline to match the scalar addition order bit-for-bit. An earlier fully vectorized `.sum()` version was identical in every output except a `5.8e-11` inertia rounding difference (relative `4.6e-16`), which would still pass a relative test but not the project's absolute `1e-12` gate on inertia `≈ 1.3e5`. The vectorized path also allocates `n × k × d` distance arrays on every iteration. NumPy's result here is therefore a statement about the exact-parity implementation, not about NumPy's ceiling.
-- **Pure Python is 400x slower than C (2027.7 ms).** The `36 × 12,000 × 6` distance evaluations run in the interpreter; this is the largest pure-Python/C ratio of the five benchmarks (75x for linear regression, 37x for logistic regression, 23x for statistics, 7.7x for k-NN), as expected for nested scalar loops.
+- **C is fastest (5.27 ms); Blood is 2.13x slower (11.20 ms).** This is the largest Blood/C gap among the five reports (the others are 1.02x-1.18x between Blood and C, and the k-NN C baseline is slower than Blood because of `qsort`). The k-means inner loop is a tight double loop over `Vec` slices with bounds-checked indexing and a helper call per centroid; `clang -O3` sees raw pointers and can keep values in registers. The gap is an implementation observation on this workload, not a language-wide claim; checking hoisted bounds checks or slice iteration in the inner loop is a natural follow-up experiment.
+- **NumPy is 49.9x slower than C and 23.5x slower than Blood (263.0 ms).** Unlike k-NN, where `argsort` kept the whole loop inside NumPy's C code, k-means++ weighted selection and the inertia sum are sequential Python loops in this baseline to match the scalar addition order bit-for-bit. An earlier fully vectorized `.sum()` version was identical in every output except a `5.8e-11` inertia rounding difference (relative `4.6e-16`), which would still pass a relative test but not the project's absolute `1e-12` gate on inertia `≈ 1.3e5`. The vectorized path also allocates `n × k × d` distance arrays on every iteration. NumPy's result here is therefore a statement about the exact-parity implementation, not about NumPy's ceiling.
+- **Pure Python is 481x slower than C (2531.5 ms).** The `36 × 12,000 × 6` distance evaluations run in the interpreter; this is the largest pure-Python/C ratio of the five benchmarks (81x for linear regression, 33x for statistics, 32x for logistic regression, 7x for k-NN), as expected for nested scalar loops.
 - **Numerical parity is exact at every step.** All 14 benchmark outputs and all 36 history values agree to the last bit across the four languages. This required matching Blood's SplitMix64 stream (including the rejection rule in `below(n)`), the k-means++ scan order, tie handling, empty-cluster recovery, and summation order; the effort paid off in deterministic parity rather than tolerance-only agreement.
 - **Determinism and convergence.** The same seed reproduces the same clustering; the objective is non-increasing over the 36 iterations (checked by a test and visible in Figure 2); the final inertia matches the analytic expectation for the generating uniform squares to `0.24%`.
 

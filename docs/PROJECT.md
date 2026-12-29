@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.3, 2026-12-28
+Version 0.4, 2026-12-29
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -20,7 +20,7 @@ What this project is not:
 
 | Topic | Decision |
 | --- | --- |
-| Blood version | `0.0.25`, pinned in `workspace.blood` with `toolchain: "0.0.25"` |
+| Blood version | `0.0.26`, pinned in `workspace.blood` with `toolchain: "0.0.26"` |
 | Public language | English (code, comments, documentation, reports) |
 | Algorithm library | One Blood package named `ml` in `ml/` |
 | Blood benchmark | One package per benchmark in `benchmarks/blood/<name>/`, named `bench.<name>` |
@@ -207,3 +207,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-28 | Step 4 supplement: cross-language cost histories (`--history`), k-NN sweep (`--sweep`), per-epoch parity checks, raw timing samples, run-to-run distribution charts, and a cross-algorithm summary chart; `charts` Blood package renders hemocharts 0.1.0 figures (pinned in `package.lock`) alongside matplotlib; `linear_batch_gradient` added to `ml/linear_regression.blood`. Version 0.5.0, 58 tests. |
 | 2026-12-28 | Step 5 complete: k-means clustering (`ml/k_means.blood`) with Lloyd iterations, seeded k-means++ via `std.rand.seeded`, deterministic ties and empty-cluster recovery, 12 new tests, a four-language benchmark with exact parity over 14 fields and 36 inertia history points, Report 5, and k-means integrated into the hemocharts history/summary pipeline. Version 0.6.0, 70 tests. |
 | 2026-12-28 | Visual refresh: shared Blood dark theme across all matplotlib and hemocharts figures (`scripts/plot_style.py`, `Theme.blood()` palette), new blood-red/black repository banner (`assets/banner-blood.jpg`), and removal of the HOL badge, Blood scan workflow, and HOL branches from the repository. |
+| 2026-12-29 | Dedicated Blood upgrade: installed Blood 0.0.26 (SHA-256 verified), moved the workspace pin to `0.0.26`, confirmed package lock unchanged, compiled and passed all 70 tests natively and on the VM, re-ran all five benchmarks/figures/reports on the new compiler, and updated CI/setup/docs. Version 0.7.0. |

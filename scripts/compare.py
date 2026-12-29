@@ -23,6 +23,7 @@ Exits non-zero when the numerical parity check fails.
 import argparse
 import json
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -31,10 +32,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXE = ".exe" if os.name == "nt" else ""
 
+
+def blood_label():
+    """Read the pinned Blood toolchain from workspace.blood for report labels."""
+    text = (ROOT / "workspace.blood").read_text(encoding="utf-8")
+    match = re.search(r'toolchain:\s*"([^"]+)"', text)
+    version = match.group(1) if match else "unknown"
+    return f"Blood {version} (`--release`)"
+
 BENCHMARKS = {
     "linear_regression": {
         "implementations": [
-            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/linear_regression_blood{EXE}")]),
+            (blood_label(), [str(ROOT / f"results/tmp/linear_regression_blood{EXE}")]),
             ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/linear_regression_c{EXE}")]),
             ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/linear_regression_numpy.py")]),
             ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/linear_regression.py")]),
@@ -44,7 +53,7 @@ BENCHMARKS = {
     },
     "descriptive_stats": {
         "implementations": [
-            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/descriptive_stats_blood{EXE}")]),
+            (blood_label(), [str(ROOT / f"results/tmp/descriptive_stats_blood{EXE}")]),
             ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/descriptive_stats_c{EXE}")]),
             ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/descriptive_stats_numpy.py")]),
             ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/descriptive_stats.py")]),
@@ -54,7 +63,7 @@ BENCHMARKS = {
     },
     "logistic_regression": {
         "implementations": [
-            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/logistic_regression_blood{EXE}")]),
+            (blood_label(), [str(ROOT / f"results/tmp/logistic_regression_blood{EXE}")]),
             ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/logistic_regression_c{EXE}")]),
             ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/logistic_regression_numpy.py")]),
             ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/logistic_regression.py")]),
@@ -64,7 +73,7 @@ BENCHMARKS = {
     },
     "k_nearest_neighbors": {
         "implementations": [
-            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/k_nearest_neighbors_blood{EXE}")]),
+            (blood_label(), [str(ROOT / f"results/tmp/k_nearest_neighbors_blood{EXE}")]),
             ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/k_nearest_neighbors_c{EXE}")]),
             ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/k_nearest_neighbors_numpy.py")]),
             ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/k_nearest_neighbors.py")]),
@@ -74,7 +83,7 @@ BENCHMARKS = {
     },
     "k_means": {
         "implementations": [
-            ("Blood 0.0.25 (`--release`)", [str(ROOT / f"results/tmp/k_means_blood{EXE}")]),
+            (blood_label(), [str(ROOT / f"results/tmp/k_means_blood{EXE}")]),
             ("C (clang 23.1.7, `-O3`)", [str(ROOT / f"results/tmp/k_means_c{EXE}")]),
             ("Python + NumPy", [sys.executable, str(ROOT / "benchmarks/python/k_means_numpy.py")]),
             ("Python (CPython 3.11)", [sys.executable, str(ROOT / "benchmarks/python/k_means.py")]),
