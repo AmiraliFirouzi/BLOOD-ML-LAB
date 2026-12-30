@@ -101,7 +101,7 @@ All times are milliseconds for the timed fit/query batch.
   original k-NN benchmark showed Blood faster than C only because the C exact-parity
   baseline also sorted all neighbours with `qsort`; see the peak-track report.
 - **k-means scales linearly for all three implementations, with a stable Blood/C ratio.**
-  Blood is about `1.6–1.8x` C across two orders of magnitude in `n` (for example
+  Blood is about `1.6–1.85x` C across two orders of magnitude in `n` (for example
   `1,692 ms` C vs `3,127 ms` Blood at 3.07M points), consistent with the per-distance
   validation and bounds-trap overhead documented in the system analysis. NumPy is
   `~17.1x` slower than C at the largest size (`28.9 s` vs `1.69 s`): its per-iteration

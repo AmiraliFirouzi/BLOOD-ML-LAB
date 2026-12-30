@@ -169,8 +169,9 @@ and the output logit for every training sample in every epoch (`300 * 1,000` sam
 1.2 million explicit finiteness checks in the hidden loop plus the update checks. The
 compiled Blood `mlp_gradient` contains 10 `bzhiq` checks and 11 bounds-trap call sites;
 C has no bounds/validation checks in the gradient body, and safe Rust has one cold
-`panic_bounds_check` site. MLP is now Blood's largest core relative gap (`28.32 ms` vs C
-`22.36 ms`, `1.27x`; Rust `27.54 ms`, between them), consistent with `exp` work dominating
+`panic_bounds_check` site. MLP is now Blood's largest core relative gap among the three
+small-`d` workloads studied here (`28.32 ms` vs C `22.36 ms`, `1.27x`; Rust `27.54 ms`,
+between them), consistent with `exp` work dominating
 both sides while explicit validation and repeated model checks remain in Blood's epoch
 loop.
 

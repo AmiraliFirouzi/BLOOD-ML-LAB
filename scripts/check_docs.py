@@ -47,6 +47,7 @@ OBSOLETE_CLAIMS = (
     "about 272 KB",
     "about 1.1 MB",
     "3,115 lines",
+    "4-component sweep within `2.3e-16`",
 )
 
 
@@ -87,6 +88,16 @@ def check_macros(files):
     for path in files:
         if "\\operatorname" in strip_code(path.read_text(encoding="utf-8")):
             bad.append(str(path.relative_to(ROOT)))
+    return bad
+
+
+def check_corrupted_table_math(files):
+    """Guard against accidental replacement of ± by ? in numeric table cells."""
+    bad = []
+    for path in files:
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if line.startswith("|") and " ? " in line and any(ch.isdigit() for ch in line):
+                bad.append(f"{path.relative_to(ROOT)}:{lineno}")
     return bad
 
 
@@ -224,6 +235,9 @@ def main():
         raise SystemExit("docs check: broken relative links:\n  " + "\n  ".join(bad_links))
     if bad_macros:
         raise SystemExit("docs check: disallowed \\operatorname macro in: " + ", ".join(bad_macros))
+    corrupted = check_corrupted_table_math(files)
+    if corrupted:
+        raise SystemExit("docs check: corrupted ±/table cells: " + ", ".join(corrupted))
     total, counts = check_tests_registry()
     listed_count = check_registry_names()
     check_personal_paths()

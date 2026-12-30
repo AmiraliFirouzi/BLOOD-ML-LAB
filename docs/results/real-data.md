@@ -83,15 +83,15 @@ mean in brackets):
 
 | Dataset | Majority | Logistic | Gaussian NB | k-NN | CART | MLP |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| WDBC | 0.6268 ? 0.0000 [0.6268, 0.6268] | 0.9430 ? 0.0167 [0.9331, 0.9528] | 0.9113 ? 0.0153 [0.9014, 0.9197] | 0.9246 ? 0.0156 [0.9162, 0.9338] | 0.9338 ? 0.0101 [0.9282, 0.9401] | 0.9479 ? 0.0167 [0.9380, 0.9577] |
-| Ionosphere | 0.6437 ? 0.0000 [0.6437, 0.6437] | 0.5908 ? 0.0261 [0.5759, 0.6057] | 0.6724 ? 0.0312 [0.6540, 0.6908] | 0.7793 ? 0.0605 [0.7494, 0.8195] | 0.7816 ? 0.0347 [0.7621, 0.8023] | 0.7333 ? 0.0516 [0.7011, 0.7598] |
+| WDBC | 0.6268 ± 0.0000 [0.6268, 0.6268] | 0.9430 ± 0.0167 [0.9331, 0.9528] | 0.9113 ± 0.0153 [0.9014, 0.9197] | 0.9246 ± 0.0156 [0.9162, 0.9338] | 0.9338 ± 0.0101 [0.9282, 0.9401] | 0.9479 ± 0.0167 [0.9380, 0.9577] |
+| Ionosphere | 0.6437 ± 0.0000 [0.6437, 0.6437] | 0.5908 ± 0.0261 [0.5759, 0.6057] | 0.6724 ± 0.0312 [0.6540, 0.6908] | 0.7793 ± 0.0605 [0.7494, 0.8195] | 0.7816 ± 0.0347 [0.7621, 0.8023] | 0.7333 ± 0.0516 [0.7011, 0.7598] |
 
 Holdout log loss (nats), mean ± standard deviation [bootstrap 95% CI]:
 
 | Dataset | Logistic | Gaussian NB | MLP |
 | --- | ---: | ---: | ---: |
-| WDBC | 0.1466 ? 0.0235 [0.1327, 0.1611] | 0.2652 ? 0.1473 [0.2113, 0.3615] | 0.1485 ? 0.0299 [0.1303, 0.1661] |
-| Ionosphere | 0.6271 ? 0.0285 [0.6092, 0.6430] | 0.6219 ? 0.0393 [0.5977, 0.6454] | 0.5587 ? 0.0329 [0.5402, 0.5782] |
+| WDBC | 0.1466 ± 0.0235 [0.1327, 0.1611] | 0.2652 ± 0.1473 [0.2113, 0.3615] | 0.1485 ± 0.0299 [0.1303, 0.1661] |
+| Ionosphere | 0.6271 ± 0.0285 [0.6092, 0.6430] | 0.6219 ± 0.0393 [0.5977, 0.6454] | 0.5587 ± 0.0329 [0.5402, 0.5782] |
 
 ![Real-data holdout accuracy](figures/blood/real_data_accuracy.png)
 
@@ -107,7 +107,7 @@ Holdout log loss (nats), mean ± standard deviation [bootstrap 95% CI]:
 - **Ionosphere is harder in a two-dimensional linear subspace, and the repeated splits expose
   variance.** The 34 radar features are only about 40% explained by two PCs. k-NN (`0.7793`
   but large seed SD `0.0605`) and CART (`0.7816 ± 0.0347`) lead; MLP `0.7333`, NB `0.6724`,
-  and logistic regression `0.5908` (CI `[0.5747, 0.6057]`, below majority `0.6437`) show the
+  and logistic regression `0.5908` (CI `[0.5759, 0.6057]`, below majority `0.6437`) show the
   weakness of a linear boundary on a truncated two-component representation. This is a
   limitation of the two-feature classifier interface, not a parsing or PCA convergence
   failure: PCA ratios match the independent NumPy reference on every split.

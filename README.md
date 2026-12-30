@@ -36,7 +36,7 @@ The goal is not to replace NumPy or PyTorch. It is to measure, one algorithm at 
 | 5 | k-means clustering (12,000 points, k = 6, 36 Lloyd iterations) | 7.8 ms (1.00x) | 9.0 ms (1.15x) | 146.0 ms (18.64x) | 1615.5 ms (206.28x) | 14 fields and 36 history values identical | [Report 5](docs/results/k-means.md) |
 | 6 | Decision tree, CART with Gini impurity (10,000 train / 2,500 test, depth 6, leaf 5) | 14.6 ms (1.03x) | 14.2 ms (1.00x) | 95.8 ms (6.75x) | 134.2 ms (9.46x) | 8 fields identical; 10 depth rows identical | [Report 6](docs/results/decision-tree.md) |
 | 7 | Gaussian naive Bayes (200k train / 50k test, variance floor `1e-6`) | 1.3 ms (1.00x) | 1.3 ms (1.01x) | 9.9 ms (7.84x) | 137.8 ms (108.63x) | 16 fields identical; 10 floor rows within `1.1e-16` | [Report 7](docs/results/naive-bayes.md) |
-| 8 | PCA with power iteration (100k x 4, 2 components) | 2.4 ms (1.10x) | 2.2 ms (1.00x) | 5.7 ms (2.57x) | 419.9 ms (189.27x) | 28 fields within `8.9e-16`; 4-component sweep within `2.3e-16` | [Report 8](docs/results/pca.md) |
+| 8 | PCA with power iteration (100k x 4, 2 components) | 2.4 ms (1.10x) | 2.2 ms (1.00x) | 5.7 ms (2.57x) | 419.9 ms (189.27x) | 28 fields within `8.9e-16`; 4-component sweep within `2.2e-16` | [Report 8](docs/results/pca.md) |
 | 9 | Two-layer MLP with backpropagation (1,000 train / 400 test, 4 hidden, 300 epochs) | 28.3 ms (1.27x) | 22.4 ms (1.00x) | 70.4 ms (3.15x) | 1389.0 ms (62.12x) | 22 fields within `2.7e-15`; 301 history points within `6.7e-16` | [Report 9](docs/results/mlp.md) |
 
 **What stands out**

@@ -28,7 +28,7 @@ from the `linux-full-benchmarks` artifact.
 
 Method: the same `scripts/compare.py` randomized/interleaved 20-repetition session
 (order seed `20261230`, two untimed warm-ups), with C and Rust runtime shape parameters
-hidden behind `volatile`/`std::black_box` and non-inlined `fit_*` functions. Core, peak,
+hidden behind `volatile`/`std::hint::black_box` and non-inlined `fit_*` functions. Core, peak,
 optional Rust, and both large-input comparisons ran in fresh invocations on the Linux
 runner; every configured parity field passed the `1e-12` absolute/relative gate. The
 machine, CPU model/caches, operating system, and tool versions differ from the Windows
