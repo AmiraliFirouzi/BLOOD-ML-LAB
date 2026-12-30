@@ -101,3 +101,19 @@ drift warning (`31.6%`, C row), which is reported explicitly.
   `scripts/system_metrics.py --runs 3`, `scripts/ablation_kmeans.py`,
   `scripts/isa_flags_study.py`, `scripts/plot_supplement.py`, `scripts/plot_linux.py`,
   `scripts/prepare_chart_data.py`, and `blood run charts.main` pass.
+
+## Post-evaluation clarifications
+
+- `docs/results/scaling.md` now states that `benchmarks/c/scaling.c` keeps `d=2` and `k=6`
+  as compile-time constants, unlike the runtime-shape-aligned `benchmarks/c/k_means.c`
+  (`9.04 ms` main C vs `4.825 ms` shape-specialized scaling C at `n=12,000`); the discussion
+  no longer attributes the scaling Blood/C gap only to validation/bounds overhead and cites
+  the system-analysis ablation (C check `9.45 -> 17.09 ms`, Blood `8.31 ms`).
+- Removed the stale "small-`d` PCA loops still pay a bounds/abstraction cost in Rust"
+  sentence from `rust-comparison.md` and `system-analysis.md`; safe Rust is fastest on PCA
+  on Windows (`1.43 ms`) and Linux (`0.97 ms`).
+- Added the Linux large-input naive Bayes comparison (`114.49 ms` Blood vs `48.90 ms` C,
+  `2.34x`) against Windows (`63.76 ms` vs `61.66 ms`, `1.03x`) to `linux-benchmarks.md`.
+- Labelled the Blood bars `(warm cache)` in `system_metrics.png` via
+  `scripts/plot_supplement.py` so the chart cannot be mistaken for cold-cache Blood
+  compilation.

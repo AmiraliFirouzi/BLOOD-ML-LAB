@@ -99,7 +99,7 @@ includes data generation outside the timed fit region.
 
 ![Compile time and peak RSS](figures/blood/system_metrics.png)
 
-*Figure 1: left, median fresh compile time with warm/incremental Blood build cache (3 timed runs after one warm-up; cold-cache Blood values are in the table above); right, whole-process peak RSS on a logarithmic axis (`scripts/plot_supplement.py`).*
+*Figure 1: left, median fresh compile time; Blood bars are labelled `(warm cache)` (3 timed runs after one warm-up; cold-cache Blood values are in the table above); right, whole-process peak RSS on a logarithmic axis (`scripts/plot_supplement.py`).*
 
 ## 4. What is inside the Blood hot functions
 
@@ -217,9 +217,9 @@ validation pattern; it is not a validation-free Blood build (see limitations).
   parameters aligned, Blood is fastest on k-means (`7.83` vs C `9.04` and Rust `10.13 ms`),
   C is fastest on MLP (`22.36` vs Rust `27.54` and Blood `28.32 ms`), and Rust is fastest on
   PCA (`1.43` vs C `2.22` and Blood `2.43 ms`); see
-  [`rust-comparison.md`](rust-comparison.md). Generic indexed loops still impose some cost
-  in Rust's small-`d` PCA loops, while default bounds checks do not prevent Rust/C from
-  leading MLP/PCA.
+  [`rust-comparison.md`](rust-comparison.md). Generic indexed loops do not impose a dominant
+  PCA penalty: safe Rust is fastest on PCA on both Windows (`1.43 ms`) and Linux (`0.97 ms`),
+  and default bounds checks do not prevent Rust/C from leading MLP/PCA.
 - **Supported by source and assembly:** (i) Blood's explicit `is_finite`/overflow checks
   embedded in hot loops and repeated model/input validation; (ii) an extra full finite
   validation pass and checked arithmetic in PCA (the constant-column scan is mirrored in

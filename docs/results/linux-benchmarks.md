@@ -105,7 +105,9 @@ artifact JSONs (`scripts/plot_linux.py`).*
   benchmarks, NumPy leads descriptive statistics and k-NN, and Blood leads k-means
   (`4.11 ms` vs C `5.31 ms`). Safe Rust leads PCA (`0.97 ms` vs C `1.23 ms` and Blood
   `1.56 ms`); on k-means Blood `4.11 ms` beats C `5.31 ms` and Rust `6.47 ms`, while on
-  MLP C `10.04 ms` beats Rust `13.29 ms` and Blood `16.77 ms`.
+  MLP C `10.04 ms` beats Rust `13.29 ms` and Blood `16.77 ms`. The large-input naive Bayes
+  gap is wider on Linux (`114.49 ms` Blood vs `48.90 ms` C, `2.34x`) than on Windows
+  (`63.76 ms` vs `61.66 ms`, `1.03x`), so that ratio is platform-sensitive.
 - Linux absolute times are lower than the Windows laptop for most workloads, but the
   hardware differs (Xeon 6973P-C server vCPUs with large caches versus a mobile
   i7-1065G7), so only within-run ratios and consistency of ordering should be compared.

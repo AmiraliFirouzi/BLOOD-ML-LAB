@@ -26,6 +26,9 @@ for the fixed-size parity benchmarks.
 - k-means: `d = 2`, `k = 6`, `max_iter = 50`, `seed = 7`, same generator and Lloyd update
   as the main benchmark; `n` in `{12,000, 48,000, 192,000, 768,000, 3,072,000}`. NumPy uses
   the vectorized peak implementation (`np.cumsum`/`searchsorted`, matrix-multiply distances).
+  Unlike the runtime-shape-aligned fixed-size `benchmarks/c/k_means.c`, `benchmarks/c/scaling.c`
+  keeps `d = 2` and `k = 6` as compile-time constants, so `clang -O3` specializes its k-means
+  loops for these shapes.
 - PCA: the scaling generator mixes two deterministic signal directions with isotropic
   noise (seedless integer-mixer formula in the scaling sources), `components = 2`,
   `max_iter = 500`, `tol = 1e-10`. Two sweeps: `n` in
@@ -100,11 +103,17 @@ All times are milliseconds for the timed fit/query batch.
   temporary allocation, so cache attribution is not isolated. This also explains why the
   original k-NN benchmark showed Blood faster than C only because the C exact-parity
   baseline also sorted all neighbours with `qsort`; see the peak-track report.
-- **k-means scales linearly for all three implementations, with a stable Blood/C ratio.**
+- **k-means scales linearly for all three implementations; the C baseline is shape-specialized.**
   Blood is about `1.6–1.85x` C across two orders of magnitude in `n` (for example
-  `1,692 ms` C vs `3,127 ms` Blood at 3.07M points), consistent with the per-distance
-  validation and bounds-trap overhead documented in the system analysis. NumPy is
-  `~17.1x` slower than C at the largest size (`28.9 s` vs `1.69 s`): its per-iteration
+  `1,692 ms` C vs `3,127 ms` Blood at 3.07M points), but `benchmarks/c/scaling.c` keeps
+  `d = 2` and `k = 6` as compile-time constants so `clang -O3` inlines and specializes its
+  distance/Lloyd loops; the fixed-size runtime-shape-aligned `benchmarks/c/k_means.c` on
+  the same `n = 12,000` is slower (`9.04 ms` vs scaling C `4.825 ms`), and Blood (`7.83 ms`)
+  beats it in the main session. The scaling Blood/C gap therefore compares Blood against a
+  shape-specialized C baseline and should not be attributed to validation/bounds overhead
+  alone; the system-analysis ablation shows that adding the per-distance `isfinite` check to
+  C raises C from `9.45` to `17.09 ms`, while Blood's checked fit remains `8.31 ms`. NumPy
+  is `~17.1x` slower than C at the largest size (`28.9 s` vs `1.69 s`): its per-iteration
   Python/NumPy dispatch and large temporaries scale with `n` and dominate despite
   vectorized arithmetic.
 - **PCA scales linearly in `n` and quadratically in `d`.** The `n` sweep stays around

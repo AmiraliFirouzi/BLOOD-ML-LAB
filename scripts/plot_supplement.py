@@ -144,13 +144,19 @@ def plot_system():
     langs = [l for l in ("blood", "c", "rust")
              if all(l in data["compile"][w] for w in workloads)]
     width = 0.8 / max(len(langs), 1)
+    max_val = max(data["compile"][w][l]["median_ms"] for w in workloads for l in langs)
     for idx, lang in enumerate(langs):
         vals = [data["compile"][w][lang]["median_ms"] for w in workloads]
-        ax.bar(x + (idx - (len(langs) - 1) / 2.0) * width, vals, width,
-               color=colors[lang], label=lang.capitalize())
+        positions = x + (idx - (len(langs) - 1) / 2.0) * width
+        ax.bar(positions, vals, width, color=colors[lang], label=lang.capitalize())
+        if lang == "blood":
+            for xpos, val in zip(positions, vals):
+                ax.text(xpos, val, "(warm cache)", ha="center", va="bottom",
+                        fontsize=6.5, color=st.TEXT)
     ax.set_xticks(x)
     ax.set_xticklabels(["k-means", "PCA", "MLP"])
     ax.set_ylabel(f"compile time (ms, warm cache, median of {data['runs']})")
+    ax.set_ylim(0, max_val * 1.2)
     st.title_left(ax, "Compile time (warm cache)", fontsize=11)
     st.style_axes(ax)
     st.style_legend(ax, loc="upper right")
