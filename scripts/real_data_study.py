@@ -45,7 +45,7 @@ DATASETS = [
         "csv": "datasets/wdbc.csv",
         "dims": 30,
         "positive": "M",
-        "sha256": "17abf6ebcae4f43c4637259d4c12630b5e83a70b8e081e57692ae252c6e230c0",
+        "sha256": "9dc3ead392926fbfab60899eb1d77efc3bd03afe10b3d8d9800319ae64866896",
         "title": "Breast Cancer Wisconsin (Diagnostic)",
         "source": "UCI Machine Learning Repository, dataset 17, DOI 10.24432/C5DW2B",
         "license": "CC BY 4.0",
@@ -55,7 +55,7 @@ DATASETS = [
         "csv": "datasets/ionosphere.csv",
         "dims": 34,
         "positive": "g",
-        "sha256": "648e4c1c1bb9777d27cf50438c2355e44404cbb594e80f0c2178a06acc4c110a",
+        "sha256": "a0fc5e23b417f45b099955915a3d246d9731a68cf6792e5e8538fb2f14f8c6e0",
         "title": "Johns Hopkins Ionosphere",
         "source": "UCI Machine Learning Repository, dataset 52, DOI 10.24432/C5W01B",
         "license": "CC BY 4.0",
@@ -115,6 +115,16 @@ def sha256_file(path):
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def sha256_canonical_csv(path):
+    """Hash committed CSV bytes with CRLF normalized to LF (canonical Git blob bytes)."""
+    raw = path.read_bytes()
+    if b"\r\n" in raw:
+        if b"\n" in raw.replace(b"\r\n", b""):
+            raise RuntimeError(f"{path}: mixed CRLF and LF line endings")
+        raw = raw.replace(b"\r\n", b"\n")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def split_indices(y, seed=None):
@@ -214,7 +224,7 @@ def main():
     for spec in DATASETS:
         csv_rel = spec["csv"]
         csv_path = ROOT / csv_rel
-        actual_sha = sha256_file(csv_path)
+        actual_sha = sha256_canonical_csv(csv_path)
         if actual_sha != spec["sha256"]:
             raise RuntimeError(f"{csv_rel}: SHA-256 mismatch: {actual_sha} != {spec['sha256']}")
 

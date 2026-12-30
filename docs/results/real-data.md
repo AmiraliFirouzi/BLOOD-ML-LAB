@@ -13,18 +13,19 @@ International license (CC BY 4.0):
 - **Breast Cancer Wisconsin (Diagnostic)** — `datasets/wdbc.csv`, 569 rows, 30 numeric
   features, 357 benign / 212 malignant. UCI Machine Learning Repository dataset 17,
   DOI [10.24432/C5DW2B](https://doi.org/10.24432/C5DW2B); creators Wolberg, Mangasarian,
-  Street, and Street (1993). Committed SHA-256:
-  `17abf6ebcae4f43c4637259d4c12630b5e83a70b8e081e57692ae252c6e230c0`.
+  Street, and Street (1993). Committed SHA-256 (canonical LF bytes):
+  `9dc3ead392926fbfab60899eb1d77efc3bd03afe10b3d8d9800319ae64866896`.
 - **Johns Hopkins Ionosphere** — `datasets/ionosphere.csv`, 351 rows, 34 numeric features,
   225 `g` (good radar return) / 126 `b` (bad). UCI dataset 52,
   DOI [10.24432/C5W01B](https://doi.org/10.24432/C5W01B); creators Sigillito, Wing, Hutton,
-  and Baker (1989). Committed SHA-256:
-  `648e4c1c1bb9777d27cf50438c2355e44404cbb594e80f0c2178a06acc4c110a`.
+  and Baker (1989). Committed SHA-256 (canonical LF bytes):
+  `a0fc5e23b417f45b099955915a3d246d9731a68cf6792e5e8538fb2f14f8c6e0`.
 
 Exact download URLs, raw and committed SHA-256 checksums, transformations (WDBC drops the
 ID column, header added, label moved last), and license attribution are recorded in
 [`datasets/README.md`](../../datasets/README.md). `scripts/real_data_study.py` verifies both
-committed checksums before every run.
+committed checksums before every run (normalizing a CRLF Windows checkout to canonical LF
+bytes and rejecting mixed line endings).
 
 ## 2. Protocol: two-PC pipeline pilot
 

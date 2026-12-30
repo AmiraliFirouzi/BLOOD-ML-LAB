@@ -22,8 +22,8 @@ on the same date.
   original order and are renamed `f0`..`f29`; the diagnosis column (`M` = malignant,
   `B` = benign) is moved to the last column `label`; a header row was added. No values
   were changed. 569 rows (357 benign, 212 malignant).
-- Committed file SHA-256:
-  `17abf6ebcae4f43c4637259d4c12630b5e83a70b8e081e57692ae252c6e230c0`.
+- Committed file SHA-256 (canonical LF bytes as stored in Git):
+  `9dc3ead392926fbfab60899eb1d77efc3bd03afe10b3d8d9800319ae64866896`.
 
 ## Johns Hopkins Ionosphere — `ionosphere.csv`
 
@@ -39,8 +39,8 @@ on the same date.
 - Transformation: the 34 numeric features keep their original order and are named
   `f0`..`f33`; the final `g`/`b` label column is named `label`; a header row was added.
   No values were changed. 351 rows (225 `g`, 126 `b`).
-- Committed file SHA-256:
-  `648e4c1c1bb9777d27cf50438c2355e44404cbb594e80f0c2178a06acc4c110a`.
+- Committed file SHA-256 (canonical LF bytes as stored in Git):
+  `a0fc5e23b417f45b099955915a3d246d9731a68cf6792e5e8538fb2f14f8c6e0`.
 
 ## Processing notes
 
@@ -51,5 +51,6 @@ standardizes features with training mean and population standard deviation (floo
 `1e-12`), fits PCA on the training split, whitens the first two component scores, and then
 fits the two-feature classifiers (logistic regression, Gaussian naive Bayes, k-NN, decision
 tree, MLP). `scripts/real_data_study.py` verifies both committed SHA-256 checksums before
-running. See [`docs/results/real-data.md`](../docs/results/real-data.md) for the protocol
+running (a CRLF Windows checkout is normalized to LF canonical bytes before hashing, and
+mixed line endings are rejected). See [`docs/results/real-data.md`](../docs/results/real-data.md) for the protocol
 and results.

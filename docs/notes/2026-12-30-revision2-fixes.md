@@ -62,9 +62,11 @@ Notes from addressing the second independent evaluation (Revision 2 in the local
 
 ## Real data and provenance (NEW-05, NEW-06)
 
-- `datasets/README.md` now records the committed Ionosphere SHA-256
-  `648e4c1c1bb9777d27cf50438c2355e44404cbb594e80f0c2178a06acc4c110a` as well as the WDBC
-  hash and raw hashes.
+- `datasets/README.md` records both committed SHA-256 values for their canonical LF blob
+  bytes (`wdbc.csv` `9dc3ead3...64866896`, `ionosphere.csv` `a0fc5e23...14f8c6e0`) as well
+  as the raw download hashes. `scripts/real_data_study.py` normalizes CRLF checkouts to LF
+  (rejecting mixed line endings) before hashing, so Windows and Linux checkouts verify the
+  same committed content.
 - `scripts/real_data_study.py` verifies both committed dataset SHA-256 values on every
   run. The standardization rule is consistently a standard-deviation floor of `1e-12` in
   Blood (`benchmarks/blood/real_data/main.blood`) and the NumPy reference (previously a
