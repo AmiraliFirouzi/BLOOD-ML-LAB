@@ -264,7 +264,9 @@ def main():
         if not tables:
             errors.append(f"{path.relative_to(ROOT)}: no timing table found")
             continue
-        core_labels = sorted(row["label"] for row in rows.values() if row.get("core", True))
+        core_labels = sorted(
+            canonical_label(row["label"]) for row in rows.values() if row.get("core", True)
+        )
         errors.extend(check_table(path, tables[0], rows, data, expected_labels=core_labels))
         provenance_names = [name]
         if filename in EXTRA_TABLES:

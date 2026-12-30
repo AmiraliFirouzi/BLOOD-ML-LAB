@@ -81,7 +81,7 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 
 ## Reproduce all benchmarks and figures
 
-After installing the toolchain and Python dependencies, run the checks and one benchmark with the short sequence in [README.md](../README.md#quick-start). The complete reproduction pipeline for the nine fixed benchmarks (peak and optional Rust rows run in the same randomized/interleaved comparison JSON per benchmark), the large-input naive Bayes/PCA precision runs, the scaling and real-data studies, and all 55 PNGs in `docs/results/figures/blood/` is below. It writes build outputs and comparison data to the gitignored `results/tmp/`. The full 20-run session takes roughly 20 minutes on the reference machine; CI uses 3 timed runs for quick parity checks.
+After installing the toolchain and Python dependencies, run the checks and one benchmark with the short sequence in [README.md](../README.md#quick-start). The complete reproduction pipeline for the nine fixed benchmarks (peak and optional Rust rows run in the same randomized/interleaved comparison JSON per benchmark), the large-input naive Bayes/PCA precision runs, the scaling, ISA-control, validation-ablation, system-metrics, and real-data studies, and all 55 base PNGs in `docs/results/figures/blood/` (56 with the Linux supplement) is below. It writes build outputs and comparison data to the gitignored `results/tmp/`. The full 20-run session takes roughly 20 minutes on the reference machine; CI uses 3 timed runs (and one scaling repeat) for quick parity checks. `scripts/system_metrics.py` reports both warm-cache and cold-cache Blood builds, and `scripts/scaling_study.py` defaults to five repeated fits per scenario/language with median `fit_ns` and raw samples stored in JSON.
 
 ### Windows (PowerShell)
 
@@ -106,10 +106,14 @@ python scripts\test_pca_edges.py
 python scripts\prepare_chart_data.py
 blood run charts.main
 python scripts\system_metrics.py --runs 3
-python scripts\scaling_study.py
+python scripts\scaling_study.py --repeats 5
+python scripts\ablation_kmeans.py --runs 20 --warmups 2
+python scripts\isa_flags_study.py --runs 20 --warmups 2 --scaling-repeats 5
 python scripts\real_data_study.py
 python scripts\plot_supplement.py
 ```
+
+For the separate full 20-repetition Linux session, trigger `.github/workflows/linux-benchmarks.yml`, download its `linux-full-benchmarks` artifact to `results/tmp/linux_artifact/`, and run `python scripts/plot_linux.py`; see `docs/results/linux-benchmarks.md`.
 
 ### Linux / macOS
 
@@ -134,14 +138,16 @@ python scripts/test_pca_edges.py
 python scripts/prepare_chart_data.py
 blood run charts.main
 python scripts/system_metrics.py --runs 3
-python scripts/scaling_study.py
+python scripts/scaling_study.py --repeats 5
+python scripts/ablation_kmeans.py --runs 20 --warmups 2
+python scripts/isa_flags_study.py --runs 20 --warmups 2 --scaling-repeats 5
 python scripts/real_data_study.py
 python scripts/plot_supplement.py
 ```
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification (Windows installs `install.ps1` from the pinned `v0.0.26` tag, not mutable `HEAD`), fetches the Blood packages pinned in `package.lock` (`blood pkg fetch`), runs `blood check`, the native and VM test suites, `blood lint`, and builds the benchmark binaries (including scaling, real-data, peak, and Rust when `rustc` is available). The Linux job also runs `scripts/test_harness.py`, `scripts/check_docs.py`, `scripts/test_pca_edges.py`, the nine consolidated `compare.py` runs (core + peak + Rust rows in one randomized interleaved invocation per benchmark; 3 timed runs, 0 warm-ups for CI speed), the two large-input parity runs, the matplotlib plot scripts, `real_data_study.py`, `scaling_study.py`, `system_metrics.py`, `plot_supplement.py`, `prepare_chart_data.py`, and `blood run charts.main`. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods; it runs the same checks and figure pipeline as Linux.
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification (Windows installs `install.ps1` from the pinned `v0.0.26` tag, not mutable `HEAD`), fetches the Blood packages pinned in `package.lock` (`blood pkg fetch`), runs `blood check`, the native and VM test suites, `blood lint`, and builds the benchmark binaries (including scaling, real-data, peak, and Rust when `rustc` is available). The Linux job also runs `scripts/test_harness.py`, `scripts/check_docs.py`, `scripts/test_pca_edges.py`, the nine consolidated `compare.py` runs (core + peak + Rust rows in one randomized interleaved invocation per benchmark; 3 timed runs, 0 warm-ups for CI speed), the two large-input parity runs, the matplotlib plot scripts, `real_data_study.py`, `scaling_study.py --repeats 1`, `ablation_kmeans.py`, `isa_flags_study.py` (with `--runs 3 --warmups 0 --scaling-repeats 1`; Linux x86-64 only), `system_metrics.py --runs 1`, `plot_supplement.py`, `prepare_chart_data.py`, and `blood run charts.main`. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods; it runs the same checks and figure pipeline as Linux except the x86-64 ISA-control step. For a full 20-repetition session on a real Linux GitHub runner, the manual workflow `.github/workflows/linux-benchmarks.yml` runs all nine fixed benchmarks plus both large-input comparisons and uploads the JSONs and environment/hardware report as the `linux-full-benchmarks` artifact.
 
 ## Health checklist
 
@@ -154,10 +160,11 @@ python scripts/plot_supplement.py
 - `python scripts/check_docs.py` must print `docs check: ok ...` (checks relative links, disallowed math macros, test-registry counts and `blood --list` names when available, version agreement, personal-path guards, and obsolete-claim guards).
 - `python scripts/test_pca_edges.py` must pass the Python/NumPy/scaling PCA edge cases and the C/Rust `--edge-check` modes (constant columns, rank deficiency, weak 4D/64D components).
 - `python scripts/check_reports.py` (after the nine fixed `compare.py` runs and the two large-input runs) must report that the nine report timing tables, large-input tables, peak/Rust comparison tables, and the README summary table match `results/tmp/compare_*.json` (exact values for 20-run JSONs, schema/labels in CI's 3-run smoke mode). Optional Rust rows are skipped cleanly in the 3-run smoke mode; reproducing the committed 20-run reports and their Rust comparison tables requires a Rust toolchain (`rustc`).
-- `python scripts/scaling_study.py` must print parity for every k-NN/k-means/PCA size and write `results/tmp/scaling.json`; `python scripts/real_data_study.py` must verify both committed dataset SHA-256 checksums, the Blood PCA ratios against NumPy for the systematic smoke split and every seeded split, and write `results/tmp/real_data.json` with repeated-split mean ± SD/bootstrap CIs.
+- `python scripts/scaling_study.py` must print parity for every k-NN/k-means/PCA size and repetition and write `results/tmp/scaling.json` with median `fit_ns` plus raw `fit_samples_ns` for every scenario/language (default five repeats); `python scripts/ablation_kmeans.py` must report parity for Blood, C, and C-with-finite-check and write `results/tmp/ablation_kmeans.json`; `python scripts/isa_flags_study.py` (after scaling) must verify parity for the aligned x86-64-v3 C/Rust controls and write `results/tmp/isa_flags.json`; `python scripts/system_metrics.py` must report warm/incremental and cold-cache Blood compile medians; `python scripts/real_data_study.py` must verify both committed dataset SHA-256 checksums, the Blood PCA ratios against NumPy for the systematic smoke split and every seeded split, and write `results/tmp/real_data.json` with repeated-split mean ± SD/bootstrap CIs.
 - The nine Python plot scripts (`plot_linear_regression.py`, `plot_descriptive_stats.py`, `plot_logistic_regression.py`, `plot_k_nearest_neighbors.py`, `plot_k_means.py`, `plot_decision_tree.py`, `plot_naive_bayes.py`, `plot_pca.py`, and `plot_mlp.py`) must write twenty-seven PNG files into `docs/results/figures/blood/`.
 - After `python scripts/prepare_chart_data.py`, `blood run charts.main` must write twenty-one more PNG files into `docs/results/figures/blood/` (four histories, three parity charts, four sweep charts, nine runtime distributions, one summary).
-- `python scripts/plot_supplement.py` must write seven supplementary PNGs (`peak_track.png`, `rust_comparison.png`, `system_metrics.png`, `scaling_knn.png`, `scaling_kmeans.png`, `scaling_pca.png`, `real_data_accuracy.png`), for 55 PNGs in total.
+- `python scripts/plot_supplement.py` must write seven supplementary PNGs (`peak_track.png`, `rust_comparison.png`, `system_metrics.png`, `scaling_knn.png`, `scaling_kmeans.png`, `scaling_pca.png`, `real_data_accuracy.png`), for 55 base PNGs in total; after downloading the `linux-full-benchmarks` artifact into `results/tmp/linux_artifact/`, `python scripts/plot_linux.py` writes `linux_summary.png` (56 PNGs total).
+- The manual Linux full-session workflow `.github/workflows/linux-benchmarks.yml` must produce the `linux-full-benchmarks` artifact with 11 `compare_*.json` files and `linux_environment.txt`; the recorded run and hardware specs are summarized in `docs/results/linux-benchmarks.md`.
 
 ## Troubleshooting
 

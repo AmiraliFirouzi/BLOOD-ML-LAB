@@ -24,7 +24,7 @@ For every algorithm, besides runtime, record the following so the picture is com
 
 - Runtime: per benchmark, core/peak/Rust implementations run in one invocation with 20 timed repetitions after 2 warm-ups (computation region only), randomized/interleaved order per repetition (seed and order recorded), reporting min, Q1, median, Q3, IQR, mean, standard deviation, Student-t 95% CI of the mean, paired bootstrap ratio/difference CIs vs the fastest median, a first-half/second-half drift diagnostic, and raw per-run samples; short native fits also get a 50–200 ms large-input precision run with its own JSON provenance.
 - Numerical parity of outputs with an explicit tolerance, checked at the final output and (for iterative or sweep algorithms) at every epoch or parameter value.
-- Idiomatic/peak baselines where exact-parity constraints distort a baseline, plus safe Rust on the three largest Blood/C gaps, codegen/IR evidence, cache-level scaling sweeps, and two real dataset pipelines.
+- Idiomatic/peak baselines where exact-parity constraints distort a baseline, safe Rust on k-means/PCA/MLP with runtime-shape alignment, codegen/IR evidence with ISA-flag controls and a validation-cost ablation, 5-repeat cache-level scaling sweeps, two real dataset pipelines, and a full Linux supplementary 20-run session.
 - Lines of algorithm code per language (excluding tests and comments).
 - Build time and executable size for Blood, C, and Rust; whole-process peak RSS across implementations.
 - Qualitative notes: syntax, compiler diagnostics, ownership friction, tooling.

@@ -37,10 +37,11 @@ All report figures live in [results/figures/blood/](results/figures/blood/).
 | Report | Focus | Key evidence |
 | --- | --- | --- |
 | [Peak track](results/peak-track.md) | Idiomatic/optimized baselines vs exact-parity baselines | C bounded-heap k-NN, NumPy `argpartition` k-NN, vectorized k-means++ and CART Gini scoring, same accuracy/tree outputs |
-| [Rust comparison](results/rust-comparison.md) | Safe Rust (`rustc -C opt-level=3`) vs C and Blood | Same three workloads (k-means, PCA, MLP), default bounds checks, parity gate |
-| [System analysis](results/system-analysis.md) | Compile time, binary size, peak RSS, LLVM IR/assembly | Blood validation checks in hot loops, extra PCA passes, bounds traps, `-ffp-contract=off`, no `unsafe` in Rust |
-| [Scaling study](results/scaling.md) | k-NN, k-means, PCA across `n` and `d` | Cache/working-set crossing, asymptotic scaling, algorithm-level k-NN gap |
+| [Rust comparison](results/rust-comparison.md) | Safe Rust (`rustc -C opt-level=3`) vs C and Blood | Same three workloads (k-means, PCA, MLP) with runtime-shape-aligned C/Rust `fit_*` functions, default bounds checks, parity gate |
+| [System analysis](results/system-analysis.md) | Warm/cold compile time, binary size, peak RSS, LLVM IR/assembly, ISA and validation controls | Blood validation checks, extra PCA passes, bounds traps, `-ffp-contract=off`, aligned `x86-64-v3` C/Rust controls, k-means finite-check ablation, no `unsafe` in Rust |
+| [Scaling study](results/scaling.md) | k-NN, k-means, PCA across `n` and `d` | Five-run medians per scenario/language with raw samples, cache/working-set crossing, ISA-aligned `d=256` control, algorithm-level k-NN gap |
 | [Real-data study](results/real-data.md) | WDBC and Ionosphere (CC BY 4.0) | Blood two-PC pipeline pilot; systematic smoke split plus 10 seeded stratified 75/25 splits with mean ± SD and bootstrap CIs; PCA verified against NumPy eigenvalues; checksum provenance in [datasets/README.md](../datasets/README.md) |
+| [Linux supplementary session](results/linux-benchmarks.md) | Full 20-repetition comparison on Ubuntu 26.04 / Xeon 6973P-C | Hardware/toolchain record, core/peak/Rust/large medians, drift warning disclosure |
 
 ## Engineering notes
 
@@ -58,12 +59,13 @@ Dated notes record environment details, Blood 0.0.26 behavior and pitfalls, impl
 | 2026-12-29 | [Evaluation remediation](notes/2026-12-29-evaluation-fixes.md) | Exact constants, PCA rank checks, hash overflow, log tails, parity guards, model validation |
 | 2026-12-30 | [Reviewer-response additions](notes/2026-12-30-reviewer-response.md) | 20-run protocol, peak/Rust baselines, system/codegen findings, scaling, real datasets |
 | 2026-12-30 | [Revision 2 remediation](notes/2026-12-30-revision2-fixes.md) | PCA Frobenius rank criterion, interleaved timing harness with t-CI/paired bootstrap/drift diagnostics, repeated seeded real-data splits, dataset checksums, CI/report consistency |
+| 2026-12-30 | [Revision 3 remediation](notes/2026-12-30-revision3-evaluator.md) | Runtime-shape alignment in C/Rust, warm vs cold Blood compile cache, dynamic labels, ISA controls, k-means check ablation, five-run scaling medians, Linux full session |
 
 ## Figures and benchmark artifacts
 
-- Algorithm and data figures are drawn by `scripts/plot_<name>.py` using matplotlib; supplementary peak, Rust, system, scaling, and real-data figures are drawn by `scripts/plot_supplement.py`.
+- Algorithm and data figures are drawn by `scripts/plot_<name>.py` using matplotlib; supplementary peak, Rust, system, scaling, and real-data figures are drawn by `scripts/plot_supplement.py`, and the Linux session summary by `scripts/plot_linux.py` from downloaded workflow artifacts.
 - Cross-language histories, parity charts, sweeps, runtime distributions, and the summary chart are rendered in Blood by the `charts` package with hemocharts.
-- Fifty-five figures in total are generated into `docs/results/figures/blood/` (27 matplotlib report figures, 21 hemocharts figures, 7 supplementary figures).
+- Fifty-six figures in total live in `docs/results/figures/blood/` (27 matplotlib report figures, 21 hemocharts figures, 7 supplementary figures, 1 Linux supplement).
 - Generated benchmark binaries, `compare.py` JSON files, and chart input data live in the gitignored `results/tmp/` directory.
 - Every result report contains its own reproducibility block; the complete cross-benchmark pipeline is in [SETUP.md](SETUP.md#reproduce-all-benchmarks-and-figures).
 

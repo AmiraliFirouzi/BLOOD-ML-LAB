@@ -1,0 +1,103 @@
+# 2026-12-30: Revision 3 Evaluation Remediation Notes
+
+Notes from addressing the third independent evaluation (runtime-shape fairness,
+compiler-cache transparency, ISA/validation controls, repeated scaling runs, and a Linux
+session). Numbers below are from the Windows reference machine unless stated otherwise.
+
+## Runtime-shape alignment in C and Rust baselines
+
+- `benchmarks/rust/{k_means,pca,mlp}.rs` now have `#[inline(never)]` fit functions with
+  runtime shape parameters (`n`, `dims`, `k`, `components`, `hidden`, `epochs`, `lr`,
+  `seed`, `tol`) hidden from constant propagation using `std::hint::black_box` in `main`.
+- `benchmarks/c/{k_means,pca,mlp}.c` mark `fit_kmeans`, `fit_pca`, and `fit` with
+  `__attribute__((noinline))` and load dimensions/hyperparameters through `volatile`
+  locals in `main`; their storage uses maximum-capacity arrays with runtime loop bounds.
+- Re-ran 20-repetition randomized/interleaved comparisons for k-means, PCA, MLP, and
+  `pca_large`. The ordering changed substantially:
+  - k-means: Blood `7.83 ms`, C `9.04 ms`, Rust `10.13 ms` (Blood fastest);
+  - PCA core: Rust `1.43 ms`, C `2.22 ms`, Blood `2.43 ms`; PCA large: Blood `137.11 ms`,
+    C `114.69 ms`, NumPy `253.07 ms`;
+  - MLP: C `22.36 ms`, Rust `27.54 ms`, Blood `28.32 ms`.
+  Reports 5/8/9, peak-track, Rust comparison, README, and system analysis were updated
+  accordingly.
+
+## Compile-time cache disclosure (`scripts/system_metrics.py`)
+
+- Empirical check: after one warm-up, repeated `blood build` calls reuse the external
+  Blood build cache (`%LOCALAPPDATA%\blood\cache`): ~0.45-0.46 s per warm build. With a
+  fresh external `BLOOD_CACHE_DIR` per sample, a clean-cache Blood build takes
+  `14.2-14.7 s` on the three workloads.
+- `scripts/system_metrics.py` now records both `median_ms` (warm/incremental) and
+  `cold_median_ms` (fresh temporary `BLOOD_CACHE_DIR` sample; C/Rust have no persistent
+  cache so both columns are the same fresh compiler-process time). The report table shows
+  both columns, the figure shows warm-cache compile time, and the prose states the cache
+  distinction explicitly.
+
+## Dynamic labels and script polish
+
+- `scripts/compare.py` reads `clang --version` for the C label (including the peak C
+  label), `rustc --version` for Rust, and the running Python version via `sys.version`
+  for the Python label; `scripts/check_reports.py` canonicalizes compiler/interpreter
+  versions when matching smoke/report rows.
+- `scripts/real_data_study.py` uses `enumerate(METRICS)` for the bootstrap seed
+  (`1000 + dims + metric_index`), removed the unused byte-hash helper, and reran the
+  10-seed study; the real-data report CIs were refreshed.
+- `README.md` Engineering notes now links this Revision 2/3 note history.
+
+## ISA-flag control (`scripts/isa_flags_study.py`)
+
+Aligned flags: `clang -O3 -march=x86-64-v3 -ffp-contract=off` and
+`rustc -C opt-level=3 -C target-cpu=x86-64-v3`, 20 randomized/interleaved repetitions
+after two warm-ups (Windows reference):
+
+| Workload | Blood (v3) | C default | C aligned | Rust default | Rust aligned |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| k-means (ms) | 8.48 | 9.64 | 10.09 | 10.57 | 10.48 |
+| PCA (ms) | 2.56 | 2.25 | 2.46 | 1.47 | 1.53 |
+| MLP (ms) | 30.18 | 23.67 | 20.85 | 28.93 | 28.75 |
+
+For scaling PCA `d=256` (5-run medians): Blood `254.01 ms`, default C `297.23 ms`,
+aligned C `212.55 ms` — aligning the ISA reverses Blood's default-flag win on that point.
+The results are tabulated in `docs/results/system-analysis.md` §5.1 and noted in
+`scaling.md`.
+
+## k-means validation-cost ablation (`scripts/ablation_kmeans.py`)
+
+`benchmarks/c/k_means.c` has an optional `-DKMEANS_FINITE_CHECK` build that inserts the
+same `if (!isfinite(d))` check as Blood's `row_squared_distance` into C's `row_d2`.
+Session medians (20 randomized/interleaved repetitions): Blood `8.31 ms`, C default
+`9.45 ms`, C + check `17.09 ms`. The check adds `7.64 ms` (`80.9%` of C default), yet
+Blood with its checked API remains faster; the ordering is not explained by validation
+cost alone. Table in `system-analysis.md` §5.2.
+
+## Repeated scaling runs
+
+`scripts/scaling_study.py` now defaults to `--repeats 5` (every scenario/language,
+including all sub-50 ms points), stores raw `fit_samples_ns` and median `fit_ns` in
+`results/tmp/scaling.json`, checks parity across repetitions, and updates the report
+table from medians. `docs/results/scaling.md` documents the 5-run medians and refreshed
+numbers.
+
+## Linux full-session supplement
+
+Added `.github/workflows/linux-benchmarks.yml` (manual `workflow_dispatch`), which builds
+all benchmarks on Ubuntu and runs the full 20-repetition session for nine fixed
+benchmarks plus two large-input comparisons, uploading JSONs and an environment report.
+Run `52769128481` on Ubuntu 26.04.1 LTS / Intel Xeon 6973P-C succeeded and is summarized
+with hardware specs in `docs/results/linux-benchmarks.md` and
+`docs/results/figures/blood/linux_summary.png` (new `scripts/plot_linux.py`). Linux used
+clang 21.1.8, rustc 1.100.1, Python 3.11.18, NumPy 2.4.6; Naive Bayes triggered the 20%
+drift warning (`31.6%`, C row), which is reported explicitly.
+
+## CI and verification
+
+- Linux CI now runs `scaling_study.py --repeats 1` (smoke), `ablation_kmeans.py`, and
+  `isa_flags_study.py`; macOS runs ablation and one-repeat scaling; Windows remains
+  checks/tests/lint/build.
+- Local verification: 144/144 native (cache bypassed) and VM tests, `blood check`,
+  `blood lint` 0, `scripts/test_harness.py`, `scripts/test_pca_edges.py`,
+  `scripts/check_docs.py`, `scripts/check_reports.py`, `scripts/build-benchmarks.ps1`,
+  `scripts/real_data_study.py --seeds 10`, `scripts/scaling_study.py --repeats 5`,
+  `scripts/system_metrics.py --runs 3`, `scripts/ablation_kmeans.py`,
+  `scripts/isa_flags_study.py`, `scripts/plot_supplement.py`, `scripts/plot_linux.py`,
+  `scripts/prepare_chart_data.py`, and `blood run charts.main` pass.

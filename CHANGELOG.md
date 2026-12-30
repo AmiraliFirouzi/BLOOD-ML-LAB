@@ -2,6 +2,22 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.15.0] - 2026-12-30
+
+### Fixed
+
+- Runtime-shape fairness: C and Rust k-means/PCA/MLP baselines now use non-inlined `fit_*` functions with runtime `n`/`dims`/`k`/`hidden`/`epochs` parameters hidden from constant propagation (`volatile`/`std::hint::black_box`). Reran the affected 20-repetition comparisons (plus `pca_large`) and regenerated Reports 5, 8, 9, peak-track, Rust comparison, README, and system/scaling analyses; Blood is now fastest on k-means, C leads MLP, and Rust leads PCA.
+- Compile-time cache transparency: `scripts/system_metrics.py` records both warm/incremental Blood build time and true cold-cache time using fresh external `BLOOD_CACHE_DIR` samples; system-analysis table/narrative report both (~0.45 s warm vs ~14.2-14.7 s cold), and C/Rust fresh-process compile times are shown consistently.
+- Dynamic compiler/interpreter labels in `scripts/compare.py` from `clang --version`, `rustc --version`, and `sys.version`; `check_reports.py` canonicalizes version labels for Linux/CI smoke runs.
+- Real-data bootstrap seed now uses `enumerate(METRICS)` (no equal-length metric collisions), unused helper removed, and CIs refreshed; `README.md` Engineering notes links the remediation notes.
+- Repeated scaling study: `scripts/scaling_study.py` defaults to 5 runs per scenario/language with raw samples and median `fit_ns` stored, parity checked across runs; report numbers refreshed (including corrected footprint labels).
+- Added ISA-flag control (`scripts/isa_flags_study.py`) with aligned C (`-march=x86-64-v3 -ffp-contract=off`) and Rust (`-C target-cpu=x86-64-v3`) timings, and k-means C finiteness-check ablation (`scripts/ablation_kmeans.py`, `-DKMEANS_FINITE_CHECK`); both tabulated in `docs/results/system-analysis.md`.
+- Added manual Linux full-benchmark workflow (`.github/workflows/linux-benchmarks.yml`) and `docs/results/linux-benchmarks.md` with Ubuntu/CPU/toolchain details, 20-run medians, drift warning disclosure, and a new `scripts/plot_linux.py` summary figure. CI now runs one-repeat scaling, ablation, and ISA controls (Linux x86-64).
+
+### Changed
+
+- Version 0.15.0; figures 56 (55 prior + Linux supplement); updated notes, README, PROJECT, SETUP, BACKLOG, and report tables/prose for the Revision 3 evidence.
+
 ## [0.14.0] - 2026-12-30
 
 ### Fixed
