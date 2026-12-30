@@ -84,6 +84,7 @@ static void initial_vector(int dims, int component, double *v) {
     }
 }
 
+__attribute__((noinline))
 static int fit_pca(const double *data, size_t n, int dims, int components,
                    uint64_t max_iter, double tol, PcaModel *m) {
     int constant_col[PCA_DIMS] = {0};
@@ -318,16 +319,25 @@ int main(int argc, char **argv) {
         return status;
     }
     int large = argc > 1 && strcmp(argv[1], "--large") == 0;
-    size_t n = large ? 5000000 : PCA_N;
+    volatile size_t n_v = (size_t)(large ? 5000000 : PCA_N);
+    volatile int dims_v = PCA_DIMS;
+    volatile int components_v = PCA_COMPONENTS;
+    volatile uint64_t max_iter_v = PCA_MAX_ITER;
+    volatile double tol_v = PCA_TOL;
+    const size_t n = n_v;
+    const int dims = dims_v;
+    const int components = components_v;
+    const uint64_t max_iter = max_iter_v;
+    const double tol = tol_v;
     double *data = (double *)malloc(n * PCA_DIMS * sizeof(double));
     if (!data) {
         return 1;
     }
     make_data((uint64_t)n, data);
     if (argc > 1 && strcmp(argv[1], "--sweep") == 0) {
-        for (int k = 1; k <= PCA_DIMS; k++) {
+        for (int k = 1; k <= dims; k++) {
             PcaModel m;
-            if (fit_pca(data, n, PCA_DIMS, k, PCA_MAX_ITER, PCA_TOL, &m) != 0) {
+            if (fit_pca(data, n, dims, k, max_iter, tol, &m) != 0) {
                 free(data);
                 return 1;
             }
@@ -342,7 +352,7 @@ int main(int argc, char **argv) {
     }
     unsigned long long t0 = now_ns();
     PcaModel m;
-    int status = fit_pca(data, n, PCA_DIMS, PCA_COMPONENTS, PCA_MAX_ITER, PCA_TOL, &m);
+    int status = fit_pca(data, n, dims, components, max_iter, tol, &m);
     unsigned long long t1 = now_ns();
     if (status != 0) {
         free(data);
@@ -359,7 +369,7 @@ int main(int argc, char **argv) {
            "eigenvector_0_2=%.17g eigenvector_0_3=%.17g eigenvector_1_0=%.17g "
            "eigenvector_1_1=%.17g eigenvector_1_2=%.17g eigenvector_1_3=%.17g "
            "fit_ns=%llu\n",
-           (int)n, PCA_DIMS, PCA_COMPONENTS, PCA_MAX_ITER, PCA_TOL,
+           (int)n, dims, components, (int)max_iter, tol,
            (unsigned long long)m.iterations, m.total_variance,
            m.mean[0], m.mean[1], m.mean[2], m.mean[3],
            cov[0], cov[1], cov[2], cov[3], cov[5], cov[6], cov[7],

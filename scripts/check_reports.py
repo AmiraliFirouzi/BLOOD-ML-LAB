@@ -57,6 +57,14 @@ def canonical_label(text):
     label = normalized_label(text)
     if label.startswith("Rust safe (rustc "):
         return "Rust safe"
+    if label.startswith("C peak (bounded heap, clang "):
+        return "C peak (bounded heap)"
+    if label.startswith("C (clang "):
+        return "C"
+    if label.startswith("Python (CPython "):
+        return "Python (CPython)"
+    if label.startswith("Blood "):
+        return "Blood"
     return label
 
 

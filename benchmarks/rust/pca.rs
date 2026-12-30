@@ -11,6 +11,7 @@
 use std::time::Instant;
 
 const DIMS: usize = 4;
+const MAX_DIMS: usize = 4;
 const COMPONENTS: usize = 2;
 const MAX_ITER: u64 = 500;
 const TOL: f64 = 1e-12;
@@ -52,35 +53,42 @@ fn kahan_add(sum: &mut f64, c: &mut f64, x: f64) {
 }
 
 struct PcaModel {
-    mean: [f64; DIMS],
-    covariance: [f64; DIMS * DIMS],
-    eigenvalues: [f64; DIMS],
-    eigenvectors: [f64; DIMS * DIMS],
-    ratios: [f64; DIMS],
+    mean: [f64; MAX_DIMS],
+    covariance: [f64; MAX_DIMS * MAX_DIMS],
+    eigenvalues: [f64; MAX_DIMS],
+    eigenvectors: [f64; MAX_DIMS * MAX_DIMS],
+    ratios: [f64; MAX_DIMS],
     total_variance: f64,
     iterations: u64,
 }
 
-fn initial_vector(component: usize) -> [f64; DIMS] {
+fn initial_vector(component: usize, dims: usize) -> [f64; MAX_DIMS] {
     let seed = component as u64 + 1;
-    let mut v = [0.0f64; DIMS];
+    let mut v = [0.0f64; MAX_DIMS];
     let mut ss = 0.0f64;
-    for j in 0..DIMS {
+    for j in 0..dims {
         let h = hash32(seed * 1000003 + j as u64 * 7919 + 12345);
         let x = h as f64 / 4294967296.0 - 0.5;
         v[j] = x;
         ss += x * x;
     }
     let norm = ss.sqrt();
-    for j in 0..DIMS {
+    for j in 0..dims {
         v[j] /= norm;
     }
     v
 }
 
-fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
-    let dims = DIMS;
-    let mut constant_col = [false; DIMS];
+#[inline(never)]
+fn fit_pca(
+    data: &[f64],
+    n: usize,
+    dims: usize,
+    components: usize,
+    max_iter: u64,
+    tol: f64,
+) -> Result<PcaModel, i32> {
+    let mut constant_col = [false; MAX_DIMS];
     for j in 0..dims {
         let first = data[j];
         let mut same = true;
@@ -92,20 +100,20 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
         }
         constant_col[j] = same;
     }
-    let mut mean = [0.0f64; DIMS];
-    let mut mean_c = [0.0f64; DIMS];
+    let mut mean = [0.0f64; MAX_DIMS];
+    let mut mean_c = [0.0f64; MAX_DIMS];
     for i in 0..n {
         for j in 0..dims {
             kahan_add(&mut mean[j], &mut mean_c[j], data[i * dims + j]);
         }
     }
     let nf = n as f64;
-    let mut out_mean = [0.0f64; DIMS];
+    let mut out_mean = [0.0f64; MAX_DIMS];
     for j in 0..dims {
         out_mean[j] = if constant_col[j] { data[j] } else { mean[j] / nf };
     }
-    let mut cov_sum = [0.0f64; DIMS * DIMS];
-    let mut cov_comp = [0.0f64; DIMS * DIMS];
+    let mut cov_sum = [0.0f64; MAX_DIMS * MAX_DIMS];
+    let mut cov_comp = [0.0f64; MAX_DIMS * MAX_DIMS];
     for i in 0..n {
         for a in 0..dims {
             let da = data[i * dims + a] - out_mean[a];
@@ -116,7 +124,7 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
             }
         }
     }
-    let mut covariance = [0.0f64; DIMS * DIMS];
+    let mut covariance = [0.0f64; MAX_DIMS * MAX_DIMS];
     for a in 0..dims {
         for b in a..dims {
             let val = cov_sum[a * dims + b] / nf;
@@ -133,9 +141,9 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
     }
 
     let mut residual = covariance;
-    let mut eigenvalues = [0.0f64; DIMS];
-    let mut eigenvectors = [0.0f64; DIMS * DIMS];
-    let mut ratios = [0.0f64; DIMS];
+    let mut eigenvalues = [0.0f64; MAX_DIMS];
+    let mut eigenvectors = [0.0f64; MAX_DIMS * MAX_DIMS];
+    let mut ratios = [0.0f64; MAX_DIMS];
     let mut iterations = 0u64;
 
     for comp in 0..components {
@@ -143,14 +151,14 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
         for idx in 0..dims * dims {
             residual_norm_sq += residual[idx] * residual[idx];
         }
-        if residual_norm_sq.sqrt() <= total * TOL {
+        if residual_norm_sq.sqrt() <= total * tol {
             return Err(2);
         }
-        let mut v = initial_vector(comp);
-        let mut w = [0.0f64; DIMS];
-        let mut next = [0.0f64; DIMS];
+        let mut v = initial_vector(comp, dims);
+        let mut w = [0.0f64; MAX_DIMS];
+        let mut next = [0.0f64; MAX_DIMS];
         let mut converged = false;
-        for _ in 0..MAX_ITER {
+        for _ in 0..max_iter {
             iterations += 1;
             for i in 0..dims {
                 let mut acc = 0.0f64;
@@ -186,7 +194,7 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
             for i in 0..dims {
                 v[i] = next[i];
             }
-            if diff_sq.sqrt() <= TOL {
+            if diff_sq.sqrt() <= tol {
                 converged = true;
                 break;
             }
@@ -216,7 +224,7 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
             }
             lambda += v[i] * row;
         }
-        if lambda < 0.0 || lambda <= total * TOL {
+        if lambda < 0.0 || lambda <= total * tol {
             return Err(2);
         }
         eigenvalues[comp] = lambda;
@@ -248,14 +256,14 @@ fn edge_close(a: f64, b: f64, tol: f64) -> bool {
 
 fn edge_check() -> i32 {
     let constant = [0.1f64; 16];
-    if fit_pca(&constant, 4, 1).err() != Some(2) {
+    if fit_pca(&constant, 4, 4, 1, 500, 1e-12).err() != Some(2) {
         return 1;
     }
     let collinear = [
         1.0, 1.0, 0.0, 0.0, 2.0, 2.0, 0.0, 0.0,
         -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
     ];
-    if fit_pca(&collinear, 4, 2).err() != Some(2) {
+    if fit_pca(&collinear, 4, 4, 2, 500, 1e-12).err() != Some(2) {
         return 2;
     }
     let make_weak = |b: f64| -> [f64; 16] {
@@ -272,7 +280,7 @@ fn edge_check() -> i32 {
         data
     };
     let weak = make_weak(3.9e-12f64.sqrt());
-    let m = match fit_pca(&weak, 4, 2) {
+    let m = match fit_pca(&weak, 4, 4, 2, 500, 1e-12) {
         Ok(model) => model,
         Err(_) => return 3,
     };
@@ -296,7 +304,7 @@ fn edge_check() -> i32 {
         return 6;
     }
     let very_weak = make_weak(0.5e-12f64.sqrt());
-    if fit_pca(&very_weak, 4, 2).err() != Some(2) {
+    if fit_pca(&very_weak, 4, 4, 2, 500, 1e-12).err() != Some(2) {
         return 7;
     }
     0
@@ -314,11 +322,15 @@ fn main() {
         std::process::exit(status);
     }
     let large = args.len() > 1 && args[1] == "--large";
-    let n = if large { LARGE_N } else { N };
+    let n = std::hint::black_box(if large { LARGE_N } else { N });
+    let dims = std::hint::black_box(DIMS);
+    let components = std::hint::black_box(COMPONENTS);
+    let max_iter = std::hint::black_box(MAX_ITER);
+    let tol = std::hint::black_box(TOL);
     let data = make_data(n);
     if args.len() > 1 && args[1] == "--sweep" {
-        for k in 1..=DIMS {
-            let m = fit_pca(&data, n, k).expect("fit failed");
+        for k in 1..=dims {
+            let m = fit_pca(&data, n, dims, k, max_iter, tol).expect("fit failed");
             let mut cumulative = 0.0f64;
             for c in 0..k {
                 cumulative += m.ratios[c];
@@ -328,7 +340,7 @@ fn main() {
         return;
     }
     let t0 = Instant::now();
-    let m = fit_pca(&data, n, COMPONENTS).expect("fit failed");
+    let m = fit_pca(&data, n, dims, components, max_iter, tol).expect("fit failed");
     let fit_ns = t0.elapsed().as_nanos() as u64;
     let cov = &m.covariance;
     let ev = &m.eigenvectors;
@@ -340,7 +352,7 @@ fn main() {
          explained_ratio_0={} explained_ratio_1={} eigenvector_0_0={} eigenvector_0_1={} \
          eigenvector_0_2={} eigenvector_0_3={} eigenvector_1_0={} eigenvector_1_1={} \
          eigenvector_1_2={} eigenvector_1_3={} fit_ns={}",
-        n, DIMS, COMPONENTS, MAX_ITER, TOL, m.iterations,
+        n, dims, components, max_iter, tol, m.iterations,
         m.total_variance,
         m.mean[0], m.mean[1], m.mean[2], m.mean[3],
         cov[0], cov[1], cov[2], cov[3], cov[5], cov[6], cov[7],

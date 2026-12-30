@@ -68,10 +68,10 @@ fn make_data() -> Vec<f64> {
     data
 }
 
-fn row_d2(data: &[f64], i: usize, centroids: &[f64], c: usize) -> f64 {
+fn row_d2(data: &[f64], i: usize, centroids: &[f64], c: usize, dims: usize) -> f64 {
     let mut d = 0.0;
-    for j in 0..DIMS {
-        let diff = data[i * DIMS + j] - centroids[c * DIMS + j];
+    for j in 0..dims {
+        let diff = data[i * dims + j] - centroids[c * dims + j];
         d += diff * diff;
     }
     d
@@ -84,34 +84,40 @@ struct Model {
     history: Vec<f64>,
 }
 
-fn fit_kmeans(data: &[f64], max_iter: u64, seed: u64) -> Result<Model, ()> {
-    let n = N;
-    let k = K;
-    let mut centroids = vec![0.0f64; k * DIMS];
+#[inline(never)]
+fn fit_kmeans(
+    data: &[f64],
+    n: usize,
+    dims: usize,
+    k: usize,
+    max_iter: u64,
+    seed: u64,
+) -> Result<Model, ()> {
+    let mut centroids = vec![0.0f64; k * dims];
     let mut labels = vec![0u64; n];
     let mut new_labels = vec![0u64; n];
     let mut counts = vec![0u64; k];
     let mut new_counts = vec![0u64; k];
     let mut distances = vec![0.0f64; n];
     let mut nearest = vec![0.0f64; n];
-    let mut sums = vec![0.0f64; k * DIMS];
-    let mut new_centroids = vec![0.0f64; k * DIMS];
+    let mut sums = vec![0.0f64; k * dims];
+    let mut new_centroids = vec![0.0f64; k * dims];
     let mut history = Vec::with_capacity(max_iter as usize);
     let mut chosen = vec![false; n];
 
     let mut rng = Rng::new(seed);
     let first = rng.below(n as u64) as usize;
     chosen[first] = true;
-    for j in 0..DIMS {
-        centroids[j] = data[first * DIMS + j];
+    for j in 0..dims {
+        centroids[j] = data[first * dims + j];
     }
     let mut placed = 1usize;
     while placed < k {
         let mut total = 0.0f64;
         for i in 0..n {
-            let mut best = row_d2(data, i, &centroids, 0);
+            let mut best = row_d2(data, i, &centroids, 0, dims);
             for c in 1..placed {
-                let d = row_d2(data, i, &centroids, c);
+                let d = row_d2(data, i, &centroids, c, dims);
                 if d < best {
                     best = d;
                 }
@@ -149,8 +155,8 @@ fn fit_kmeans(data: &[f64], max_iter: u64, seed: u64) -> Result<Model, ()> {
             return Err(());
         }
         chosen[pick] = true;
-        for j in 0..DIMS {
-            centroids[placed * DIMS + j] = data[pick * DIMS + j];
+        for j in 0..dims {
+            centroids[placed * dims + j] = data[pick * dims + j];
         }
         placed += 1;
     }
@@ -162,9 +168,9 @@ fn fit_kmeans(data: &[f64], max_iter: u64, seed: u64) -> Result<Model, ()> {
     for iter in 1..=max_iter {
         for i in 0..n {
             let mut best = 0usize;
-            let mut best_d = row_d2(data, i, &centroids, 0);
+            let mut best_d = row_d2(data, i, &centroids, 0, dims);
             for c in 1..k {
-                let d = row_d2(data, i, &centroids, c);
+                let d = row_d2(data, i, &centroids, c, dims);
                 if d < best_d {
                     best_d = d;
                     best = c;
@@ -209,19 +215,25 @@ fn fit_kmeans(data: &[f64], max_iter: u64, seed: u64) -> Result<Model, ()> {
         for i in 0..n {
             let lab = new_labels[i] as usize;
             counts[lab] += 1;
-            for j in 0..DIMS {
-                sums[lab * DIMS + j] += data[i * DIMS + j];
+            for j in 0..dims {
+                sums[lab * dims + j] += data[i * dims + j];
             }
         }
         for c in 0..k {
             let cnt = counts[c] as f64;
-            for j in 0..DIMS {
-                new_centroids[c * DIMS + j] = sums[c * DIMS + j] / cnt;
+            for j in 0..dims {
+                new_centroids[c * dims + j] = sums[c * dims + j] / cnt;
             }
         }
         let mut inertia_sum = 0.0f64;
         for i in 0..n {
-            inertia_sum += row_d2(data, i, &new_centroids, new_labels[i] as usize);
+            inertia_sum += row_d2(
+                data,
+                i,
+                &new_centroids,
+                new_labels[i] as usize,
+                dims,
+            );
         }
         history.push(inertia_sum);
         let mut same = has_prev;
@@ -253,9 +265,14 @@ fn fit_kmeans(data: &[f64], max_iter: u64, seed: u64) -> Result<Model, ()> {
 
 fn main() {
     let data = make_data();
+    let n = std::hint::black_box(N);
+    let dims = std::hint::black_box(DIMS);
+    let k = std::hint::black_box(K);
+    let max_iter = std::hint::black_box(MAX_ITER);
+    let seed = std::hint::black_box(SEED);
     let history_mode = std::env::args().nth(1).as_deref() == Some("--history");
     if history_mode {
-        let m = fit_kmeans(&data, MAX_ITER, SEED).expect("fit failed");
+        let m = fit_kmeans(&data, n, dims, k, max_iter, seed).expect("fit failed");
         for (t, value) in m.history.iter().enumerate() {
             println!("{},{}", t + 1, value);
         }
@@ -263,11 +280,11 @@ fn main() {
     }
 
     let t0 = Instant::now();
-    let m = fit_kmeans(&data, MAX_ITER, SEED).expect("fit failed");
+    let m = fit_kmeans(&data, n, dims, k, max_iter, seed).expect("fit failed");
     let fit_ns = t0.elapsed().as_nanos() as u64;
     print!(
         "lang=rust n={} dims={} k={} seed={} iterations={} inertia={}",
-        N, DIMS, K, SEED, m.iterations, m.inertia
+        n, dims, k, seed, m.iterations, m.inertia
     );
     for (i, value) in m.centroids.iter().enumerate() {
         print!(" c{}={}", i, value);

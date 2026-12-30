@@ -70,7 +70,8 @@ jobs:
           python scripts/compare.py pca_large --runs 3 --warmups 0
           python scripts/check_reports.py
           python scripts/real_data_study.py
-          python scripts/scaling_study.py
+          python scripts/scaling_study.py --repeats 1
+          python scripts/ablation_kmeans.py --runs 3 --warmups 0
           python scripts/system_metrics.py --runs 1
           python scripts/plot_supplement.py
           python scripts/prepare_chart_data.py

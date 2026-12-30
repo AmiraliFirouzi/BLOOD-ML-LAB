@@ -7,6 +7,7 @@
  * Build:
  *   clang -O3 -o results/tmp/k_means_c benchmarks/c/k_means.c
  */
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -75,6 +76,12 @@ static double row_d2(const double *data, size_t i, const double *centroids, size
         double diff = data[i * dims + j] - centroids[c * dims + j];
         d += diff * diff;
     }
+#ifdef KMEANS_FINITE_CHECK
+    if (!isfinite(d)) {
+        fprintf(stderr, "non-finite k-means distance\n");
+        exit(1);
+    }
+#endif
     return d;
 }
 
@@ -90,6 +97,7 @@ typedef struct {
     double *history;
 } Model;
 
+__attribute__((noinline))
 static int fit_kmeans(const double *data, size_t n, size_t dims, size_t k,
                       uint64_t max_iter, uint64_t seed, Model *out) {
     const size_t cd = k * dims;
@@ -278,11 +286,16 @@ static void free_model(Model *m) {
 }
 
 int main(int argc, char **argv) {
-    const size_t n = 12000;
-    const size_t dims = 2;
-    const size_t k = 6;
-    const uint64_t max_iter = 50;
-    const uint64_t seed = 7;
+    volatile size_t n_v = 12000;
+    volatile size_t dims_v = 2;
+    volatile size_t k_v = 6;
+    volatile uint64_t max_iter_v = 50;
+    volatile uint64_t seed_v = 7;
+    const size_t n = n_v;
+    const size_t dims = dims_v;
+    const size_t k = k_v;
+    const uint64_t max_iter = max_iter_v;
+    const uint64_t seed = seed_v;
     double *data = (double *)malloc(n * dims * sizeof(double));
     if (!data) {
         return 1;

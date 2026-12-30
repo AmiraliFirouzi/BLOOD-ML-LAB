@@ -109,14 +109,6 @@ def shuffle_class(indices, seed):
     return values
 
 
-def sha256_file(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def sha256_canonical_csv(path):
     """Hash committed CSV bytes with CRLF normalized to LF (canonical Git blob bytes)."""
     raw = path.read_bytes()
@@ -245,11 +237,11 @@ def main():
             seeded_runs.append({"seed": seed, "blood": kv, "pca_ratio_max_diff": ratio_diff})
 
         repeated = {}
-        for metric in METRICS:
+        for metric_index, metric in enumerate(METRICS):
             values = [float(run["blood"][metric]) for run in seeded_runs]
             mean = statistics.mean(values)
             stdev = statistics.stdev(values) if len(values) > 1 else 0.0
-            ci_low, ci_high = bootstrap_mean_ci(values, 1000 + spec["dims"] + len(metric))
+            ci_low, ci_high = bootstrap_mean_ci(values, 1000 + spec["dims"] + metric_index)
             repeated[metric] = {
                 "mean": mean,
                 "stdev": stdev,

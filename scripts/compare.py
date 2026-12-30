@@ -69,6 +69,29 @@ def rust_label():
     return f"Rust safe (rustc {version}, `-C opt-level=3`)"
 
 
+def clang_version():
+    """Read the installed clang version for report labels."""
+    try:
+        out = subprocess.run(["clang", "--version"], capture_output=True, text=True, check=True).stdout
+        first = out.splitlines()[0] if out else ""
+        parts = first.split("version")
+        if len(parts) > 1:
+            return parts[1].strip().split()[0]
+    except (OSError, subprocess.CalledProcessError, IndexError):
+        pass
+    return "unknown"
+
+
+def python_label():
+    """Build the CPython label from the running interpreter."""
+    version = sys.version.split()[0].split(".")
+    major_minor = ".".join(version[:2]) if len(version) >= 2 else sys.version.split()[0]
+    implementation = sys.implementation.name
+    if implementation == "cpython":
+        implementation = "CPython"
+    return f"Python ({implementation} {major_minor})"
+
+
 def impl(label, cmd, lang, track="exact", core=True, optional=False):
     return {
         "label": label,
@@ -81,9 +104,10 @@ def impl(label, cmd, lang, track="exact", core=True, optional=False):
 
 
 BLOOD = blood_label()
-C_LABEL = "C (clang 23.1.7, `-O3`)"
+C_VERSION = clang_version()
+C_LABEL = f"C (clang {C_VERSION}, `-O3`)"
 NUMPY_LABEL = "Python + NumPy"
-PYTHON_LABEL = "Python (CPython 3.11)"
+PYTHON_LABEL = python_label()
 RUST_LABEL = rust_label()
 
 
@@ -114,7 +138,7 @@ BENCHMARKS = {
     },
     "k_nearest_neighbors": {
         "implementations": core_impls("k_nearest_neighbors", "k_nearest_neighbors_numpy.py", "k_nearest_neighbors.py") + [
-            impl("C peak (bounded heap, clang 23.1.7, `-O3`)",
+            impl(f"C peak (bounded heap, clang {C_VERSION}, `-O3`)",
                  [str(ROOT / f"results/tmp/k_nearest_neighbors_peak_c{EXE}")], "c", track="peak", core=False),
             impl("Python + NumPy peak (`argpartition`)",
                  [sys.executable, str(ROOT / "benchmarks/python/k_nearest_neighbors_peak.py")],

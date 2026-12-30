@@ -19,6 +19,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -54,6 +55,7 @@ def compile_spec(name, language, out_path):
 def measure_compile(name, language, runs):
     out_path = OUT_DIR / f"{name}_{language}{EXE}"
     cmd = compile_spec(name, language, out_path)
+    # Warm-up (also fills Blood's shared build cache for the incremental samples).
     subprocess.run(cmd, cwd=ROOT, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     times = []
     for _ in range(runs):
@@ -62,9 +64,38 @@ def measure_compile(name, language, runs):
         t0 = time.perf_counter()
         subprocess.run(cmd, cwd=ROOT, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         times.append((time.perf_counter() - t0) * 1000.0)
+    cold_times = []
+    if language == "blood":
+        # Measure a true clean-cache build by giving each invocation a fresh external cache dir.
+        for _ in range(runs):
+            cache_dir = tempfile.mkdtemp(prefix="blood-cold-cache-")
+            env = os.environ.copy()
+            env["BLOOD_CACHE_DIR"] = cache_dir
+            if out_path.exists():
+                out_path.unlink()
+            t0 = time.perf_counter()
+            try:
+                subprocess.run(
+                    cmd,
+                    cwd=ROOT,
+                    env=env,
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            finally:
+                shutil.rmtree(cache_dir, ignore_errors=True)
+            cold_times.append((time.perf_counter() - t0) * 1000.0)
+        cold_note = "fresh BLOOD_CACHE_DIR per cold sample"
+    else:
+        cold_times = list(times)
+        cold_note = "no build cache; each invocation is a fresh compiler process"
     return {
         "median_ms": round(statistics.median(times), 2),
         "samples_ms": [round(t, 2) for t in times],
+        "cold_median_ms": round(statistics.median(cold_times), 2),
+        "cold_samples_ms": [round(t, 2) for t in cold_times],
+        "cache_note": cold_note,
         "binary_bytes": out_path.stat().st_size,
         "command": cmd,
     }
@@ -199,9 +230,9 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
-    print("Compile time (median ms), binary size (KB), peak RSS (MB):")
-    print("| Workload | Language | Compile ms | Binary KB | Peak RSS MB |")
-    print("| --- | --- | ---: | ---: | ---: |")
+    print("Compile time (median ms; warm/incremental and cold-cache), binary size (KB), peak RSS (MB):")
+    print("| Workload | Language | Compile warm ms | Compile cold ms | Binary KB | Peak RSS MB |")
+    print("| --- | --- | ---: | ---: | ---: | ---: |")
     for name in COMPILE_NAMES:
         for language in ("blood", "c", "rust"):
             info = compile_results[name].get(language)
@@ -211,16 +242,16 @@ def main():
             rss_text = f"{rss:.2f}" if rss is not None else "-"
             print(
                 f"| {name} | {language} | {info['median_ms']:.1f} | "
-                f"{info['binary_bytes'] / 1024:.0f} | {rss_text} |"
+                f"{info['cold_median_ms']:.1f} | {info['binary_bytes'] / 1024:.0f} | {rss_text} |"
             )
     for workload in LARGE_WORKLOADS:
         for language, rss in rss_results[workload].items():
-            print(f"| {workload} | {language} | - | - | {rss:.2f} |")
+            print(f"| {workload} | {language} | - | - | - | {rss:.2f} |")
     for name in COMPILE_NAMES:
         for language in ("numpy", "python"):
             rss = rss_results.get(name, {}).get(language)
             if rss is not None:
-                print(f"| {name} | {language} | - | - | {rss:.2f} |")
+                print(f"| {name} | {language} | - | - | - | {rss:.2f} |")
     print(f"\nWrote {out_path.relative_to(ROOT)}")
 
 

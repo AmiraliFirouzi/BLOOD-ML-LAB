@@ -150,8 +150,8 @@ def plot_system():
                color=colors[lang], label=lang.capitalize())
     ax.set_xticks(x)
     ax.set_xticklabels(["k-means", "PCA", "MLP"])
-    ax.set_ylabel("compile time (ms, median of 3)")
-    st.title_left(ax, "Compile time", fontsize=11)
+    ax.set_ylabel(f"compile time (ms, warm cache, median of {data['runs']})")
+    st.title_left(ax, "Compile time (warm cache)", fontsize=11)
     st.style_axes(ax)
     st.style_legend(ax, loc="upper right")
 

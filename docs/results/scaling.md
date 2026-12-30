@@ -36,9 +36,11 @@ for the fixed-size parity benchmarks.
   working-set markers (`bytes per point` times `n` equals 512 KB or 8 MB; for PCA at
   `d = 4`, 32 bytes per sample). Only the input data working set is estimated; vectors,
   allocator overhead, and NumPy temporaries are not included.
-- Timing: one in-process timed fit per size after data generation (no separate repeated
-  trials in this study). Use the table for shape and order of magnitude; small differences
-  are not statistically resolved. `scripts/scaling_study.py` checks parity at every size: k-NN accuracy maximum absolute difference `0` and identical `predicted_true`; k-means iterations identical and maximum relative inertia difference `2.64e-14`; PCA iterations identical and maximum relative `ratio_0` difference `1.53e-15` (total variance `1.14e-15`).
+- Timing: each scenario/language is repeated 5 times after data generation (`--repeats 5`
+  default; every sub-50 ms point is therefore covered by at least five runs), and the
+  table stores the median `fit_ns` while all raw samples stay in `results/tmp/scaling.json`.
+  Use the table for shape and order of magnitude; small differences are not statistically
+  resolved by these non-parametric single-machine summaries. `scripts/scaling_study.py` checks parity at every size: k-NN accuracy maximum absolute difference `0` and identical `predicted_true`; k-means iterations identical and maximum relative inertia difference `2.64e-14`; PCA iterations identical and maximum relative `ratio_0` difference `1.53e-15` (total variance `1.14e-15`).
 
 ## 3. Results
 
@@ -119,8 +121,9 @@ All times are milliseconds for the timed fit/query batch.
 
 ## 5. Limitations
 
-- One timed fit per size, single machine, single thread; no confidence intervals in this
-  scaling study (the fixed-size reports use randomized/interleaved 20-run distributions).
+- Median of 5 timed fits per size/language (all raw samples in `results/tmp/scaling.json`),
+  single machine, single thread; no confidence intervals in this scaling study (the
+  fixed-size reports use randomized/interleaved 20-run distributions).
 - Generators differ from the main fixed-size benchmarks for PCA (two synthetic signals
   plus isotropic noise) and k-NN uses 200 queries instead of 600 to keep total runtime
   reasonable; comparisons are intended within each scenario, not against the fixed-size
