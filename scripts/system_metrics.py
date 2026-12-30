@@ -208,9 +208,10 @@ def main():
             if not info:
                 continue
             rss = rss_results.get(name, {}).get(language)
+            rss_text = f"{rss:.2f}" if rss is not None else "-"
             print(
                 f"| {name} | {language} | {info['median_ms']:.1f} | "
-                f"{info['binary_bytes'] / 1024:.0f} | {rss:.2f} |"
+                f"{info['binary_bytes'] / 1024:.0f} | {rss_text} |"
             )
     for workload in LARGE_WORKLOADS:
         for language, rss in rss_results[workload].items():

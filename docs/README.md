@@ -9,7 +9,7 @@ This directory holds the public documentation for BLOOD ML LAB: project rules, s
 | [PROJECT.md](PROJECT.md) | Charter, registered decisions, repository layout, coding and test rules, benchmark methodology, documentation standards, version-pinning policy, decision log |
 | [ROADMAP.md](ROADMAP.md) | Algorithm ladder, comparison plan, and later experiments |
 | [SETUP.md](SETUP.md) | Fresh-machine installation for Windows/Linux/macOS, full reproduction pipeline, CI overview, health checklist, troubleshooting |
-| [TESTS.md](TESTS.md) | Complete test registry: ID, exact test name, level, and guarantee for all 143 tests |
+| [TESTS.md](TESTS.md) | Complete test registry: ID, exact test name, level, and guarantee for all 144 tests |
 | [BACKLOG.md](BACKLOG.md) | Living register of deferred work, known limitations, and follow-up experiments |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How to add an algorithm, test, benchmark, or report; reporting issues |
 | [CHANGELOG.md](../CHANGELOG.md) | Version history |
@@ -40,7 +40,7 @@ All report figures live in [results/figures/blood/](results/figures/blood/).
 | [Rust comparison](results/rust-comparison.md) | Safe Rust (`rustc -C opt-level=3`) vs C and Blood | Same three workloads (k-means, PCA, MLP), default bounds checks, parity gate |
 | [System analysis](results/system-analysis.md) | Compile time, binary size, peak RSS, LLVM IR/assembly | Blood validation checks in hot loops, extra PCA passes, bounds traps, `-ffp-contract=off`, no `unsafe` in Rust |
 | [Scaling study](results/scaling.md) | k-NN, k-means, PCA across `n` and `d` | Cache/working-set crossing, asymptotic scaling, algorithm-level k-NN gap |
-| [Real-data study](results/real-data.md) | WDBC and Ionosphere (CC BY 4.0) | Blood end-to-end CSV -> split -> standardize -> PCA -> five classifiers; PCA verified against NumPy eigenvalues; provenance in [datasets/README.md](../datasets/README.md) |
+| [Real-data study](results/real-data.md) | WDBC and Ionosphere (CC BY 4.0) | Blood two-PC pipeline pilot; systematic smoke split plus 10 seeded stratified 75/25 splits with mean ± SD and bootstrap CIs; PCA verified against NumPy eigenvalues; checksum provenance in [datasets/README.md](../datasets/README.md) |
 
 ## Engineering notes
 
@@ -57,6 +57,7 @@ Dated notes record environment details, Blood 0.0.26 behavior and pitfalls, impl
 | 2026-12-29 | [MLP](notes/2026-12-29-mlp.md) | Softplus tail, VM step budget, seed handling, backpropagation |
 | 2026-12-29 | [Evaluation remediation](notes/2026-12-29-evaluation-fixes.md) | Exact constants, PCA rank checks, hash overflow, log tails, parity guards, model validation |
 | 2026-12-30 | [Reviewer-response additions](notes/2026-12-30-reviewer-response.md) | 20-run protocol, peak/Rust baselines, system/codegen findings, scaling, real datasets |
+| 2026-12-30 | [Revision 2 remediation](notes/2026-12-30-revision2-fixes.md) | PCA Frobenius rank criterion, interleaved timing harness with t-CI/paired bootstrap/drift diagnostics, repeated seeded real-data splits, dataset checksums, CI/report consistency |
 
 ## Figures and benchmark artifacts
 

@@ -1,6 +1,6 @@
 # Registered Test Inventory
 
-Last updated: 2026-12-29, Blood 0.0.26
+Last updated: 2026-12-30, Blood 0.0.26
 
 This is the official registry of project tests. Every new test must be registered here, and its name must exactly match the output of `blood test ml tests/integration --list`. There are three levels: `unit`, `comprehensive`, and `integration`. Full rules are in Section 5 of [PROJECT.md](PROJECT.md).
 
@@ -9,9 +9,9 @@ This is the official registry of project tests. Every new test must be registere
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
 | Unit (`unit`) | 95 | `blood test ml tests/integration --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 39 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Comprehensive (`comprehensive`) | 40 | `blood test ml tests/integration --tag comprehensive` | all pass |
 | Integration (`integration`) | 9 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 143 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 143 of 143 in both modes; `blood lint` reports 0 findings |
+| Total | 144 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 144 of 144 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -229,6 +229,7 @@ Unit and comprehensive test file: `ml/pca_tests.blood`
 | PC-C4 | `reconstruction error matches discarded variance for one to three components` | comprehensive | On 400 4D points, rank `1,2,3` reconstruction MSE equals `total_variance - sum(lambda)` within `1e-10` and strictly decreases with `k`. |
 
 | PC-C5 | `rank-deficient data does not return duplicate eigenvectors` | comprehensive | Diagonal and axis-aligned rank-1 data with `components = 2` return `PcaError.Degenerate`; rank-1 data with `components = 1` succeeds; a rank-2 plane in 3D returns two eigenvalues `0.5`, orthonormal eigenvectors within `1e-12`, ratio sum `<= 1 + 1e-12`, and fails with `Degenerate` for `components = 3`. |
+| PC-C6 | `weak high-dimensional component survives Frobenius rank check` | comprehensive | On a 64D four-row rank-2 dataset with eigenvalues `1` and `3.9e-12` spread over `±1/8` Hadamard directions, `fit_pca(..., 64, 2, 500, 1e-12)` returns two components (Frobenius residual `3.9e-12 > total_variance * tol`), eigenvalues `1`/`3.9e-12`, orthonormal eigenvectors within `1e-12`, and ratio sum `<= 1 + 1e-12`; the old entrywise-max threshold would have rejected the second component. |
 
 Integration test file: `tests/integration/pca_pipeline_tests.blood`
 

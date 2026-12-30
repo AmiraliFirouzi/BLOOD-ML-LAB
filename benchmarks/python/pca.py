@@ -66,13 +66,17 @@ def initial_vector(component):
 
 def fit_pca(data, components):
     n = len(data) // DIMS
+    constant = []
+    for j in range(DIMS):
+        first = data[j]
+        constant.append(all(data[i * DIMS + j] == first for i in range(1, n)))
     mean = [0.0] * DIMS
     mean_c = [0.0] * DIMS
     for i in range(n):
         base = i * DIMS
         for j in range(DIMS):
             mean[j], mean_c[j] = kahan_add(mean[j], mean_c[j], data[base + j])
-    mean = [x / n for x in mean]
+    mean = [data[j] if constant[j] else x / n for j, x in enumerate(mean)]
 
     cov_sum = [0.0] * (DIMS * DIMS)
     cov_comp = [0.0] * (DIMS * DIMS)
@@ -91,6 +95,8 @@ def fit_pca(data, components):
             cov[a * DIMS + b] = value
             cov[b * DIMS + a] = value
     total = sum(cov[j * DIMS + j] for j in range(DIMS))
+    if not (total > 0.0):
+        raise RuntimeError("degenerate covariance")
 
     residual = cov[:]
     eigenvalues = []
@@ -98,6 +104,8 @@ def fit_pca(data, components):
     ratios = []
     iterations = 0
     for comp in range(components):
+        if math.sqrt(sum(value * value for value in residual)) <= total * TOL:
+            raise RuntimeError("degenerate residual covariance")
         v = initial_vector(comp)
         converged = False
         for _ in range(MAX_ITER):
@@ -138,6 +146,8 @@ def fit_pca(data, components):
             for j in range(DIMS):
                 row += cov[i * DIMS + j] * v[j]
             lam += v[i] * row
+        if lam < 0.0 or lam <= total * TOL:
+            raise RuntimeError("degenerate eigenvalue")
         eigenvalues.append(lam)
         ratios.append(lam / total)
         eigenvectors.append(v)

@@ -25,7 +25,7 @@ Date: 2026-12-28
 
 ## Installation
 
-1. **Blood compiler:** the official `tools/install/install.ps1` from the repository, together with `blood-0.0.25-windows-x86_64.zip` and `SHA256SUMS.txt` from the `v0.0.25` release. The installer verified the SHA-256 checksum, installed into `C:\Users\ASUS\AppData\Local\Programs\Blood`, and added `bin` to the user PATH. `blood --version` prints:
+1. **Blood compiler:** the official `tools/install/install.ps1` from the repository, together with `blood-0.0.25-windows-x86_64.zip` and `SHA256SUMS.txt` from the `v0.0.25` release. The installer verified the SHA-256 checksum, installed into `%LOCALAPPDATA%\Programs\Blood`, and added `bin` to the user PATH. `blood --version` prints:
 
    ```text
    blood 0.0.25 (#02fef4fd, store vintage #e480e909)

@@ -139,7 +139,10 @@ def plot_timing_chart(src, out_path, xlabel, title_template):
         return False
     data = json.loads(src.read_text(encoding="utf-8"))
     title = title_template.format(runs=data["runs"])
-    rows = sorted(data["results"], key=lambda r: r["median_ms"])
+    rows = sorted(
+        (r for r in data["results"] if r.get("core", True)),
+        key=lambda r: r["median_ms"],
+    )
     labels = [r["label"] for r in rows]
     medians = [r["median_ms"] for r in rows]
     colors = [language_color(label) for label in labels]

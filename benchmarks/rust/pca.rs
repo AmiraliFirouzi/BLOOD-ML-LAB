@@ -80,6 +80,18 @@ fn initial_vector(component: usize) -> [f64; DIMS] {
 
 fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
     let dims = DIMS;
+    let mut constant_col = [false; DIMS];
+    for j in 0..dims {
+        let first = data[j];
+        let mut same = true;
+        for i in 1..n {
+            if data[i * dims + j] != first {
+                same = false;
+                break;
+            }
+        }
+        constant_col[j] = same;
+    }
     let mut mean = [0.0f64; DIMS];
     let mut mean_c = [0.0f64; DIMS];
     for i in 0..n {
@@ -90,7 +102,7 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
     let nf = n as f64;
     let mut out_mean = [0.0f64; DIMS];
     for j in 0..dims {
-        out_mean[j] = mean[j] / nf;
+        out_mean[j] = if constant_col[j] { data[j] } else { mean[j] / nf };
     }
     let mut cov_sum = [0.0f64; DIMS * DIMS];
     let mut cov_comp = [0.0f64; DIMS * DIMS];
@@ -116,6 +128,9 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
     for j in 0..dims {
         total += covariance[j * dims + j];
     }
+    if !(total > 0.0) {
+        return Err(2);
+    }
 
     let mut residual = covariance;
     let mut eigenvalues = [0.0f64; DIMS];
@@ -124,14 +139,11 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
     let mut iterations = 0u64;
 
     for comp in 0..components {
-        let mut residual_max = 0.0f64;
+        let mut residual_norm_sq = 0.0f64;
         for idx in 0..dims * dims {
-            let mag = residual[idx].abs();
-            if mag > residual_max {
-                residual_max = mag;
-            }
+            residual_norm_sq += residual[idx] * residual[idx];
         }
-        if residual_max <= total * TOL {
+        if residual_norm_sq.sqrt() <= total * TOL {
             return Err(2);
         }
         let mut v = initial_vector(comp);
@@ -230,8 +242,77 @@ fn fit_pca(data: &[f64], n: usize, components: usize) -> Result<PcaModel, i32> {
     })
 }
 
+fn edge_close(a: f64, b: f64, tol: f64) -> bool {
+    (a - b).abs() <= tol
+}
+
+fn edge_check() -> i32 {
+    let constant = [0.1f64; 16];
+    if fit_pca(&constant, 4, 1).err() != Some(2) {
+        return 1;
+    }
+    let collinear = [
+        1.0, 1.0, 0.0, 0.0, 2.0, 2.0, 0.0, 0.0,
+        -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    ];
+    if fit_pca(&collinear, 4, 2).err() != Some(2) {
+        return 2;
+    }
+    let make_weak = |b: f64| -> [f64; 16] {
+        let mut data = [0.0f64; 16];
+        for row in 0..4 {
+            let su = if row == 0 || row == 1 { 1.0 } else { -1.0 };
+            let sv = if row == 0 || row == 2 { 1.0 } else { -1.0 };
+            for j in 0..4 {
+                let u = 0.5;
+                let v = if j % 2 == 0 { 0.5 } else { -0.5 };
+                data[row * 4 + j] = su * u + sv * b * v;
+            }
+        }
+        data
+    };
+    let weak = make_weak(3.9e-12f64.sqrt());
+    let m = match fit_pca(&weak, 4, 2) {
+        Ok(model) => model,
+        Err(_) => return 3,
+    };
+    if !edge_close(m.eigenvalues[0], 1.0, 1e-9) {
+        return 4;
+    }
+    if !edge_close(m.eigenvalues[1], 3.9e-12, 1e-14) {
+        return 5;
+    }
+    let mut n0 = 0.0;
+    let mut n1 = 0.0;
+    let mut dot = 0.0;
+    for j in 0..4 {
+        let a0 = m.eigenvectors[j];
+        let a1 = m.eigenvectors[4 + j];
+        n0 += a0 * a0;
+        n1 += a1 * a1;
+        dot += a0 * a1;
+    }
+    if !edge_close(n0, 1.0, 1e-9) || !edge_close(n1, 1.0, 1e-9) || dot.abs() > 1e-7 {
+        return 6;
+    }
+    let very_weak = make_weak(0.5e-12f64.sqrt());
+    if fit_pca(&very_weak, 4, 2).err() != Some(2) {
+        return 7;
+    }
+    0
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.len() > 1 && args[1] == "--edge-check" {
+        let status = edge_check();
+        if status == 0 {
+            println!("pca edge check: ok");
+        } else {
+            eprintln!("pca edge check: failed ({})", status);
+        }
+        std::process::exit(status);
+    }
     let large = args.len() > 1 && args[1] == "--large";
     let n = if large { LARGE_N } else { N };
     let data = make_data(n);

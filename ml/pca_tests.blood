@@ -486,3 +486,40 @@ test "reconstruction error matches discarded variance for one to three component
         prev_error = mse
     }
 }
+
+@tag("comprehensive")
+test "weak high-dimensional component survives Frobenius rank check" {
+    let dims: u64 = 64
+    let b = std.f64.sqrt(3.9e-12)
+    let data = Vec.with_capacity<f64>(4 * dims)
+    for row in 0..4 {
+        let su: f64 = if row == 0 || row == 1 { 1.0 } else { -1.0 }
+        let sv: f64 = if row == 0 || row == 2 { 1.0 } else { -1.0 }
+        for j in 0..dims {
+            let u: f64 = if j % 2 == 0 { 0.125 } else { -0.125 }
+            let v: f64 = if (j / 2) % 2 == 0 { 0.125 } else { -0.125 }
+            data.push(su * u + sv * b * v)
+        }
+    }
+    let m = fit_pca(data, dims, 2, 500, 1e-12)?
+    assert m.components == 2
+    assert pca_approx(m.eigenvalues[0], 1.0, 1e-9)
+    assert pca_approx(m.eigenvalues[1], 3.9e-12, 1e-14)
+    assert m.eigenvalues[0] >= m.eigenvalues[1]
+    let sum_ratios: f64 = 0.0
+    for c in 0..2 { sum_ratios += m.explained_variance_ratio[c] }
+    assert sum_ratios <= 1.0 + 1e-12
+    let n0: f64 = 0.0
+    let n1: f64 = 0.0
+    let dot: f64 = 0.0
+    for j in 0..dims {
+        let a = m.eigenvectors[j]
+        let c = m.eigenvectors[dims + j]
+        n0 += a * a
+        n1 += c * c
+        dot += a * c
+    }
+    assert pca_approx(n0, 1.0, 1e-12)
+    assert pca_approx(n1, 1.0, 1e-12)
+    assert std.f64.abs(dot) <= 1e-12
+}

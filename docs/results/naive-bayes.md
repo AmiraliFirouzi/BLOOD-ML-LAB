@@ -78,7 +78,7 @@ Fitting computes each class's means with Kahan sums, then accumulates squared de
 
 ## 4. Verification
 
-This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 39 comprehensive, and 9 integration.
+This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 40 comprehensive, and 9 integration.
 
 - **Unit (13):**
   - hand-computed class parameters on four false and four true points: counts `4`/`4`, priors `0.5`/`0.5`, false mean `(1, 1)`, true mean `(11, 2)`, and all four variances `1.0`;
@@ -99,11 +99,11 @@ This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The proje
   - *Degenerate variances:* zero-variance classes with floors `1e-100` and `2.0` keep probabilities finite in `[0, 1]`, predict the midpoint as a `0.5` tie (`true`), and return finite non-negative log loss.
 - **Integration (1):** on 400 deterministic training points and 200 holdout points, `fit_naive_bayes(train, 1e-6)` returns 200 samples per class, priors `0.5`, the fitted means/variances pinned above, train accuracy `0.865` with log loss `0.3193337484897338`, and holdout accuracy `0.875` with log loss `0.3057773593853605` and 103 positive predictions; holdout accuracy is above `0.80`, above the majority baseline `0.5`, and within `0.05` of the analytic Bayes accuracy `0.8710504823538303`; `predict` matches `probability >= 0.5` on all 200 holdout points (away from the rounding boundary).
 
-All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, estimator, floor, and evaluation rules in every language; only the fit is timed; release builds; 20 timed runs after 2 untimed warm-ups in one unified session.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, estimator, floor, and evaluation rules in every language; only the fit is timed; release builds; 20 timed repetitions after 2 untimed warm-ups in one randomized/interleaved invocation (order seed, per-repetition order/timeline, Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics are in the JSON/report).
 
 - `200,000` training points (indices `0..199999`) and `50,000` test points (indices `200000..249999`), with balanced labels `label = (i is even)`. Each point is generated deterministically from the integer mixer `hash32`: for feature `j` and `k = 0..11`, `u_k = hash32(i + offset_{j,k}) / 2^32` with `offset_{1,k} = 101k + 17` and `offset_{2,k} = 100003 + 101k + 17`; `z = sum_k u_k - 6` (an Irwin-Hall standardized variable with mean `0` and variance `1`); `x1 = center + 1.25 z1`, `x2 = center + 1.25 z2` with `center = +1` for true and `-1` for false. Generation uses only arithmetic, so all four languages see identical data without transcendental functions.
 - `variance_floor = 1e-6`. The timed region is `fit_naive_bayes` only; prediction, accuracy, log loss, and printing are outside the clock.
@@ -124,14 +124,14 @@ The analytic Bayes accuracy for the generating distribution (equal priors, cente
 
 ## 6. Results
 
-Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
+Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95% t-CI = Student-t 95% confidence interval of the mean):
 
-| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `test_accuracy` | `test_log_loss` | `predicted_true` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `test_accuracy` | `test_log_loss` | `predicted_true` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 1.15 | 1.18 | 1.22 | 1.29 | 0.11 | 1.34 | 0.40 | [1.16, 1.51] | 1.00x | 0.86836 | 0.30228003407398363 | 24978 |
-| C (clang 23.1.7, -O3) | 1.10 | 1.36 | 1.43 | 1.48 | 0.13 | 1.42 | 0.16 | [1.34, 1.49] | 1.18x | 0.86836 | 0.30228003407398363 | 24978 |
-| Python + NumPy | 12.62 | 14.89 | 17.60 | 20.92 | 6.03 | 18.58 | 5.00 | [16.39, 20.77] | 14.47x | 0.86836 | 0.30228003407398363 | 24978 |
-| Python (CPython 3.11) | 142.10 | 148.64 | 159.94 | 175.55 | 26.91 | 173.25 | 46.67 | [152.80, 193.70] | 131.47x | 0.86836 | 0.30228003407398363 | 24978 |
+| Blood 0.0.26 (--release) | 1.11 | 1.19 | 1.27 | 1.34 | 0.16 | 1.34 | 0.27 | [1.22, 1.47] | 1.00x | 0.86836 | 0.30228003407398363 | 24978 |
+| C (clang 23.1.7, -O3) | 1.01 | 1.14 | 1.27 | 1.43 | 0.29 | 1.29 | 0.19 | [1.20, 1.38] | 1.01x | 0.86836 | 0.30228003407398363 | 24978 |
+| Python + NumPy | 8.98 | 9.76 | 9.94 | 10.28 | 0.52 | 10.44 | 1.58 | [9.71, 11.18] | 7.84x | 0.86836 | 0.30228003407398363 | 24978 |
+| Python (CPython 3.11) | 132.72 | 135.93 | 137.75 | 141.93 | 6.00 | 139.29 | 5.07 | [136.92, 141.66] | 108.63x | 0.86836 | 0.30228003407398363 | 24978 |
 
 Output values (all 16 fields are identical across the four implementations; maximum spread `0`):
 
@@ -165,19 +165,19 @@ The untimed variance-floor sweep agrees across all four implementations: trainin
 | 32 | `0.86904` | `0.86844` | `0.6341292278167747` | `24980` |
 | 64 | `0.86904` | `0.86844` | `0.6627675019631909` | `24980` |
 
-**Run-to-run variance.** Twenty timed runs after two warm-ups in the unified session: Blood median `1.22 ms` (IQR `0.11`, mean CI `[1.16, 1.51]`, samples `0.942x–2.424x` its median with one high outlier), C `1.43 ms` (IQR `0.13`, CI `[1.34, 1.49]`, `0.772x–1.211x`), NumPy `17.60 ms` (IQR `6.03`, `0.717x–1.595x`), and pure Python `159.94 ms` (IQR `26.91`, `0.888x–2.180x`; Figure 5). Blood and C overlap in mean CI and medians differ by about `15%`; the robust readings are the order-of-magnitude separation from Python and the numerical parity. Because the standard-size native fit is only about a millisecond, the large-input section below repeats the timing at 10M train points.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_naive_bayes.json`). Maximum absolute first-half/second-half median drift is `15.1%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.26 (--release) median `1.27 ms` (IQR `0.16`, 95% t-CI `[1.22, 1.47]`, samples `0.876x–1.841x` its median); C (clang 23.1.7, -O3) median `1.27 ms` (IQR `0.29`, 95% t-CI `[1.20, 1.38]`, samples `0.789x–1.313x` its median); Python + NumPy median `9.94 ms` (IQR `0.52`, 95% t-CI `[9.71, 11.18]`, samples `0.903x–1.596x` its median); Python (CPython 3.11) median `137.75 ms` (IQR `6.00`, 95% t-CI `[136.92, 141.66]`, samples `0.963x–1.103x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`Blood 0.0.26 (--release)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `1.00x [1.00, 1.00]`; C (clang 23.1.7, -O3) `0.94x [0.90, 1.05]`; Python + NumPy `7.88x [7.20, 8.42]`; Python (CPython 3.11) `108.13x [105.56, 114.86]`.
 
 ## Large-Input Precision Run
 
-The standard 200k/50k fit takes only about a millisecond in native code. A supplementary 20-run / 2-warm-up run uses 10,000,000 training points and 250,000 holdout points (`--large`) for Blood, C, and NumPy so the native timed region is tens of milliseconds. Pure Python is omitted from this large track because its standard-size fit is already about 160 ms and its Python-level data generator dominates wall time. The 16 parity fields (counts, priors, means, variances, accuracies, log loss, positive count) all agree within the `1e-12` gate.
+The standard 200k/50k fit takes only about a millisecond in native code. A supplementary randomized/interleaved 20-repetition run after 2 warm-ups uses 10,000,000 training points and 250,000 holdout points (`--large`) for Blood, C, and NumPy so the native timed region is tens of milliseconds. Pure Python is omitted from this large track because its standard-size fit is already about 160 ms and its Python-level data generator dominates wall time. The 16 parity fields (counts, priors, means, variances, accuracies, log loss, positive count) all agree within the `1e-12` gate.
 
-| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `test_accuracy` | `test_log_loss` | `predicted_true` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `test_accuracy` | `test_log_loss` | `predicted_true` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 56.25 | 63.28 | 68.77 | 72.52 | 9.24 | 69.43 | 9.21 | [65.39, 73.46] | 1.25x | 0.870772 | 0.29789537817790784 | 125251 |
-| C (clang 23.1.7, -O3) | 50.47 | 53.13 | 54.83 | 57.41 | 4.29 | 58.45 | 11.22 | [53.53, 63.36] | 1.00x | 0.870772 | 0.29789537817790784 | 125251 |
-| Python + NumPy | 454.09 | 480.00 | 517.01 | 552.02 | 72.03 | 517.24 | 43.13 | [498.34, 536.14] | 9.43x | 0.870772 | 0.2978953781779079 | 125251 |
+| Blood 0.0.26 (--release) | 59.68 | 62.46 | 63.76 | 65.54 | 3.08 | 63.85 | 2.67 | [62.60, 65.10] | 1.03x | 0.870772 | 0.29789537817790784 | 125251 |
+| C (clang 23.1.7, -O3) | 54.14 | 56.21 | 61.66 | 66.27 | 10.06 | 62.28 | 6.13 | [59.41, 65.15] | 1.00x | 0.870772 | 0.29789537817790784 | 125251 |
+| Python + NumPy | 447.50 | 454.20 | 466.33 | 491.55 | 37.35 | 492.00 | 62.70 | [462.66, 521.35] | 7.56x | 0.870772 | 0.2978953781779079 | 125251 |
 
-Medians: Blood `68.77 ms` (IQR `9.24`, 95% CI `[65.39, 73.46]`), C `54.83 ms` (IQR `4.29`, 95% CI `[53.53, 63.36]`), NumPy `517.01 ms` (IQR `72.03`). Blood/C = `1.25x`, NumPy/C = `9.43x`. All 16 parity fields (the three shown plus counts, priors, means, and variances) pass the `1e-12` absolute/relative gate on every one of the 20 runs.
+Medians: Blood `63.76 ms` (IQR `3.08`, 95% t-CI `[62.60, 65.10]`), C `61.66 ms` (IQR `10.06`, 95% t-CI `[59.41, 65.15]`), NumPy `466.33 ms` (IQR `37.35`, 95% t-CI `[462.66, 521.35]`). Blood/C = `1.03x`, NumPy/C = `7.56x`. Paired bootstrap median ratios vs fastest (`C (clang 23.1.7, -O3)`): Blood `1.04x [0.99, 1.11]`, NumPy `7.94x [7.35, 8.23]` (stored in JSON). All parity fields pass the `1e-12` absolute/relative gate on every one of the 20 runs. Design: randomized/interleaved order (seed `20261230`), max drift `3.8%` (no warning).
 
 ## 7. Figures
 
@@ -197,7 +197,7 @@ Figure 4: holdout log loss by variance floor for the four implementations, rende
 
 ![Variance floor sweep for all implementations](figures/blood/naive_bayes_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood spans `0.942x–2.424x` its median (one high outlier), C `0.772x–1.221x`, NumPy `0.717x–1.595x`, and pure Python `0.888x–2.180x`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.876x–1.841x`, C `0.789x–1.313x`, NumPy `0.903x–1.596x`, Python `0.963x–1.103x`. Order seed `20261230`, max first/second-half drift `15.1%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_naive_bayes.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_naive_bayes.png)
 
@@ -205,8 +205,8 @@ Figures 1–3 are drawn by `scripts/plot_naive_bayes.py` with matplotlib 3.11.2;
 
 ## 8. Discussion
 
-- **Blood and C are in the same performance class at the standard size (`1.22 ms` vs `1.43 ms`, about `15%` apart with overlapping dispersion).** Both fit in two tight linear passes over 200,000 samples with Kahan accumulation; `clang -O3` and native Blood both keep the working set small and stay within run-to-run noise. In the 10M-point precision run, Blood is `68.77 ms` (IQR `9.24`) and C `54.83 ms` (IQR `4.29`), a `1.25x` ratio; neither ordering is a stable claim at the standard size.
-- **NumPy is `14.47x` slower than the fastest median (`17.60 ms`) and pure Python `131.47x` slower (`159.94 ms`).** Unlike k-means, the NumPy baseline vectorizes the per-class masks and reductions, so the interpreter only handles set-up and a handful of array operations; its residual overhead is Python/NumPy dispatch and temporary arrays rather than arithmetic. Pure Python executes the two passes and 50,000-sample evaluation in the interpreter.
+- **Blood and C are in the same performance class at the standard size (`1.27 ms` vs `1.27 ms`; paired C/Blood ratio `0.94x [0.90, 1.05]`, stored in JSON).** Both fit in two tight linear passes over 200,000 samples with Kahan accumulation; `clang -O3` and native Blood both keep the working set small and stay within run-to-run noise. In the 10M-point precision run, Blood is `63.76 ms` (IQR `3.08`, 95% t-CI `[62.60, 65.10]`) and C `61.66 ms` (IQR `10.06`, 95% t-CI `[59.41, 65.15]`), a `1.03x` ratio; neither ordering at the standard size is a stable claim.
+- **NumPy is `7.84x` slower than the fastest median (`9.94 ms`) and pure Python `108.63x` slower (`137.75 ms`).** Unlike k-means, the NumPy baseline vectorizes the per-class masks and reductions, so the interpreter only handles set-up and a handful of array operations; its residual overhead is Python/NumPy dispatch and temporary arrays rather than arithmetic. Pure Python executes the two passes and 50,000-sample evaluation in the interpreter.
 - **The fitted model recovers the generating distribution.** With 100,000 training points per class, the fitted means (`~±1`) and variances (`~1.57`) are close to the true means `(±1, ±1)` and variance `1.5625`; holdout accuracy `0.86836` is within `0.0027` of the Bayes rate `0.87105`. This is expected because the synthetic features are conditionally independent by construction, so the naive Bayes independence assumption holds.
 - **The variance floor is a calibration knob here, not an accuracy knob.** Because the benchmark is symmetric with equal priors and equal true variances, an isotropic floor that dominates keeps the boundary at `x1 + x2 = 0`; predictions change only for a few points where the original class variances differed, while log loss worsens monotonically as probabilities become over-smoothed. On asymmetric data or unequal class variances the floor can also shift or reshape the quadratic boundary, as exercised by the unequal-variance unit test and the degenerate-class comprehensive test.
 - **Numerical parity is strong but not bitwise at every intermediate step.** The 16 final benchmark fields match across all four implementations with spread `0`, and across the ten-floor sweep only test log loss shows rounding differences up to `1.11e-16` (NumPy's vectorized reduction order vs the sequential Kahan loops in Blood/C/Python). Discrete predictions and accuracies are identical everywhere.
@@ -216,8 +216,8 @@ Figures 1–3 are drawn by `scripts/plot_naive_bayes.py` with matplotlib 3.11.2;
 
 - Two numeric features and binary labels only; categorical features, missing values, class weights, prior smoothing, full covariance matrices, and more than two classes are not implemented.
 - The variance floor is a fixed hyperparameter chosen a priori (`1e-6` for the timed run); the sweep explores ten values only, and no cross-validation or prior smoothing is used.
-- The benchmark data are synthetic and deliberately satisfy the model assumptions (independent, nearly Gaussian features with shared variance). Real datasets with correlated features would stress the independence assumption and likely change calibration; no real dataset is benchmarked here.
-- One Windows machine; the standard-size native fit region is close to a millisecond, so the report adds the 20-run large-input precision section above, while run-to-run dispersion is still reported with 20 runs and 2 warm-ups (Figure 5). Compile time, binary size, peak RSS, and platform differences are in the [system analysis](system-analysis.md); the [real-data study](real-data.md) exercises correlated features and probability/log-loss behavior on WDBC and Ionosphere.
+- The benchmark data are synthetic and deliberately satisfy the model assumptions (independent, nearly Gaussian features with shared variance). The separate [real-data study](real-data.md) exercises correlated features on WDBC and Ionosphere (as a two-PC pipeline pilot without calibration analysis), while this report remains a synthetic micro-benchmark.
+- One Windows machine; the standard-size native fit region is close to a millisecond, so the report adds the 20-run large-input precision section above, while run-to-run dispersion is reported with 20 randomized/interleaved repetitions after 2 warm-ups (Figure 5). Compile time, binary size, peak RSS, and platform differences are in the [system analysis](system-analysis.md).
 - The NumPy baseline is an exact-parity implementation with Python-driven set-up and array reductions, not a claim about NumPy's ceiling for Gaussian mixture fitting.
 
 ## 10. Reproducibility

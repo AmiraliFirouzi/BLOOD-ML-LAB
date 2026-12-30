@@ -39,12 +39,17 @@ on the same date.
 - Transformation: the 34 numeric features keep their original order and are named
   `f0`..`f33`; the final `g`/`b` label column is named `label`; a header row was added.
   No values were changed. 351 rows (225 `g`, 126 `b`).
+- Committed file SHA-256:
+  `648e4c1c1bb9777d27cf50438c2355e44404cbb594e80f0c2178a06acc4c110a`.
 
 ## Processing notes
 
 The Blood real-data runner uses no external ML library: it parses the CSV, splits each
-class deterministically (every fourth sample per class to the holdout set), standardizes
-features with training mean and population standard deviation, fits PCA on the training
-split, whitens the first two component scores, and then fits the two-feature classifiers
-(logistic regression, Gaussian naive Bayes, k-NN, decision tree, MLP). See
-[`docs/results/real-data.md`](../docs/results/real-data.md) for the protocol and results.
+class deterministically for the reproducibility smoke test (every fourth sample per class
+to the holdout set) or with a seeded stratified 75/25 shuffle for repeated evaluation,
+standardizes features with training mean and population standard deviation (floored at
+`1e-12`), fits PCA on the training split, whitens the first two component scores, and then
+fits the two-feature classifiers (logistic regression, Gaussian naive Bayes, k-NN, decision
+tree, MLP). `scripts/real_data_study.py` verifies both committed SHA-256 checksums before
+running. See [`docs/results/real-data.md`](../docs/results/real-data.md) for the protocol
+and results.

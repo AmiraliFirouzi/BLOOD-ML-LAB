@@ -67,17 +67,17 @@ For `correlation`, the variance and covariance sums are checked for finiteness a
 
 ## 4. Verification
 
-This step and its regression fixes comprise 22 tests (16 unit, 5 comprehensive, and 1 integration); the project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This step and its regression fixes comprise 22 tests (16 unit, 5 comprehensive, and 1 integration); the project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (16):** hand-computed mean; variance, sample variance and standard deviation; covariance and correlation; correlation equal to `±1` for perfect linear relations; refusal of empty, too-short, mismatched, constant, and non-finite inputs (including overflowing variance sums in `correlation`) for every function; exact zero variance/covariance and `ZeroVariance` correlation for repeated non-exact constants such as `0.1` and `1/3`; and `R²` refusing repeated `0.1`/`1/3` targets with `ConstantTarget` while checking finiteness first.
 - **Comprehensive (5):** variance accuracy under a `1e9` offset; invariance of correlation under positive affine transforms, sign flip under negative scaling, and exact `±1` at scale `1e153` where the variance product would overflow; population, sample and scaled-variable identities on a 100-point symmetric series; symmetry of MSE/MAE and scale behaviour of R²; the identity `R² = 1 − MSE / var(y)`.
 - **Integration (1):** on 240 deterministic noisy points split 160/80, linear regression is fitted on the training slice, predictions are produced for every point, and MSE, MAE and R² are evaluated on the held-out slice (`mse = 0.015309942128952325`, `mae = 0.10689845306457299`, `r2 = 0.969735544450447`); the model's own `mse` method agrees with `ml.mse` within `1e-12`, and mean, standard deviation and correlation of the training data match expected values.
 
-All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formulas in every language, only the timed region inside the clock, 20 timed runs after 2 untimed warm-ups in one unified session, release builds.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formulas in every language, only the timed region inside the clock, 20 timed repetitions after 2 untimed warm-ups in one randomized/interleaved invocation, release builds (order seed and per-repetition order/timeline recorded in the JSON; Student-t 95% CIs, paired bootstrap ratios/differences vs the fastest median, and first-half/second-half drift diagnostics are reported).
 
 - `N = 1,024,000` points (exactly 1000 repetitions of a 1024-value pattern, which makes `mean_x = 0` exact).
 - For `i = 0 … N−1`: `x = ((i mod 1024) − 511.5) / 512`, `noise = (((i·37) mod 11) / 10) − 0.5`, `prediction = 2x + 1.5`, `target = prediction + 0.25·noise`.
@@ -96,16 +96,16 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formul
 
 ## 6. Results
 
-Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
+Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95% t-CI = Student-t 95% confidence interval of the mean):
 
-| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `corr_xy` | `mse` | `r2` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `corr_xy` | `mse` | `r2` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 89.64 | 94.87 | 98.59 | 100.24 | 5.37 | 98.92 | 6.09 | [96.25, 101.59] | 1.47x | 0.9976644530860539 | 0.0062500036621093765 | 0.9953343609514451 |
-| C (clang 23.1.7, -O3) | 61.44 | 66.74 | 67.10 | 69.14 | 2.40 | 67.51 | 1.94 | [66.66, 68.36] | 1.00x | 0.9976644530860539 | 0.0062500036621093765 | 0.9953343609514451 |
-| Python + NumPy | 63.01 | 67.27 | 71.34 | 74.72 | 7.45 | 71.34 | 5.77 | [68.81, 73.87] | 1.06x | 0.9976644530860539 | 0.0062500036621093765 | 0.9953343609514451 |
-| Python (CPython 3.11) | 1791.39 | 1858.02 | 1881.88 | 2011.39 | 153.38 | 1932.04 | 109.03 | [1884.26, 1979.82] | 28.05x | 0.9976644530860539 | 0.0062500036621093765 | 0.9953343609514451 |
+| Blood 0.0.26 (--release) | 78.47 | 83.04 | 85.77 | 88.06 | 5.02 | 85.71 | 3.52 | [84.06, 87.35] | 1.48x | 0.9976644530860539 | 0.0062500036621093765 | 0.9953343609514451 |
+| C (clang 23.1.7, -O3) | 61.31 | 64.32 | 65.77 | 67.47 | 3.16 | 66.18 | 2.72 | [64.91, 67.45] | 1.14x | 0.9976644530860539 | 0.0062500036621093765 | 0.9953343609514451 |
+| Python + NumPy | 52.50 | 55.99 | 57.80 | 60.28 | 4.29 | 58.55 | 4.03 | [56.66, 60.43] | 1.00x | 0.9976644530860539 | 0.0062500036621093765 | 0.9953343609514451 |
+| Python (CPython 3.11) | 1648.45 | 1685.90 | 1703.18 | 1751.08 | 65.19 | 1732.16 | 90.16 | [1689.96, 1774.35] | 29.47x | 0.9976644530860539 | 0.0062500036621093765 | 0.9953343609514451 |
 
-Slowdown is relative to the fastest median (C, `67.10 ms`, 95% CI `[66.66, 68.36]`). Twenty timed runs after two warm-ups in the unified 2026-12-30 session: NumPy `71.34 ms` (`1.06x`, CI `[68.81, 73.87]`), Blood `98.59 ms` (`1.47x`, CI `[96.25, 101.59]`), pure Python `1881.88 ms` (`28.05x`). C and NumPy confidence intervals overlap, while Blood is clearly behind both native-style reductions in this session.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_descriptive_stats.json`). Maximum absolute first-half/second-half median drift is `3.5%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.26 (--release) median `85.77 ms` (IQR `5.02`, 95% t-CI `[84.06, 87.35]`, samples `0.915x–1.068x` its median); C (clang 23.1.7, -O3) median `65.77 ms` (IQR `3.16`, 95% t-CI `[64.91, 67.45]`, samples `0.932x–1.118x` its median); Python + NumPy median `57.80 ms` (IQR `4.29`, 95% t-CI `[56.66, 60.43]`, samples `0.908x–1.211x` its median); Python (CPython 3.11) median `1703.18 ms` (IQR `65.19`, 95% t-CI `[1689.96, 1774.35]`, samples `0.968x–1.219x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`Python + NumPy`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `1.44x [1.41, 1.52]`; C (clang 23.1.7, -O3) `1.14x [1.11, 1.16]`; Python + NumPy `1.00x [1.00, 1.00]`; Python (CPython 3.11) `29.18x [28.92, 30.48]`.
 
 Output values (all within `2.8e-17`; the parity gate in `scripts/compare.py` allows `1e-12` absolute or relative):
 
@@ -136,7 +136,7 @@ Figure 3: median time of the eight statistic calls per implementation (logarithm
 
 ![Median time comparison](figures/blood/descriptive_stats_timing.png)
 
-Figure 4: run-to-run timing distribution. Because this one-shot benchmark has no training epochs, there is no cost-history curve; instead each timed sample is divided by that implementation's median and shown as a box plot (`1.0` = median; box = interquartile range, whiskers = non-outlier range, dots = outliers). Blood's samples span `0.909x–1.149x` its median (`98.59 ms`), C `0.916x–1.050x` (`67.10 ms`), NumPy `0.883x–1.243x` (`71.34 ms`), and pure Python `0.952x–1.145x` (`1881.88 ms`).
+Figure 4: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.915x–1.068x`, C `0.932x–1.118x`, NumPy `0.908x–1.211x`, Python `0.968x–1.219x`. Order seed `20261230`, max first/second-half drift `3.5%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_descriptive_stats.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_descriptive_stats.png)
 
@@ -144,18 +144,18 @@ Figures 1–3 are drawn by `scripts/plot_descriptive_stats.py` with matplotlib 3
 
 ## 8. Discussion
 
-- **C and NumPy are at native speed here.** C `-O3` is fastest at a median `67.10 ms` (95% CI `[66.66, 68.36]`), NumPy follows at `71.34 ms` (`1.06x`, CI `[68.81, 73.87]`, overlapping), and Blood is at `98.59 ms` (`1.47x` C; `1.38x` NumPy). For a large one-shot reduction NumPy's native kernels close the gap with C; this is the opposite regime from Report 1, where small per-epoch operations were dominated by Python dispatch.
-- **Blood is about 47% behind C and 38% behind NumPy on this benchmark.** The loops are Kahan dependency chains, so vectorization is limited and instruction scheduling/inlining matter; the [system analysis](system-analysis.md) records compile/binary/memory and codegen context. The observed ordering is stable in this 20-run session but remains an implementation observation on one workload, not a language-wide claim.
-- **Pure Python is 28.05x slower than C** (`1881.88 ms`), and the four implementations agree numerically to `2.8e-17` (table above).
-- **Run-to-run dispersion is moderate** (Figure 4): IQRs are `5.37 ms` (Blood), `2.40 ms` (C), `7.45 ms` (NumPy), and `153.38 ms` (pure Python); normalized sample ranges are `0.883x–1.243x` (widest, NumPy) and `0.909x–1.149x` for Blood. Differences of a few percent between native medians remain inside this dispersion.
-- **Together with Report 1**, the two benchmarks show why a single micro-benchmark cannot rank a language: the same language pair (Blood vs NumPy) spans a 14.18x slowdown (Report 1, NumPy vs Blood) and a 0.72x ratio (Report 2, NumPy vs Blood) depending on the workload.
+- **NumPy and C lead this one-shot reduction.** NumPy has the lowest marginal median at `57.80 ms` (95% t-CI `[56.66, 60.43]`); C follows at `65.77 ms` (1.14x NumPy, 95% t-CI `[64.91, 67.45]`, paired C/NumPy ratio `1.14x [1.11, 1.16]`, stored in JSON), and Blood is at `85.77 ms` (1.48x NumPy; 1.30x C). For a large one-shot reduction NumPy's native kernels close the gap with C and lead in this session; this is the opposite regime from Report 1, where small per-epoch operations were dominated by Python dispatch.
+- **Blood is about 48% behind NumPy and 30% behind C on this benchmark.** The loops are Kahan dependency chains, so vectorization is limited and instruction scheduling/inlining matter; the [system analysis](system-analysis.md) records compile/binary/memory and codegen context. The observed ordering remains an implementation observation on one workload, not a language-wide claim.
+- **Pure Python is `29.47x` slower than the fastest median** (`1703.18 ms` vs NumPy `57.80 ms`), and the four implementations agree numerically to `2.8e-17` (table above).
+- **Run-to-run dispersion is moderate** (Figure 4): IQRs are `5.02 ms` (Blood), `3.16 ms` (C), `4.29 ms` (NumPy), and `65.19 ms` (pure Python); normalized sample ranges are Blood `0.915x–1.068x`, C `0.932x–1.118x`, NumPy `0.908x–1.211x`, and pure Python `0.968x–1.219x`. Small differences between native medians remain inside this dispersion.
+- **Together with Report 1**, the two benchmarks show why a single micro-benchmark cannot rank a language: the same language pair (Blood vs NumPy) changes from NumPy/Blood `11.85x` (Report 1) to `0.67x` (Report 2) depending on the workload.
 
 ## 9. Limitations
 
 - One Windows machine; numbers do not generalize to other hardware or to Linux/macOS.
 - The benchmark computes eight serial Kahan reductions; a tree or SIMD reduction would be faster in every language and is a separate experiment.
 - The synthetic data is periodic and perfectly regular; branch predictors and caches see the friendliest possible case.
-- Twenty timed runs after two warm-ups are reported with dispersion and 95% CI; run-to-run variance is still a few percent on this one-shot reduction.
+- Twenty randomized/interleaved timed repetitions after two warm-ups are reported with Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics; run-to-run variance is still a few percent on this one-shot reduction.
 - Compile time, executable size, and peak RSS are reported in the [system analysis](system-analysis.md).
 
 ## 10. Reproducibility

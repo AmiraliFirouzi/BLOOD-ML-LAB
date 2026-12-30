@@ -86,6 +86,18 @@ static void initial_vector(int dims, int component, double *v) {
 
 static int fit_pca(const double *data, size_t n, int dims, int components,
                    uint64_t max_iter, double tol, PcaModel *m) {
+    int constant_col[PCA_DIMS] = {0};
+    for (int j = 0; j < dims; j++) {
+        double first = data[j];
+        int same = 1;
+        for (size_t i = 1; i < n; i++) {
+            if (data[i * (size_t)dims + (size_t)j] != first) {
+                same = 0;
+                break;
+            }
+        }
+        constant_col[j] = same;
+    }
     double mean[PCA_DIMS] = {0.0};
     double mean_c[PCA_DIMS] = {0.0};
     for (size_t i = 0; i < n; i++) {
@@ -95,7 +107,7 @@ static int fit_pca(const double *data, size_t n, int dims, int components,
     }
     double nf = (double)n;
     for (int j = 0; j < dims; j++) {
-        m->mean[j] = mean[j] / nf;
+        m->mean[j] = constant_col[j] ? data[j] : mean[j] / nf;
     }
     double cov_sum[PCA_DIMS * PCA_DIMS] = {0.0};
     double cov_comp[PCA_DIMS * PCA_DIMS] = {0.0};
@@ -121,20 +133,20 @@ static int fit_pca(const double *data, size_t n, int dims, int components,
         total += m->covariance[j * dims + j];
     }
     m->total_variance = total;
+    if (!(total > 0.0)) {
+        return 2;
+    }
 
     double residual[PCA_DIMS * PCA_DIMS];
     memcpy(residual, m->covariance, sizeof(double) * (size_t)(dims * dims));
     uint64_t iterations = 0;
 
     for (int comp = 0; comp < components; comp++) {
-        double residual_max = 0.0;
+        double residual_norm_sq = 0.0;
         for (int idx = 0; idx < dims * dims; idx++) {
-            double mag = fabs(residual[idx]);
-            if (mag > residual_max) {
-                residual_max = mag;
-            }
+            residual_norm_sq += residual[idx] * residual[idx];
         }
-        if (residual_max <= total * tol) {
+        if (sqrt(residual_norm_sq) <= total * tol) {
             return 2;
         }
         double v[PCA_DIMS];
@@ -226,7 +238,85 @@ static int fit_pca(const double *data, size_t n, int dims, int components,
     return 0;
 }
 
+static int edge_close(double a, double b, double tol) {
+    return fabs(a - b) <= tol;
+}
+
+static int edge_check(void) {
+    PcaModel m;
+    double constant_data[16];
+    for (int i = 0; i < 16; i++) {
+        constant_data[i] = 0.1;
+    }
+    if (fit_pca(constant_data, 4, 4, 1, 500, 1e-12, &m) != 2) {
+        return 1;
+    }
+    double collinear[16] = {
+        1.0, 1.0, 0.0, 0.0, 2.0, 2.0, 0.0, 0.0,
+        -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    };
+    if (fit_pca(collinear, 4, 4, 2, 500, 1e-12, &m) != 2) {
+        return 2;
+    }
+    double b = sqrt(3.9e-12);
+    double weak[16];
+    for (int row = 0; row < 4; row++) {
+        double su = (row == 0 || row == 1) ? 1.0 : -1.0;
+        double sv = (row == 0 || row == 2) ? 1.0 : -1.0;
+        for (int j = 0; j < 4; j++) {
+            double u = 0.5;
+            double v = (j % 2 == 0) ? 0.5 : -0.5;
+            weak[row * 4 + j] = su * u + sv * b * v;
+        }
+    }
+    if (fit_pca(weak, 4, 4, 2, 500, 1e-12, &m) != 0) {
+        return 3;
+    }
+    if (!edge_close(m.eigenvalues[0], 1.0, 1e-9)) {
+        return 4;
+    }
+    if (!edge_close(m.eigenvalues[1], 3.9e-12, 1e-14)) {
+        return 5;
+    }
+    double n0 = 0.0, n1 = 0.0, dot = 0.0;
+    for (int j = 0; j < 4; j++) {
+        double a0 = m.eigenvectors[j];
+        double a1 = m.eigenvectors[4 + j];
+        n0 += a0 * a0;
+        n1 += a1 * a1;
+        dot += a0 * a1;
+    }
+    if (!edge_close(n0, 1.0, 1e-9) || !edge_close(n1, 1.0, 1e-9) ||
+        fabs(dot) > 1e-7) {
+        return 6;
+    }
+    double very_weak[16];
+    double b2 = sqrt(0.5e-12);
+    for (int row = 0; row < 4; row++) {
+        double su = (row == 0 || row == 1) ? 1.0 : -1.0;
+        double sv = (row == 0 || row == 2) ? 1.0 : -1.0;
+        for (int j = 0; j < 4; j++) {
+            double u = 0.5;
+            double v = (j % 2 == 0) ? 0.5 : -0.5;
+            very_weak[row * 4 + j] = su * u + sv * b2 * v;
+        }
+    }
+    if (fit_pca(very_weak, 4, 4, 2, 500, 1e-12, &m) != 2) {
+        return 7;
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
+    if (argc > 1 && strcmp(argv[1], "--edge-check") == 0) {
+        int status = edge_check();
+        if (status == 0) {
+            printf("pca edge check: ok\n");
+        } else {
+            fprintf(stderr, "pca edge check: failed (%d)\n", status);
+        }
+        return status;
+    }
     int large = argc > 1 && strcmp(argv[1], "--large") == 0;
     size_t n = large ? 5000000 : PCA_N;
     double *data = (double *)malloc(n * PCA_DIMS * sizeof(double));

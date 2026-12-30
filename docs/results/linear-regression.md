@@ -71,7 +71,7 @@ Thirteen tests are registered for this algorithm in [`docs/TESTS.md`](../TESTS.m
 - **Comprehensive (4 tests):** convergence of gradient descent to the closed form on clean and noisy data with tolerance `1e-6`; constant `x` is `Degenerate` for the closed form while gradient descent still predicts the mean of `y`; centered closed form accuracy at a `1e9` offset and `mse_checked` validation of non-finite/overflowing inputs.
 - **Integration (1 test):** full pipeline on 200 deterministic noisy points: 140/60 train/test split, fit with both methods on the training slice, agreement within `1e-6`, and evaluation on the test slice. Train `mse = 0.008978236324531342`, test `mse = 0.009142985041602781`; the generalization gap is about `0.000165`, below `0.001`.
 
-All 143 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
+All 144 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -80,7 +80,7 @@ The problem is identical in every language:
 - `N = 100000` points, `epochs = 200`, learning rate `0.5`.
 - Data: `x_i = i * 0.00002 - 1.0` and `y_i = 2 * x_i + 1.5` (no noise; exact solution `w = 2`, `b = 1.5`).
 - Only the fit loop is timed. Dataset construction and the final `mse` are outside the clock.
-- Each implementation runs 20 timed runs after 2 untimed warm-up runs in one unified session; the table reports minimum, Q1, median, Q3, IQR, mean, sample standard deviation, approximate 95% CI of the mean, and slowdown relative to the fastest median.
+- All implementations for this benchmark run in one randomized/interleaved invocation: 20 timed repetitions after 2 untimed warm-up runs (order seed and per-repetition order/timeline recorded in the JSON). The table reports minimum, Q1, median, Q3, IQR, mean, sample standard deviation, Student-t 95% CI of the mean, and slowdown relative to the fastest median; paired bootstrap ratios/differences and first-half/second-half drift diagnostics are in the JSON.
 - All implementations are single-threaded release builds: `blood build ... --release` and `clang -O3`.
 
 | Item | Value |
@@ -95,14 +95,14 @@ The problem is identical in every language:
 
 ## 6. Results
 
-| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `w` | `b` | `mse` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `w` | `b` | `mse` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 24.19 | 25.17 | 25.98 | 26.68 | 1.51 | 26.07 | 1.23 | [25.53, 26.61] | 1.00x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
-| C (clang 23.1.7, -O3) | 24.42 | 25.62 | 26.18 | 26.89 | 1.27 | 26.26 | 0.97 | [25.84, 26.69] | 1.01x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
-| Python + NumPy | 270.46 | 292.75 | 368.56 | 382.03 | 89.28 | 344.52 | 49.76 | [322.71, 366.33] | 14.18x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
-| Python (CPython 3.11) | 1925.39 | 2002.72 | 2078.72 | 2113.21 | 110.50 | 2091.22 | 117.97 | [2039.52, 2142.92] | 80.00x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
+| Blood 0.0.26 (--release) | 23.22 | 24.51 | 24.93 | 26.38 | 1.87 | 25.50 | 1.50 | [24.80, 26.20] | 1.00x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
+| C (clang 23.1.7, -O3) | 22.63 | 24.59 | 25.01 | 26.10 | 1.51 | 25.37 | 1.48 | [24.68, 26.06] | 1.00x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
+| Python + NumPy | 248.30 | 278.24 | 295.26 | 357.60 | 79.36 | 315.67 | 45.60 | [294.33, 337.01] | 11.85x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
+| Python (CPython 3.11) | 1860.61 | 1911.14 | 1938.76 | 1976.45 | 65.31 | 1946.16 | 52.84 | [1921.43, 1970.88] | 77.78x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
 
-**Run-to-run variance.** Twenty timed runs after two warm-ups in the unified 2026-12-30 session: Blood median `25.98 ms` (IQR `1.51`, 95% CI `[25.53, 26.61]`, samples `0.931x–1.131x` its median), C `26.18 ms` (IQR `1.27`, 95% CI `[25.84, 26.69]`, `0.933x–1.078x`), NumPy `368.56 ms` (IQR `89.28`, mean `344.52`, `0.734x–1.155x`), pure Python `2078.72 ms` (IQR `110.50`, 95% CI `[2039.52, 2142.92]`, `0.926x–1.131x`). The Blood and C confidence intervals overlap and their medians differ by under `1%`, so the correct reading is that Blood's native code is in the same performance class as C `-O3`, not that one is precisely faster. The raw samples are plotted in Figure 6.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_linear_regression.json`). Maximum absolute first-half/second-half median drift is `10.5%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.26 (--release) median `24.93 ms` (IQR `1.87`, 95% t-CI `[24.80, 26.20]`, samples `0.932x–1.176x` its median); C (clang 23.1.7, -O3) median `25.01 ms` (IQR `1.51`, 95% t-CI `[24.68, 26.06]`, samples `0.905x–1.133x` its median); Python + NumPy median `295.26 ms` (IQR `79.36`, 95% t-CI `[294.33, 337.01]`, samples `0.841x–1.316x` its median); Python (CPython 3.11) median `1938.76 ms` (IQR `65.31`, 95% t-CI `[1921.43, 1970.88]`, samples `0.960x–1.057x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`Blood 0.0.26 (--release)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `1.00x [1.00, 1.00]`; C (clang 23.1.7, -O3) `0.99x [0.96, 1.03]`; Python + NumPy `12.21x [10.92, 13.37]`; Python (CPython 3.11) `77.47x [75.23, 78.87]`.
 
 Numerical parity holds: every implementation produced the same `w`, `b`, and `mse` (checked to within `1e-12` by `scripts/compare.py`), and the final values are bit-identical across all four languages. At every intermediate epoch the histories agree within `1.02e-14` absolute (Figure 5); Blood, C, and pure Python are bit-identical at all 201 points, while NumPy's vectorized reductions differ only at rounding level.
 
@@ -128,7 +128,7 @@ Figure 5: maximum relative difference across the four implementations at each ep
 
 ![Per-epoch parity of the four implementations](figures/blood/linear_regression_history_parity.png)
 
-Figure 6: run-to-run timing distribution for this benchmark. Each timed sample is divided by that implementation's median, so all four groups share one dispersion scale (`1.0` = median). NumPy's samples spread from `0.734x` to `1.155x` its median (`368.56 ms`), pure Python's from `0.926x` to `1.131x` (`2078.72 ms`), Blood's from `0.931x` to `1.131x` (`25.98 ms`), and C's from `0.933x` to `1.078x` (`26.18 ms`).
+Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.932x–1.176x`, C `0.905x–1.133x`, NumPy `0.841x–1.316x`, Python `0.960x–1.057x`. Order seed `20261230`, max first/second-half drift `10.5%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_linear_regression.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_linear_regression.png)
 
@@ -136,10 +136,10 @@ Figures 1–3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplo
 
 ## 8. Discussion
 
-- **Blood performs at C level on this loop.** Blood's median (`25.98 ms`, 95% CI `[25.53, 26.61]`) and C's (`26.18 ms`, `[25.84, 26.69]`) overlap and differ by under `1%`; the ordering is inside run-to-run noise. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`, consistent with the compile/binary/RSS comparison in the [system analysis](system-analysis.md).
+- **Blood and C are in the same performance class on this loop.** Blood median `24.93 ms` (IQR `1.87`, 95% t-CI `[24.80, 26.20]`, samples `0.932x–1.176x` its median) and C median `25.01 ms` (IQR `1.51`, 95% t-CI `[24.68, 26.06]`, samples `0.905x–1.133x` its median); the paired bootstrap C/Blood ratio is `0.99x [0.96, 1.03]` (stored in JSON). The paired bootstrap interval includes 1 and the marginal Student-t intervals overlap, so the ordering is inside run-to-run noise. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`, consistent with the compile/binary/RSS comparison in the [system analysis](system-analysis.md).
 - **Numerical parity is exact at the final point and holds per epoch.** The same `w`, `b`, and `mse` bits appear in all four implementations. The new per-epoch histories show Blood, C, and pure Python agree bit-for-bit at all 201 points; NumPy differs only through pairwise summation (at most `1.02e-14` absolute, and at most `1.33e-12` relative as the loss approaches `1e-20`). The curves on a `log10` scale are indistinguishable (Figure 4).
-- **The gap to Python is large, but not a general claim.** NumPy is `14.18x` slower than the fastest median here (`368.56 ms` vs Blood/C `~26 ms`) because of per-epoch dispatch overhead at `N = 100k`, and pure Python is `80.00x` slower (`2078.72 ms`) because it interprets every point. On larger vectorized workloads NumPy and BLAS close the gap (for example the [descriptive statistics report](descriptive-statistics.md) and the [scaling study](scaling.md)).
-- **Run-to-run dispersion is visible but manageable.** NumPy's 20 samples span `0.734x–1.155x` its `368.56 ms` median (IQR `89.28 ms`), pure Python's `0.926x–1.131x` its `2078.72 ms` median (IQR `110.50 ms`), and Blood/C have IQRs `1.51`/`1.27 ms`. Small ordering differences between native languages remain noise; the order-of-magnitude contrast is the robust result.
+- **The gap to Python is large, but not a general claim.** NumPy is `11.85x` slower than the fastest core median here (`295.26 ms` vs Blood/C `~25 ms`) because of per-epoch dispatch overhead at `N = 100k`, and pure Python is `77.78x` slower (`1938.76 ms`) because it interprets every point. On larger vectorized workloads NumPy and BLAS close the gap (for example the [descriptive statistics report](descriptive-statistics.md) and the [scaling study](scaling.md)).
+- **Run-to-run dispersion is visible but manageable.** Normalized sample ranges are Blood `0.932x–1.176x`, C `0.905x–1.133x`, NumPy `0.841x–1.316x`, and pure Python `0.960x–1.057x` (IQRs `1.87`, `1.51`, `79.36`, and `65.31 ms`). Small ordering differences between the native languages remain noise; the order-of-magnitude contrast is the robust result.
 - **Speed is not the only metric.** Build time, executable size, peak RSS, and codegen findings are reported in the [system analysis](system-analysis.md); developer ergonomics remains qualitative.
 
 ## 9. Limitations
@@ -148,7 +148,7 @@ Figures 1–3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplo
 - One dataset size and one algorithm on noiseless data. This is a micro-benchmark, not a general evaluation of the language.
 - Single-threaded, no parallelization.
 - Compile time, executable size, and peak RSS are reported in the [system analysis](system-analysis.md); Python/NumPy memory includes interpreter and temporary-array overhead.
-- Twenty timed runs after two warm-ups are reported with dispersion and 95% CI, but session-to-session variation is still a few percent and does not support precise ranking claims.
+- Twenty randomized/interleaved timed repetitions after two warm-ups are reported with Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics; session-to-session variation is still a few percent and does not support precise ranking claims.
 - History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.
 - The integration test uses a deterministic noisy dataset; the separate [real-data study](real-data.md) exercises the library pipeline on WDBC and Ionosphere, while this report remains a synthetic micro-benchmark.
 - The timed benchmark measures gradient descent; the closed-form fitter is verified by unit and comprehensive tests. Centered two-pass Kahan sums handle large offsets (tested near `1e9`) and exact constant `x` is rejected (`Degenerate`), but extreme ill-conditioning in non-constant `x` is not systematically studied. `LinearRegression.mse` remains the documented unchecked fast path; use `mse_checked` when inputs may be non-finite.

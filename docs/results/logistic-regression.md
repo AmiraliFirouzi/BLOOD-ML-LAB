@@ -79,7 +79,7 @@ for s in data {
 
 ## 4. Verification
 
-This module has 15 tests (10 unit, 4 comprehensive, and 1 integration); the project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This module has 15 tests (10 unit, 4 comprehensive, and 1 integration); the project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (10):** sigmoid at known values and symmetry `σ(z) + σ(−z) = 1`; stability at `z = ±1000` and refusal of `NaN`/`∞`; hand-computed gradients at the zero model `(−0.25, 0.5, 0)` and at a non-zero model; hand-computed probabilities, log loss (`0.5531960503709317`) and accuracy; the 0.5 tie rule; refusal of empty data, bad options (`epochs = 0`, zero/negative/NaN learning rate) and non-finite inputs or overflowing updates for every function; and log loss at `z = ±100` preserving the positive tail (`< 1e-40`) with logit-sign predictions at `z = −1e-17, 0, +1e-17` while probability rounds to `0.5`.
 - **Comprehensive (4):**
@@ -89,11 +89,11 @@ This module has 15 tests (10 unit, 4 comprehensive, and 1 integration); the proj
   - *Constant labels:* with all labels true the model reaches accuracy `1.0` and loss `0.003500933441266875`, and every predicted probability exceeds 0.99 (the bias alone learns the base rate).
 - **Integration (1):** on 300 deterministic overlapping points split 200 train / 100 holdout: after 100 epochs (lr 0.5) the fitted weights are `w1 = 2.564074731145848`, `w2 = 2.7183001793905857`, `b = 0.06718638617350453`; train loss `0.0858045475666086` with accuracy `0.975`; holdout loss `0.1202953970557777` with accuracy `0.96`; the generalization gap is `0.0345`.
 
-All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formulas in every language, only the timed region inside the clock, 20 timed runs after 2 untimed warm-ups in one unified session, release builds.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formulas in every language, only the timed region inside the clock, 20 timed repetitions after 2 untimed warm-ups in one randomized/interleaved invocation, release builds (order seed and per-repetition order/timeline recorded in the JSON; Student-t 95% CIs, paired bootstrap ratios/differences vs the fastest median, and first-half/second-half drift diagnostics are reported).
 
 - `N = 20,000` samples. For `i = 0 … N−1`: `label = (i is even)`; two multiplicative hashes give uniform values `u1 = ((i · 2654435761) mod 2³²) / 2³²` and `u2 = (((i+1) · 2246822519) mod 2³²) / 2³²`; `x1 = c + (2u1 − 1)` and `x2 = c + (2u2 − 1)`, where `c = +0.75` for the positive class and `−0.75` for the negative class. The classes overlap, so the loss has a finite minimizer.
 - `epochs = 100`, learning rate `0.5`.
@@ -111,14 +111,16 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formul
 
 ## 6. Results
 
-Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
+Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95% t-CI = Student-t 95% confidence interval of the mean):
 
-| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `w1` | `log_loss` | `accuracy` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `w1` | `log_loss` | `accuracy` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 25.82 | 26.62 | 27.97 | 38.80 | 12.18 | 32.49 | 7.93 | [29.01, 35.96] | 1.00x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
-| C (clang 23.1.7, -O3) | 28.83 | 31.80 | 37.66 | 41.25 | 9.45 | 37.01 | 5.98 | [34.39, 39.64] | 1.35x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
-| Python + NumPy | 85.72 | 99.80 | 116.80 | 123.24 | 23.44 | 115.02 | 20.00 | [106.26, 123.78] | 4.18x | 2.61303946021486 | 0.10032318097221404 | 0.9688 |
-| Python (CPython 3.11) | 993.91 | 1020.01 | 1093.44 | 1156.18 | 136.17 | 1098.96 | 80.43 | [1063.71, 1134.21] | 39.10x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+| Blood 0.0.26 (--release) | 20.84 | 23.07 | 24.04 | 24.65 | 1.58 | 23.94 | 1.49 | [23.24, 24.63] | 1.04x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+| C (clang 23.1.7, -O3) | 21.73 | 22.65 | 23.17 | 23.52 | 0.87 | 23.04 | 0.66 | [22.73, 23.35] | 1.00x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+| Python + NumPy | 85.19 | 88.55 | 93.17 | 117.14 | 28.58 | 102.31 | 15.45 | [95.08, 109.55] | 4.02x | 2.61303946021486 | 0.10032318097221404 | 0.9688 |
+| Python (CPython 3.11) | 975.40 | 997.60 | 1011.19 | 1030.07 | 32.47 | 1014.24 | 25.92 | [1002.11, 1026.38] | 43.65x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_logistic_regression.json`). Maximum absolute first-half/second-half median drift is `21.3%` (20% threshold; warning raised). Marginal dispersion: Blood 0.0.26 (--release) median `24.04 ms` (IQR `1.58`, 95% t-CI `[23.24, 24.63]`, samples `0.867x–1.166x` its median); C (clang 23.1.7, -O3) median `23.17 ms` (IQR `0.87`, 95% t-CI `[22.73, 23.35]`, samples `0.938x–1.044x` its median); Python + NumPy median `93.17 ms` (IQR `28.58`, 95% t-CI `[95.08, 109.55]`, samples `0.914x–1.329x` its median); Python (CPython 3.11) median `1011.19 ms` (IQR `32.47`, 95% t-CI `[1002.11, 1026.38]`, samples `0.965x–1.064x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `1.05x [1.00, 1.07]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `4.24x [3.80, 5.13]`; Python (CPython 3.11) `43.73x [42.77, 45.10]`.
 
 Output values (all four implementations agree within `4.4e-16`; `scripts/compare.py` enforces `1e-12`):
 
@@ -150,11 +152,11 @@ Figure 4: average cross-entropy per epoch for all four implementations (`--histo
 
 ![Per-language cross-entropy history](figures/blood/logistic_regression_history.png)
 
-Figure 5: maximum relative difference across the four implementations at each epoch, scaled by `10^16` (linear vertical axis; `0` means all four values are identical). The largest absolute spread is `1.11e-16` at epoch 0 and the largest relative spread is `2.71e-16` at epoch 93 (at most 2 units in the last place); the final loss is identical, and the three non-NumPy implementations differ from each other at only five epochs.
+Figure 5: maximum relative difference across the four implementations at each epoch, scaled by `10^16` (linear vertical axis; `0` means all four values are identical). The largest absolute spread is `1.11e-16` at epoch 0 and the largest relative spread is `2.71e-16` at epoch 93 (at most 2 units in the last place); the final loss is identical, and Blood, C, and pure Python are bit-identical at all 101 epochs while NumPy differs from them at 39 epochs.
 
 ![Per-epoch parity of the four implementations](figures/blood/logistic_regression_history_parity.png)
 
-Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median). Blood's samples span `0.923x–1.796x` its median (`27.97 ms`), C's `0.766x–1.338x` (`37.66 ms`), NumPy's `0.734x–1.314x` (`116.80 ms`), and pure Python's `0.909x–1.123x` (`1093.44 ms`).
+Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.867x–1.166x`, C `0.938x–1.044x`, NumPy `0.914x–1.329x`, Python `0.965x–1.064x`. Order seed `20261230`, max first/second-half drift `21.3%` (warning raised); raw samples and the per-repetition timeline are in `results/tmp/compare_logistic_regression.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_logistic_regression.png)
 
@@ -162,17 +164,17 @@ Figures 1–3 and 6 are drawn by `scripts/plot_logistic_regression.py` with matp
 
 ## 8. Discussion
 
-- **Blood has the lowest median this session (`27.97 ms`), ahead of C (`37.66 ms`, `1.35x`), but dispersion is wide.** Blood's samples span `0.923x–1.796x` its median (IQR `12.18 ms`) and C's `0.766x–1.338x` (IQR `9.45 ms`); the mean CIs (`[29.01, 35.96]` vs `[34.39, 39.64]`) overlap, so the safe statement is that Blood and C are in the same native performance class, not that Blood is reliably faster. The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains.
-- **NumPy is `4.18x` slower than the fastest median and `3.10x` slower than C** (`116.80 ms` vs `37.66 ms`). Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate.
-- **Pure Python is `39.10x` slower than the fastest median** (`1093.44 ms`), and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The history check shows at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5), though NumPy's vectorized summation differs from the Kahan/sequential sum at 38 epochs by one or two last-place units, and C and pure Python differ from Blood at five epochs.
-- **The first three benchmarks tell one story.** Report 1 (many small per-epoch loops) had NumPy `14.18x` behind the fastest median (Blood/C); Report 2 (large one-shot reductions) had NumPy nearly level with C and ahead of Blood; Report 3 (a medium-sized iterative loop with `exp`) puts NumPy `4.18x` behind the fastest median and ahead of pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all nine benchmarks.
+- **C and Blood are level at the top, with wide dispersion.** C has the lowest marginal median (`23.17 ms`, 95% t-CI `[22.73, 23.35]`, samples `0.938x–1.044x` its median); Blood follows at `24.04 ms` (1.04x C; paired Blood/C ratio `1.05x [1.00, 1.07]`, stored in JSON). The 20% drift diagnostic was triggered by a `21.3%` second-half shift in the NumPy row, so NumPy's marginal timing is less stable than the native rows. The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains.
+- **NumPy is `4.02x` slower than the fastest median and `4.02x` slower than C** (`93.17 ms` vs C `23.17 ms`). Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate; the drift warning above also affects the NumPy row.
+- **Pure Python is `43.65x` slower than the fastest median** (`1011.19 ms`), and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The history check shows at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5); NumPy's vectorized summation differs from the bit-identical Blood/C/pure-Python sum at 39 epochs by one or two last-place units.
+- **The first three benchmarks tell one story.** Report 1 (many small per-epoch loops) has NumPy `11.85x` slower than the fastest core median (Blood/C); Report 2 (large one-shot reductions) has NumPy as the fastest core implementation (`1.00x` the fastest median) ahead of Blood; Report 3 puts NumPy `4.02x` behind the fastest median and ahead of pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all nine benchmarks.
 
 ## 9. Limitations
 
 - One Windows machine; results do not generalize to other hardware or operating systems.
 - Synthetic overlapping uniform clusters generated from two multiplicative linear congruential hashes, not a real classification dataset; the separate [real-data study](real-data.md) exercises logistic regression on WDBC and Ionosphere, while this report remains a synthetic benchmark with no feature scaling or regularization. The hash pair has a one-dimensional lattice structure modulo `2^32`; it is deterministic and sufficient for these broad overlapping clusters, but replacing it with the `hash32` mixer is tracked as future work (`LOG-04` in the backlog).
 - Fixed hyperparameters (`epochs = 100`, `lr = 0.5`) chosen for stable convergence; no learning-rate sweep is reported. Separable data (not the benchmark data) would make the weights grow without bound, as usual for unregularized logistic regression.
-- Twenty timed runs after two warm-ups are reported with dispersion and 95% CI; run-to-run variance is still a few percent and small ordering differences remain noise.
+- Twenty randomized/interleaved timed repetitions after two warm-ups are reported with Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics; run-to-run variance is still a few percent and small ordering differences remain noise.
 - History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.
 - Compile time, executable size, and peak RSS are reported in the [system analysis](system-analysis.md).
 

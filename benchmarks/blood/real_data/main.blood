@@ -1,14 +1,16 @@
 /// Evaluates the Blood ML library on a real tabular binary-classification CSV.
 ///
 /// Usage:
-///   bench.real_data.main <csv-path> <dims> <positive-label-token> <name>
+///   bench.real_data.main <csv-path> <dims> <positive-label-token> <name> [seed]
 ///
 /// The CSV has a header line, `dims` numeric feature columns, and one label column in the
-/// last position. Deterministic split: every fourth sample of each class (counted in file
-/// order) goes to the holdout set. Features are standardized with the training mean and
-/// population standard deviation, PCA retains two components (whitened by sqrt eigenvalue),
-/// and every two-feature classifier is trained on the training split and scored on the
-/// holdout split. Not timed; this is a real-data functional and accuracy study.
+/// last position. Without `seed`, the smoke-test split sends every fourth sample of each
+/// class (counted in file order) to the holdout set. With `seed`, each class is shuffled with
+/// `std.rand.seeded(seed)` and its last quarter goes to the holdout set (seeded stratified
+/// random 75/25 split). Features are standardized with the training mean and population
+/// standard deviation floored at `1e-12`, PCA retains two components (whitened by sqrt
+/// eigenvalue), and every two-feature classifier is trained on the training split and scored
+/// on the holdout split. Not timed; this is a real-data functional and accuracy study.
 namespace bench.real_data
 
 const PCA_COMPONENTS: u64 = 2
@@ -65,28 +67,77 @@ struct Prepared {
     n_test: u64
 }
 
-fn prepare(ds: Dataset) -> Prepared fails { ml.PcaError } {
+fn shuffle_class(indices: [u64], seed: u64) -> Vec<u64> {
+    let rng = std.rand.seeded(seed)
+    let n = indices.len()
+    let values = Vec.with_capacity<u64>(n)
+    for idx in indices {
+        values.push(idx)
+    }
+    if n > 1 {
+        for step in 0..n {
+            let i = n - 1 - step
+            let j = rng.below(i + 1)
+            if i != j {
+                let tmp = values[i]
+                values[i] = values[j]
+                values[j] = tmp
+            }
+        }
+    }
+    values
+}
+
+fn prepare(ds: Dataset, use_seed: bool, seed: u64) -> Prepared fails { ml.PcaError } {
     let dims = ds.dims
     let rows = ds.rows
     let train_idx = Vec.new<u64>()
     let test_idx = Vec.new<u64>()
-    let seen_false: u64 = 0
-    let seen_true: u64 = 0
-    for i in 0..rows {
-        if ds.labels[i] {
-            if seen_true % 4 == 0 {
-                test_idx.push(i)
+    if use_seed {
+        let false_idx = Vec.new<u64>()
+        let true_idx = Vec.new<u64>()
+        for i in 0..rows {
+            if ds.labels[i] { true_idx.push(i) } else { false_idx.push(i) }
+        }
+        let shuffled_false = shuffle_class(false_idx, seed)
+        let shuffled_true = shuffle_class(true_idx, seed + 1000003)
+        let n_false = shuffled_false.len()
+        let n_true = shuffled_true.len()
+        let cut_false = n_false - n_false / 4
+        let cut_true = n_true - n_true / 4
+        for k in 0..n_false {
+            if k < cut_false {
+                train_idx.push(shuffled_false[k])
             } else {
-                train_idx.push(i)
+                test_idx.push(shuffled_false[k])
             }
-            seen_true += 1
-        } else {
-            if seen_false % 4 == 0 {
-                test_idx.push(i)
+        }
+        for k in 0..n_true {
+            if k < cut_true {
+                train_idx.push(shuffled_true[k])
             } else {
-                train_idx.push(i)
+                test_idx.push(shuffled_true[k])
             }
-            seen_false += 1
+        }
+    } else {
+        let seen_false: u64 = 0
+        let seen_true: u64 = 0
+        for i in 0..rows {
+            if ds.labels[i] {
+                if seen_true % 4 == 0 {
+                    test_idx.push(i)
+                } else {
+                    train_idx.push(i)
+                }
+                seen_true += 1
+            } else {
+                if seen_false % 4 == 0 {
+                    test_idx.push(i)
+                } else {
+                    train_idx.push(i)
+                }
+                seen_false += 1
+            }
         }
     }
     let n_train = train_idx.len()
@@ -111,7 +162,7 @@ fn prepare(ds: Dataset) -> Prepared fails { ml.PcaError } {
     for j in 0..dims {
         let var = vars[j] / n_train.to_f64()
         let sd = std.f64.sqrt(var)
-        if sd > 1e-12 { stds.push(sd) } else { stds.push(1.0) }
+        if sd > 1e-12 { stds.push(sd) } else { stds.push(1e-12) }
     }
 
     let train_std = Vec.with_capacity<f64>(n_train * dims)
@@ -192,9 +243,11 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails {
     let dims = std.num.parse_u64(args[1])?
     let positive = args[2]
     let name = args[3]
+    let use_seed = args.len() >= 5
+    let seed = if use_seed { std.num.parse_u64(args[4])? } else { 0 }
 
     let ds = load_csv(path, dims, positive)?
-    let prep = prepare(ds)?
+    let prep = prepare(ds, use_seed, seed)?
     let train = prep.train_samples
     let holdout = prep.test_samples
 
@@ -217,6 +270,7 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails {
     let mlp_acc = mlp.accuracy(holdout)?
     let mlp_loss = mlp.log_loss(holdout)?
 
-    let msg = "dataset=$name rows=${prep.rows} dims=$dims n_train=${prep.n_train} n_test=${prep.n_test} pca_iterations=${prep.pca_iterations} pca_ratio_0=${prep.pca_ratio_0} pca_ratio_1=${prep.pca_ratio_1} majority_accuracy=$majority logistic_accuracy=$logistic_acc logistic_log_loss=$logistic_loss nb_accuracy=$nb_acc nb_log_loss=$nb_loss knn_accuracy=$knn_acc tree_accuracy=$tree_acc mlp_accuracy=$mlp_acc mlp_log_loss=$mlp_loss\n"
+    let split_mode = if use_seed { "seeded" } else { "systematic" }
+    let msg = "dataset=$name split=$split_mode seed=$seed rows=${prep.rows} dims=$dims n_train=${prep.n_train} n_test=${prep.n_test} pca_iterations=${prep.pca_iterations} pca_ratio_0=${prep.pca_ratio_0} pca_ratio_1=${prep.pca_ratio_1} majority_accuracy=$majority logistic_accuracy=$logistic_acc logistic_log_loss=$logistic_loss nb_accuracy=$nb_acc nb_log_loss=$nb_loss knn_accuracy=$knn_acc tree_accuracy=$tree_acc mlp_accuracy=$mlp_acc mlp_log_loss=$mlp_loss\n"
     std.sys.Stdio.write_out(msg)?
 }

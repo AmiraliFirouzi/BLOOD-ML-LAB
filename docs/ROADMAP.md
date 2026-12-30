@@ -22,7 +22,7 @@ Each step is one algorithm implemented from scratch in `ml/`, with tests, a Bloo
 
 For every algorithm, besides runtime, record the following so the picture is complete:
 
-- Runtime: 20 timed runs after 2 warm-ups (computation region only), reporting min, Q1, median, Q3, IQR, mean, standard deviation, approximate 95% CI of the mean, and raw per-run samples as a normalized distribution chart; short native fits also get a 50–200 ms large-input precision run.
+- Runtime: per benchmark, core/peak/Rust implementations run in one invocation with 20 timed repetitions after 2 warm-ups (computation region only), randomized/interleaved order per repetition (seed and order recorded), reporting min, Q1, median, Q3, IQR, mean, standard deviation, Student-t 95% CI of the mean, paired bootstrap ratio/difference CIs vs the fastest median, a first-half/second-half drift diagnostic, and raw per-run samples; short native fits also get a 50–200 ms large-input precision run with its own JSON provenance.
 - Numerical parity of outputs with an explicit tolerance, checked at the final output and (for iterative or sweep algorithms) at every epoch or parameter value.
 - Idiomatic/peak baselines where exact-parity constraints distort a baseline, plus safe Rust on the three largest Blood/C gaps, codegen/IR evidence, cache-level scaling sweeps, and two real dataset pipelines.
 - Lines of algorithm code per language (excluding tests and comments).

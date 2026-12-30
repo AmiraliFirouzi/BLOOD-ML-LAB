@@ -87,7 +87,7 @@ Stable sigmoid branches on the sign of its argument, `softplus` uses `max(z, 0) 
 
 ## 4. Verification
 
-This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **143 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 39 comprehensive, and 9 integration.
+This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 40 comprehensive, and 9 integration.
 
 - **Unit (13):**
   - *Deterministic initialization:* repeated `init_mlp(3, 7)` calls are identical, all weights lie in `[-0.5, 0.5)`, biases are zero, a different seed changes weights, and `hidden = 0` returns `BadOption`;
@@ -108,11 +108,11 @@ This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The proje
   - *XOR capacity:* on the four XOR corners after 1000 epochs, one hidden unit is capped at accuracy `0.75` (loss `0.6894165210161667`) while four hidden units reach accuracy `1.0` (loss `0.013372837723597378`).
 - **Integration (1):** on 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` gives pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, and 50 predicted positives.
 
-All 143 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
-The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initialization, sigmoid/softplus formulas, Kahan gradient sums in Blood, C, and pure Python, full-batch update order, and hyperparameters across all languages; only the fit is timed; release builds; 20 timed runs after 2 untimed warm-ups in one unified session.
+The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initialization, sigmoid/softplus formulas, Kahan gradient sums in Blood, C, and pure Python, full-batch update order, and hyperparameters across all languages; only the fit is timed; release builds; 20 timed repetitions after 2 untimed warm-ups in one randomized/interleaved invocation (order seed, per-repetition order/timeline, Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics are in the JSON/report).
 
 - **Data:** 1,000 training and 400 holdout points in 2D. For row index `i`, quadrant `q = i mod 4` sets the centre: `q = 0 → (-1,-1)` true, `q = 1 → (1,-1)` false, `q = 2 → (-1,1)` false, `q = 3 → (1,1)` true. Two independent uniform streams from the integer mixer give square noise:
   `x1 = cx + 0.6(2u1 - 1)`, `x2 = cy + 0.6(2u2 - 1)`, with `u1 = hash32(i)/2^32`, `u2 = hash32(i + 100003)/2^32`. The four centres form an XOR pattern and the noise boxes overlap near the axes.
@@ -133,14 +133,14 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initializ
 
 ## 6. Results
 
-Timing (20 timed runs after 2 warm-ups, unified session, milliseconds):
+Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95% t-CI = Student-t 95% confidence interval of the mean):
 
-| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% CI of mean | Slowdown | `train_loss` | `train_accuracy` | `test_loss` | `test_accuracy` |
+| Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `train_loss` | `train_accuracy` | `test_loss` | `test_accuracy` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 36.37 | 38.21 | 40.81 | 43.70 | 5.48 | 41.29 | 3.85 | [39.60, 42.98] | 1.47x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
-| C (clang 23.1.7, -O3) | 25.51 | 26.31 | 27.85 | 32.52 | 6.21 | 30.28 | 5.40 | [27.92, 32.65] | 1.00x | 0.06433039058617845 | 1 | 0.0680571386597932 | 0.9975 |
-| Python + NumPy | 77.94 | 79.60 | 82.78 | 94.51 | 14.91 | 91.82 | 20.64 | [82.77, 100.86] | 2.97x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
-| Python (CPython 3.11) | 1599.84 | 1707.37 | 1933.58 | 2108.31 | 400.93 | 1932.93 | 255.48 | [1820.96, 2044.90] | 69.43x | 0.06433039058617845 | 1.0 | 0.0680571386597932 | 0.9975 |
+| Blood 0.0.26 (--release) | 28.92 | 29.92 | 30.11 | 31.44 | 1.52 | 30.90 | 1.76 | [30.07, 31.72] | 1.31x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
+| C (clang 23.1.7, -O3) | 21.74 | 22.52 | 23.00 | 24.06 | 1.54 | 23.65 | 1.68 | [22.87, 24.44] | 1.00x | 0.06433039058617845 | 1 | 0.0680571386597932 | 0.9975 |
+| Python + NumPy | 74.79 | 75.89 | 76.73 | 79.91 | 4.01 | 80.43 | 9.29 | [76.08, 84.78] | 3.34x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
+| Python (CPython 3.11) | 1471.81 | 1490.58 | 1506.68 | 1564.26 | 73.67 | 1541.06 | 82.51 | [1502.45, 1579.68] | 65.49x | 0.06433039058617845 | 1.0 | 0.0680571386597932 | 0.9975 |
 
 Output values: all 22 fields agree across the four implementations within `1e-12` (observed maximum spread `2.66e-15` in `w2_0`). Fitted Blood parameters:
 
@@ -156,7 +156,7 @@ Output values: all 22 fields agree across the four implementations within `1e-12
 
 The untimed 301-point training histories agree across languages: maximum absolute spread is `6.66e-16` at epoch 196 and maximum relative spread is `1.55e-15` at epoch 211 (parity chart is scaled by `10^16`, so `15.50` in figure units); 189 of 301 epochs show a nonzero (round-off) relative spread.
 
-**Run-to-run variance.** Twenty timed runs after two warm-ups in the unified session: Blood median `40.81 ms` (IQR `5.48`, 95% CI `[39.60, 42.98]`, samples `0.891x–1.211x` its median), C `27.85 ms` (IQR `6.21`, CI `[27.92, 32.65]`, `0.916x–1.498x`), NumPy `82.78 ms` (IQR `14.91`, `0.941x–1.951x`), and pure Python `1933.58 ms` (IQR `400.93`, `0.827x–1.219x`; Figure 6). The fit is long enough that native timings are not dominated by startup noise, but the C and NumPy distributions have high upper tails (`1.50x` and `1.95x` their medians) and remain visibly wider than Blood's in the box plot.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_mlp.json`). Maximum absolute first-half/second-half median drift is `3.9%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.26 (--release) median `30.11 ms` (IQR `1.52`, 95% t-CI `[30.07, 31.72]`, samples `0.960x–1.160x` its median); C (clang 23.1.7, -O3) median `23.00 ms` (IQR `1.54`, 95% t-CI `[22.87, 24.44]`, samples `0.945x–1.196x` its median); Python + NumPy median `76.73 ms` (IQR `4.01`, 95% t-CI `[76.08, 84.78]`, samples `0.975x–1.416x` its median); Python (CPython 3.11) median `1506.68 ms` (IQR `73.67`, 95% t-CI `[1502.45, 1579.68]`, samples `0.977x–1.201x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `1.31x [1.30, 1.33]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `3.38x [3.34, 3.44]`; Python (CPython 3.11) `65.93x [64.04, 67.70]`.
 
 ## 7. Figures
 
@@ -180,7 +180,7 @@ Figure 5: maximum relative spread across the four implementations at each epoch,
 
 ![Per-epoch training parity](figures/blood/mlp_history_parity.png)
 
-Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median) for the nine-benchmark summary and this report; rendered by hemocharts.
+Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.960x–1.160x`, C `0.945x–1.196x`, NumPy `0.975x–1.416x`, Python `0.977x–1.201x`. Order seed `20261230`, max first/second-half drift `3.9%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_mlp.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_mlp.png)
 
@@ -188,8 +188,8 @@ Figures 1–3 are drawn by `scripts/plot_mlp.py` with matplotlib 3.11.2; Figures
 
 ## 8. Discussion
 
-- **C is fastest at `27.85 ms`; Blood follows at `40.81 ms` (`1.47x` slower).** Both native implementations execute the same scalar `O(300 × 1,000 × 4)` epoch loop with Kahan-compensated gradients and `exp` calls. The [system analysis](system-analysis.md) shows that Blood checks finiteness of sample features, all four hidden preactivations, and the logit for every sample in every epoch, re-validates the model each epoch, and carries 11 bounds-trap call sites in `mlp_gradient`; C has no such checks and safe Rust has one cold bounds-check site. The paired [Rust comparison](rust-comparison.md) timed safe Rust `29.17 ms`, C `30.83 ms`, and Blood `44.48 ms`, so bounds checks alone do not explain the gap.
-- **NumPy is `2.97x` slower than C (`82.78 ms`) and pure Python `69.43x` slower (`1933.58 ms`).** NumPy vectorizes each epoch into a handful of `1,000 × 4` matrix products, but 300 epochs of tiny `exp` and outer-product dispatches cost more than expected for a width-4 network. Pure Python evaluates 1.2 million hidden-unit sigmoid/gradient updates in the interpreter, which dominates its time.
+- **C is fastest at `23.00 ms`; Blood follows at `30.11 ms` (`1.31x` slower; paired Blood/C ratio `1.31x [1.30, 1.33]`, stored in JSON).** Both native implementations execute the same scalar `O(300 × 1,000 × 4)` epoch loop with Kahan-compensated gradients and `exp` calls. The [system analysis](system-analysis.md) shows that Blood checks finiteness of sample features, all four hidden preactivations, and the logit for every sample in every epoch, re-validates the model each epoch, and carries 11 bounds-trap call sites in `mlp_gradient`; C has no such checks and safe Rust has one cold bounds-check site. In the same JSON, safe Rust timed `23.80 ms` vs C `23.00 ms` and Blood `30.11 ms`, so bounds checks alone do not explain the gap.
+- **NumPy is `3.34x` slower than C (`76.73 ms`) and pure Python `65.49x` slower (`1506.68 ms`).** NumPy vectorizes each epoch into a handful of `1,000 × 4` matrix products, but 300 epochs of tiny `exp` and outer-product dispatches cost more than expected for a width-4 network. Pure Python evaluates 1.2 million hidden-unit sigmoid/gradient updates in the interpreter, which dominates its time.
 - **Backpropagation is correct and deterministic.** The finite-difference check validates all nine gradient components of a two-hidden-unit network, and the tiny-network hand calculation validates the hidden delta and both layer updates. All four implementations reach the same 22 output values within `2.66e-15`, and their 301-epoch training histories differ by at most `6.66e-16` absolute (`1.55e-15` relative). NumPy's vectorized summation order is the source of the tiny round-off differences; every discrete prediction is identical (`predicted_true = 201`).
 - **The hidden layer solves the XOR-like pattern.** Training loss decreases monotonically, reaching `0.0643` on train and `0.0681` on holdout; accuracy is `1.0` on all 1,000 training points and `0.9975` (399/400) on holdout. The fitted boundary in Figure 2 has the expected two-arm XOR shape. The one-unit capacity test in the suite confirms the nonlinear requirement: one sigmoid hidden unit is capped at `0.75` on the four XOR corners, while four hidden units reach `1.0`.
 - **The benchmark data are synthetic and generous.** The uniform noise half-width `0.6` leaves the four centres well separated, so near-perfect accuracy is expected once the hidden units break symmetry. The loss curve has a long flat plateau near `ln 2` before the symmetry-breaking descent around epochs 160–220; this is a property of small-initialization sigmoid networks and full-batch gradient descent, not evidence about harder data.
@@ -201,7 +201,7 @@ Figures 1–3 are drawn by `scripts/plot_mlp.py` with matplotlib 3.11.2; Figures
 - One deterministic seed, one hidden width, one dataset, and one set of hyperparameters are benchmarked; no seed/variance study, hidden-width sweep, or cross-validation is reported. The test suite's 80/50 and 200/100 scales are smaller than the benchmark to keep the VM engine within its test step budget.
 - The synthetic four-cluster problem is easy and 2D; the separate [real-data study](real-data.md) evaluates MLP alongside logistic regression, decision tree, naive Bayes, and k-NN on standardized WDBC and Ionosphere through a two-PCA-component pipeline, but d-dimensional features, class imbalance, and cross-validation remain open.
 - Sigmoid probabilities saturate to `0`/`1` and softplus tails underflow to zero for extremely confident logits; log loss becomes exactly zero once the matching tail falls below the smallest positive `f64`. The benchmark does not measure calibration.
-- One Windows machine; 20 timed runs after 2 warm-ups are reported with dispersion and 95% CI (Figure 6). Compile time, binary size, peak RSS, and codegen/validation findings are in the [system analysis](system-analysis.md); safe Rust timing is in the [Rust comparison](rust-comparison.md). Deferred work is tracked in [`docs/BACKLOG.md`](../BACKLOG.md).
+- One Windows machine; 20 randomized/interleaved repetitions after 2 warm-ups are reported with Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics (Figure 6). Compile time, binary size, peak RSS, and codegen/validation findings are in the [system analysis](system-analysis.md); safe Rust timing is in the [Rust comparison](rust-comparison.md). Deferred work is tracked in [`docs/BACKLOG.md`](../BACKLOG.md).
 
 ## 10. Reproducibility
 

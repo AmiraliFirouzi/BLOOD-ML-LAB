@@ -2,6 +2,12 @@
 
 **Date:** 2026-12-30
 
+> Historical note: the timing protocol, report tables, real-data split study, PCA
+> baseline edge-parity caveats, and CI details recorded here were superseded later on
+> 2026-12-30 by the Revision 2 remediation
+> ([`2026-12-30-revision2-fixes.md`](2026-12-30-revision2-fixes.md)); current numbers and
+> methodology live in that note and the reports.
+
 This note records the engineering work done in response to the paper review comments,
 including Blood-specific findings and reproduction details that are easy to forget.
 

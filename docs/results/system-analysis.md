@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-30 **Scope:** compile time, executable size, peak resident memory, and
 disassembly/IR evidence for the three workloads where Blood trails C (`k-means`, `PCA`,
-`MLP`) **Status:** complete; all 143 registered tests pass natively and on the VM engine,
+`MLP`) **Status:** complete; all 144 registered tests pass natively and on the VM engine,
 and `python scripts/check_docs.py` passes.
 
 ## 1. Questions
@@ -43,30 +43,25 @@ that conjecture with measurements:
 
 | Workload | Language | Compile median (ms) | Binary (KB) | Peak RSS (MB) |
 | --- | --- | ---: | ---: | ---: |
-| k-means | Blood | 638.2 | 172 | 3.64 |
-| k-means | C | 287.0 | 150 | 3.23 |
-| k-means | Rust | 550.8 | 174 | 3.48 |
-| PCA | Blood | 629.4 | 174 | 6.01 |
-| PCA | C | 297.7 | 151 | 5.70 |
-| PCA | Rust | 572.5 | 172 | 6.02 |
-| MLP | Blood | 626.2 | 188 | 3.48 |
-| MLP | C | 326.6 | 162 | 3.14 |
-| MLP | Rust | 553.7 | 172 | 3.46 |
-| k-means | Python + NumPy | - | - | 28.34 |
-| k-means | Python | - | - | 11.43 |
-| PCA | Python + NumPy | - | - | 36.06 |
-| PCA | Python | - | - | 26.61 |
-| MLP | Python + NumPy | - | - | 23.66 |
-| MLP | Python | - | - | 9.75 |
-| naive Bayes large (10M train) | Blood / C / NumPy | - | - | 237.55 / 237.26 / 818.86 |
-| PCA large (5M x 4) | Blood / C / NumPy | - | - | 155.55 / 155.24 / 633.43 |
+| k-means | Blood | 549.0 | 172 | 3.51 |
+| k-means | C | 242.4 | 150 | 3.21 |
+| k-means | Rust | 913.9 | 174 | 3.47 |
+| pca | Blood | 515.2 | 174 | 5.99 |
+| pca | C | 255.2 | 154 | 5.70 |
+| pca | Rust | 889.2 | 176 | 6.01 |
+| mlp | Blood | 486.6 | 188 | 3.47 |
+| mlp | C | 257.1 | 162 | 3.14 |
+| mlp | Rust | 840.2 | 172 | 3.45 |
+| k-means | Python + NumPy | - | - | 28.24 |
+| k-means | Python | - | - | 11.37 |
+| pca | Python + NumPy | - | - | 36.18 |
+| pca | Python | - | - | 26.62 |
+| mlp | Python + NumPy | - | - | 23.72 |
+| mlp | Python | - | - | 9.73 |
+| naive Bayes large (10M train) | Blood / C / NumPy | - | - | 237.53 / 237.25 / 818.78 |
+| PCA large (5M x 4) | Blood / C / NumPy | - | - | 155.54 / 155.24 / 633.42 |
 
-Blood's compile time is about `2.1x` C's and `1.13x` Rust's; its executable is about
-`15-16%` larger than C's (Rust's is `6-16%` larger than C's). Native peak RSS is essentially
-identical across Blood, C, and Rust on the fixed-size workloads. On the larger inputs the
-two native implementations again match (within `0.4 MB`), while NumPy's process peak is
-`3.4x` (naive Bayes) and `4.1x` (PCA) the native peak because of the interpreter plus
-full-array temporaries; this includes data generation outside the timed fit region.
+Blood's compile time is about `1.9-2.3x` C's and about `0.6x` Rust's (Blood compiles faster than Rust on this host); its executable is about `13-16%` larger than C's (Rust's is `7-16%` larger than C's). Native peak RSS is essentially identical across Blood, C, and Rust on the fixed-size workloads (largest spread `0.33 MB`). On the larger inputs the two native implementations again match (within `0.30 MB`), while NumPy's process peak is `3.4x` (naive Bayes) and `4.1x` (PCA) the native peak because of the interpreter plus full-array temporaries; this includes data generation outside the timed fit region.
 
 ![Compile time and peak RSS](figures/blood/system_metrics.png)
 
@@ -105,9 +100,9 @@ times 36 iterations on the benchmark; roughly 2.6 million checks). The generated
 `__blood_trap_bounds` call sites, and 4 `__blood_trap_integer_overflow` call sites across
 3,168 assembly lines; the C `fit_kmeans` has 1,214 assembly lines and no trap calls, and does
 no per-distance validation. Safe Rust's `fit_kmeans` is 2,497 assembly lines with 13 cold
-`panic_bounds_check` sites, yet its median time is within noise of C (see the
+`panic_bounds_check` sites, and its median time is slightly below C in the final run (see the
 [Rust comparison](rust-comparison.md)); bounds checks alone clearly do not reproduce
-Blood's `~2x` gap on this workload, while the explicit Blood finite checks and residual
+Blood's `2.20x` gap on this workload, while the explicit Blood finite checks and residual
 bounds traps in indexed loops are concrete additional costs.
 
 ### 4.3 PCA: extra passes before the covariance
@@ -119,14 +114,16 @@ On `fit_pca`, Blood performs, before covariance accumulation:
 3. the Kahan mean pass;
 4. the Kahan covariance pass over the upper triangle.
 
-The C and Rust baselines do only steps 3 and 4 (two passes). Blood therefore adds two
-extra scans over the data (a finiteness check and a column-wise constant check) before
-the same mean/covariance work, before any bounds/validation overhead in the power
-iteration. Blood's `fit_pca` assembly has 2,232 lines, 46 `bzhiq` checks, 10 bounds-trap
-call sites, and no FMA. This extra work is a deliberate library contract (exact
-constant-column detection and explicit failure variants), not simply an optimizer
-deficiency; the fair comparison should state that the current C/Rust baselines do not
-implement those validations.
+The C and Rust baselines now mirror step 2 (constant-column detection) and the residual
+Frobenius/eigenvalue rank rules, but they omit the full `NotFinite` scan and checked
+`Overflow` error paths. All three implementations therefore perform the constant-column
+scan plus mean/covariance passes, while Blood adds one extra full finite scan before the
+same numerical work and checked arithmetic in the power iteration. Blood's `fit_pca`
+assembly has 2,275 lines, 47 `bzhiq` checks, 10 bounds-trap call sites, 1 integer-overflow
+trap call site, and no FMA (counts refreshed after the Revision 2 Frobenius rank-criterion
+edit). This extra work is a deliberate library contract (explicit failure variants and
+validation), not simply an optimizer deficiency; the fair comparison should state that
+the C/Rust baselines still omit Blood's `NotFinite`/`Overflow` validation checks.
 
 ### 4.4 MLP: per-sample finite checks and repeated model validation
 
@@ -141,18 +138,20 @@ three because `exp` dominates both sides.
 
 ## 5. Interpretation and limits
 
-- **Not a complete explanation:** memory safety/default bounds checking. Safe Rust matches
-  C on k-means and MLP in the paired runs; on PCA safe Rust (`2.81 ms`) trails C
-  (`1.66 ms`) but still beats Blood (`3.78 ms`) — see
+- **Not a complete explanation:** memory safety/default bounds checking. Safe Rust is
+  competitive with C on all three workloads: k-means Rust `3.29 ms` vs C `3.65 ms` and
+  Blood `8.04 ms`; MLP Rust `23.80 ms` vs C `23.00 ms` and Blood `30.11 ms`; PCA Rust
+  `1.51 ms` vs C `1.23 ms` and Blood `2.76 ms` — see
   [`rust-comparison.md`](rust-comparison.md). Default bounds checks alone do not force
-  Blood's `1.8x–2.0x` gaps on k-means/PCA or its `1.5x` gap on MLP, although generic
-  indexed loops still impose some cost in Rust's small-`d` PCA loops.
+  Blood's `2.20x` gap on k-means, `2.26x` gap on PCA, or `1.31x` gap on MLP, although
+  generic indexed loops still impose some cost in Rust's small-`d` PCA loops.
 - **Supported by source and assembly:** (i) Blood's explicit `is_finite`/overflow checks
-  embedded in hot loops and repeated model/input validation; (ii) extra full passes in
-  PCA (input validation and constant-column scan); (iii) residual bounds traps in indexed
-  loops; (iv) lack of FMA contraction and modest loop vectorization despite the
-  `x86-64-v3` target; (v) algorithm-level choices in some benchmarks (k-NN sorts every
-  neighbour instead of partial selection; see [`peak-track.md`](peak-track.md)).
+  embedded in hot loops and repeated model/input validation; (ii) an extra full finite
+  validation pass and checked arithmetic in PCA (the constant-column scan is mirrored in
+  C/Rust); (iii) residual bounds traps in indexed loops; (iv) lack of FMA contraction and
+  modest loop vectorization despite the `x86-64-v3` target; (v) algorithm-level choices in
+  some benchmarks (k-NN sorts every neighbour instead of partial selection; see
+  [`peak-track.md`](peak-track.md)).
 - **Not measured:** an ablation that compiles a validation-free Blood variant (the
   library's public API deliberately checks inputs and errors), dynamic instruction counts
   per loop, or other compilers/architectures. The relative share of each cause is

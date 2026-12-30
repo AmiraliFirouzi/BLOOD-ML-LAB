@@ -447,11 +447,24 @@ static int fit_pca_generic(const double *data, size_t n, int dims, int component
     double *w = (double *)calloc((size_t)dims, sizeof(double));
     double *next = (double *)calloc((size_t)dims, sizeof(double));
     double *ratios = (double *)calloc((size_t)components, sizeof(double));
+    unsigned char *constant_col = (unsigned char *)calloc((size_t)dims, sizeof(unsigned char));
     if (!mean || !mean_c || !cov_sum || !cov_comp || !cov || !residual ||
-        !eigenvectors || !v || !w || !next || !ratios) {
+        !eigenvectors || !v || !w || !next || !ratios || !constant_col) {
         free(mean); free(mean_c); free(cov_sum); free(cov_comp); free(cov);
         free(residual); free(eigenvectors); free(v); free(w); free(next); free(ratios);
+        free(constant_col);
         return 1;
+    }
+    for (int j = 0; j < dims; j++) {
+        double first = data[j];
+        int same = 1;
+        for (size_t i = 1; i < n; i++) {
+            if (data[i * (size_t)dims + (size_t)j] != first) {
+                same = 0;
+                break;
+            }
+        }
+        constant_col[j] = (unsigned char)same;
     }
     for (size_t i = 0; i < n; i++) {
         for (int j = 0; j < dims; j++) {
@@ -460,7 +473,7 @@ static int fit_pca_generic(const double *data, size_t n, int dims, int component
     }
     double nf = (double)n;
     for (int j = 0; j < dims; j++) {
-        mean[j] /= nf;
+        mean[j] = constant_col[j] ? data[j] : mean[j] / nf;
     }
     for (size_t i = 0; i < n; i++) {
         for (int a = 0; a < dims; a++) {
@@ -483,19 +496,23 @@ static int fit_pca_generic(const double *data, size_t n, int dims, int component
     for (int j = 0; j < dims; j++) {
         total += cov[j * dims + j];
     }
+    if (!(total > 0.0)) {
+        free(mean); free(mean_c); free(cov_sum); free(cov_comp); free(cov);
+        free(residual); free(eigenvectors); free(v); free(w); free(next); free(ratios);
+        free(constant_col);
+        return 2;
+    }
     memcpy(residual, cov, (size_t)dims * (size_t)dims * sizeof(double));
     uint64_t iterations = 0;
     for (int comp = 0; comp < components; comp++) {
-        double residual_max = 0.0;
+        double residual_norm_sq = 0.0;
         for (int idx = 0; idx < dims * dims; idx++) {
-            double mag = fabs(residual[idx]);
-            if (mag > residual_max) {
-                residual_max = mag;
-            }
+            residual_norm_sq += residual[idx] * residual[idx];
         }
-        if (residual_max <= total * tol) {
+        if (sqrt(residual_norm_sq) <= total * tol) {
             free(mean); free(mean_c); free(cov_sum); free(cov_comp); free(cov);
             free(residual); free(eigenvectors); free(v); free(w); free(next); free(ratios);
+            free(constant_col);
             return 2;
         }
         uint64_t seed = (uint64_t)comp + 1ULL;
@@ -555,6 +572,7 @@ static int fit_pca_generic(const double *data, size_t n, int dims, int component
         if (!converged) {
             free(mean); free(mean_c); free(cov_sum); free(cov_comp); free(cov);
             free(residual); free(eigenvectors); free(v); free(w); free(next); free(ratios);
+            free(constant_col);
             return 1;
         }
         int sign_idx = 0;
@@ -582,6 +600,7 @@ static int fit_pca_generic(const double *data, size_t n, int dims, int component
         if (lambda < 0.0 || lambda <= total * tol) {
             free(mean); free(mean_c); free(cov_sum); free(cov_comp); free(cov);
             free(residual); free(eigenvectors); free(v); free(w); free(next); free(ratios);
+            free(constant_col);
             return 2;
         }
         ratios[comp] = lambda / total;
@@ -599,6 +618,7 @@ static int fit_pca_generic(const double *data, size_t n, int dims, int component
     *ratio0_out = ratios[0];
     free(mean); free(mean_c); free(cov_sum); free(cov_comp); free(cov);
     free(residual); free(eigenvectors); free(v); free(w); free(next); free(ratios);
+    free(constant_col);
     return 0;
 }
 
@@ -632,7 +652,49 @@ static void run_pca(void) {
     }
 }
 
-int main(void) {
+static void weak_pca_rows4(double *data, double lam2) {
+    double b = sqrt(lam2);
+    for (int row = 0; row < 4; row++) {
+        double su = (row == 0 || row == 1) ? 1.0 : -1.0;
+        double sv = (row == 0 || row == 2) ? 1.0 : -1.0;
+        for (int j = 0; j < 4; j++) {
+            double u = 0.5;
+            double v = (j % 2 == 0) ? 0.5 : -0.5;
+            data[row * 4 + j] = su * u + sv * b * v;
+        }
+    }
+}
+
+static int scaling_edge_check(void) {
+    const double tol = 1e-12;
+    double constant[16];
+    for (int i = 0; i < 16; i++) constant[i] = 0.1;
+    uint64_t iterations = 0;
+    double total = 0.0, ratio0 = 0.0;
+    if (fit_pca_generic(constant, 4, 4, 1, 500, tol, &iterations, &total, &ratio0) != 2) {
+        fprintf(stderr, "scaling_c edge-check: constant columns not rejected\n");
+        return 1;
+    }
+    double weak[16];
+    weak_pca_rows4(weak, 3.9e-12);
+    if (fit_pca_generic(weak, 4, 4, 2, 500, tol, &iterations, &total, &ratio0) != 0) {
+        fprintf(stderr, "scaling_c edge-check: weak component rejected\n");
+        return 1;
+    }
+    double very_weak[16];
+    weak_pca_rows4(very_weak, 0.5e-12);
+    if (fit_pca_generic(very_weak, 4, 4, 2, 500, tol, &iterations, &total, &ratio0) != 2) {
+        fprintf(stderr, "scaling_c edge-check: weak cutoff not enforced\n");
+        return 1;
+    }
+    printf("scaling_c --edge-check: ok\n");
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1 && strcmp(argv[1], "--edge-check") == 0) {
+        return scaling_edge_check();
+    }
     run_knn();
     run_kmeans();
     run_pca();

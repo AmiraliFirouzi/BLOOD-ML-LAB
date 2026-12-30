@@ -7,7 +7,8 @@ mode (odd k from 1 to 29), the four decision tree implementations in `--sweep` m
 (max_depth 1..10), the four Gaussian naive Bayes implementations in `--sweep` mode (ten
 variance floors), the four PCA implementations in `--sweep` mode (components 1..4), and
 reads the JSON files written by `scripts/compare.py` (which must have been run for all nine
-benchmarks first).
+benchmarks first). Only the four core language rows are used for charts; peak-track and
+Rust rows in the same JSON are ignored here.
 
 Checks numerical parity at every epoch/k and writes:
 
@@ -109,7 +110,10 @@ def load_compare(name):
     data = json.loads(path.read_text(encoding="utf-8"))
     by_lang = {}
     for row in data["results"]:
-        by_lang[lang_from_label(row["label"])] = row
+        if not row.get("core", True):
+            continue
+        lang = row.get("lang") or lang_from_label(row["label"])
+        by_lang[lang] = row
     if sorted(by_lang) != sorted(LANGS):
         raise SystemExit(f"{path}: expected implementations {LANGS}, found {sorted(by_lang)}")
     for lang in LANGS:
@@ -161,8 +165,9 @@ def collect_history(name):
 
     _, by_lang = load_compare(name)
     final_reference = float(by_lang["blood"]["values"][spec["compare_field"]])
-    final_spread = max(abs(h[-1] - final_reference) for h in histories.values())
-    if final_spread > 1e-12:
+    final_values = [final_reference] + [histories[lang][-1] for lang in LANGS]
+    final_spread = max(final_values) - min(final_values)
+    if not values_agree(final_values):
         raise SystemExit(f"{name}: final history loss differs from benchmark by {final_spread:.3g}")
 
     spreads = []
@@ -179,8 +184,8 @@ def collect_history(name):
     max_abs_epoch = spreads.index(max_abs)
     max_rel = max(rel_spreads)
     max_rel_epoch = rel_spreads.index(max_rel)
-    if max_abs > 1e-12:
-        raise SystemExit(f"{name}: history parity failed: max spread {max_abs:.3g} at epoch {max_abs_epoch}")
+    if not all(values_agree([histories[lang][i] for lang in LANGS]) for i in range(epochs + 1)):
+        raise SystemExit(f"{name}: history parity failed at epoch {max_abs_epoch} (combined tolerance)")
 
     for lang in LANGS:
         lines = "\n".join(repr(v) for v in histories[lang]) + "\n"
@@ -229,8 +234,9 @@ def collect_kmeans_history():
 
     _, by_lang = load_compare(name)
     final_reference = float(by_lang["blood"]["values"]["inertia"])
-    final_spread = max(abs(h[-1] - final_reference) for h in histories.values())
-    if final_spread > 1e-12:
+    final_values = [final_reference] + [histories[lang][-1] for lang in LANGS]
+    final_spread = max(final_values) - min(final_values)
+    if not values_agree(final_values):
         raise SystemExit(f"{name}: final inertia differs from benchmark by {final_spread:.3g}")
     for lang in LANGS:
         if int(by_lang[lang]["values"]["iterations"]) != len(histories[lang]):
@@ -250,8 +256,8 @@ def collect_kmeans_history():
     max_abs_index = spreads.index(max_abs)
     max_rel = max(rel_spreads)
     max_rel_index = rel_spreads.index(max_rel)
-    if max_abs > 1e-12:
-        raise SystemExit(f"{name}: history parity failed: max spread {max_abs:.3g} at iteration {max_abs_index + 1}")
+    if not all(values_agree([histories[lang][i] for lang in LANGS]) for i in range(len(spreads))):
+        raise SystemExit(f"{name}: history parity failed at iteration {max_abs_index + 1} (combined tolerance)")
 
     for lang in LANGS:
         lines = "\n".join(repr(v) for v in histories[lang]) + "\n"

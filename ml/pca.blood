@@ -16,9 +16,13 @@
 /// on the eigenvector residual or angle error. `max_iter` bounds the iterations per
 /// component. If the covariance is zero, or a remaining residual/eigenvalue is at or
 /// below the numerical-rank threshold `total_variance * tol`, the fit fails with
-/// `Degenerate`; exceeding `max_iter` fails with `NoConvergence`. This threshold treats
-/// extra components beyond the numerical rank as degenerate instead of returning
-/// duplicated or non-orthogonal eigenvectors.
+/// `Degenerate`; exceeding `max_iter` fails with `NoConvergence`. The residual is
+/// measured by its Frobenius norm (scale-consistent with eigenvalues, unlike an entrywise
+/// maximum that shrinks by `1/d` for spread eigenvectors); `tol` is intentionally used
+/// both for the power-iteration step criterion and as this numerical-rank threshold, and
+/// the coupling is part of the public contract. This treats extra components beyond the
+/// numerical rank as degenerate instead of returning duplicated or non-orthogonal
+/// eigenvectors.
 ///
 /// References: T. Hastie, R. Tibshirani, and J. Friedman, The Elements of Statistical
 /// Learning, 2nd ed., Springer 2009, Section 14.5.1 "Principal Components", pp. 534-541,
@@ -43,7 +47,9 @@ pub enum PcaError {
     BadOption
     /// A data or model value is NaN or infinite.
     NotFinite
-    /// The covariance is zero or a power iteration step has zero norm.
+    /// The covariance is zero/constant, the residual covariance Frobenius norm is at
+    /// or below `total_variance * tol`, a computed eigenvalue is at or below the same
+    /// threshold, or a power-iteration step has zero norm.
     Degenerate
     /// Power iteration did not reach `tol` within `max_iter` steps.
     NoConvergence
@@ -120,8 +126,10 @@ priv fn pca_check_rows(data: [f64], dims: u64) fails { PcaError } {
 }
 
 /// Fit PCA on row-major `data` and retain `components` leading principal components.
-/// Validation order: `Empty`, `BadDims`, `TooFew`, `BadOption`, `NotFinite`; a zero
-/// covariance fails with `Degenerate`; iteration failure is `NoConvergence`.
+/// Validation order: `Empty`, `BadDims`, `TooFew`, `BadOption`, `NotFinite`; exactly
+/// constant columns use their exact value as mean and contribute zero covariance; a zero
+/// covariance, residual Frobenius norm or eigenvalue at/below `total_variance * tol`
+/// fails with `Degenerate`; iteration failure is `NoConvergence`.
 pub fn fit_pca(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64) -> Pca fails { PcaError } {
     let rows = pca_data_shape(data, dims)?
     if rows < 2 { fail .TooFew }
@@ -216,13 +224,14 @@ pub fn fit_pca(data: [f64], dims: u64, components: u64, max_iter: u64, tol: f64)
     let iterations: u64 = 0
 
     for comp in 0..components {
-        let residual_max: f64 = 0.0
+        let residual_norm_sq: f64 = 0.0
         for idx in 0..(dims * dims) {
-            let mag = std.f64.abs(residual[idx])
-            if mag > residual_max { residual_max = mag }
+            let r = residual[idx]
+            residual_norm_sq += r * r
         }
-        if !std.f64.is_finite(residual_max) { fail .Overflow }
-        if residual_max <= total_variance * tol { fail .Degenerate }
+        if !std.f64.is_finite(residual_norm_sq) { fail .Overflow }
+        let residual_norm = std.f64.sqrt(residual_norm_sq)
+        if residual_norm <= total_variance * tol { fail .Degenerate }
         let v = initial_vector(dims, comp)
         let v_norm_sq: f64 = 0.0
         for j in 0..dims {

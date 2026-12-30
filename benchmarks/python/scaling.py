@@ -242,15 +242,20 @@ def initial_vector(component, dims):
 def fit_pca(x, components, max_iter, tol):
     n, dims = x.shape
     mean = x.mean(axis=0)
+    constant = np.all(x == x[0], axis=0)
+    if np.any(constant):
+        mean = np.where(constant, x[0], mean)
     xc = x - mean
     cov = (xc.T @ xc) / n
     total = float(np.trace(cov))
+    if not (total > 0.0):
+        raise RuntimeError("degenerate PCA covariance")
     residual = cov.copy()
     eigenvectors = []
     ratios = []
     iterations = 0
     for comp in range(components):
-        if float(np.max(np.abs(residual))) <= total * tol:
+        if math.sqrt(float(np.sum(residual * residual))) <= total * tol:
             raise RuntimeError("degenerate PCA residual")
         v = initial_vector(comp, dims)
         converged = False

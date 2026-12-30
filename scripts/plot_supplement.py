@@ -1,8 +1,9 @@
 """Generate the supplementary figures for the peak track, Rust comparison, system
 metrics, scaling study, and real-dataset study.
 
-Run after scripts/compare.py for the *_peak and *_rust benchmarks,
-scripts/system_metrics.py, scripts/scaling_study.py, and scripts/real_data_study.py:
+Peak-track and Rust rows live in the same `compare_<benchmark>.json` files as the core
+rows. Run after the nine `scripts/compare.py` benchmarks, `scripts/system_metrics.py`,
+`scripts/scaling_study.py`, and `scripts/real_data_study.py`:
     python scripts/plot_supplement.py
 """
 
@@ -88,21 +89,29 @@ def bar_panels(fig_name, panels, colors, title):
     save(fig, fig_name)
 
 
+def select_rows(filename, tracks):
+    data = load(filename)
+    return [
+        row for row in data["results"]
+        if row.get("lang") != "python" and row.get("track", "exact") in tracks
+    ]
+
+
 def plot_peak():
     spec = [
-        ("compare_k_nearest_neighbors_peak.json", "k-NN (2,400 train / 600 queries)"),
-        ("compare_k_means_peak.json", "k-Means (12,000 points, 36 iters)"),
-        ("compare_decision_tree_peak.json", "CART (10,000 train, depth 6)"),
+        ("compare_k_nearest_neighbors.json", "k-NN (2,400 train / 600 queries)", ("exact", "peak")),
+        ("compare_k_means.json", "k-Means (12,000 points, 36 iters)", ("exact", "peak")),
+        ("compare_decision_tree.json", "CART (10,000 train, depth 6)", ("exact", "peak")),
     ]
     panels = []
-    for filename, title in spec:
-        data = load(filename)
-        panels.append((title, data["results"]))
+    for filename, title, tracks in spec:
+        rows = select_rows(filename, tracks)
+        panels.append((title, rows))
     colors = {
         "Blood": st.RED,
-        "C exact": st.STONE,
+        "C": st.INK,
         "C peak": st.INK,
-        "NumPy exact": "#c9b37e",
+        "NumPy": "#c9b37e",
         "NumPy peak": st.CREAM,
     }
     bar_panels("peak_track.png", panels, colors,
@@ -111,14 +120,15 @@ def plot_peak():
 
 def plot_rust():
     spec = [
-        ("compare_k_means_rust.json", "k-Means (12,000 points)"),
-        ("compare_pca_rust.json", "PCA (100,000 x 4)"),
-        ("compare_mlp_rust.json", "MLP (1,000 train, 300 epochs)"),
+        ("compare_k_means.json", "k-Means (12,000 points)"),
+        ("compare_pca.json", "PCA (100,000 x 4)"),
+        ("compare_mlp.json", "MLP (1,000 train, 300 epochs)"),
     ]
     panels = []
     for filename, title in spec:
         data = load(filename)
-        panels.append((title, data["results"]))
+        rows = [row for row in data["results"] if row.get("lang") in ("blood", "c", "rust")]
+        panels.append((title, rows))
     colors = {"Blood": st.RED, "C": st.INK, "Rust": RUST}
     bar_panels("rust_comparison.png", panels, colors,
                "Safe Rust vs C vs Blood (median fit time)")
@@ -243,15 +253,30 @@ def plot_real_data():
     fig, ax = plt.subplots(figsize=(8.6, 4.4))
     colors = [st.RED, st.CREAM]
     for idx, record in enumerate(data["datasets"]):
-        vals = [record["blood"][key] for key, _ in models]
+        repeated = record.get("repeated")
+        if repeated:
+            vals = [repeated[key]["mean"] for key, _ in models]
+            lows = [repeated[key]["ci95_low"] for key, _ in models]
+            highs = [repeated[key]["ci95_high"] for key, _ in models]
+            yerr = [
+                [max(0.0, v - lo) for v, lo in zip(vals, lows)],
+                [max(0.0, hi - v) for v, hi in zip(vals, highs)],
+            ]
+            label = (f"{record['name'].upper()} ({len(record['seeded_runs'])} seeded "
+                     f"stratified splits, mean ± 95% bootstrap CI)")
+        else:
+            vals = [record["blood"][key] for key, _ in models]
+            yerr = None
+            label = f"{record['name'].upper()} (systematic split)"
         ax.bar(x + (idx - 0.5) * width, vals, width, color=colors[idx % 2],
-               label=f"{record['name'].upper()} ({record['blood']['n_train']} train / "
-                     f"{record['blood']['n_test']} holdout)")
+               yerr=yerr, capsize=2, error_kw={"ecolor": st.TEXT, "elinewidth": 1.0},
+               label=label)
     ax.set_xticks(x)
     ax.set_xticklabels([label for _, label in models], fontsize=9)
     ax.set_ylim(0.0, 1.0)
     ax.set_ylabel("holdout accuracy (2 PCA components)")
-    st.title_left(ax, "Real tabular datasets: PCA (2 components) + classifiers", fontsize=11.5)
+    st.title_left(ax, "Real tabular datasets: two-PC pipeline pilot across seeded splits",
+                  fontsize=11.5)
     st.style_axes(ax, grid_axis="y")
     st.style_legend(ax, loc="upper left")
     save(fig, "real_data_accuracy.png")

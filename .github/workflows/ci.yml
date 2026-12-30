@@ -49,6 +49,7 @@ jobs:
         run: |
           python scripts/test_harness.py
           python scripts/check_docs.py
+          python scripts/test_pca_edges.py
           python scripts/compare.py linear_regression --runs 3 --warmups 0
           python scripts/plot_linear_regression.py
           python scripts/compare.py descriptive_stats --runs 3 --warmups 0
@@ -67,18 +68,13 @@ jobs:
           python scripts/plot_pca.py
           python scripts/compare.py mlp --runs 3 --warmups 0
           python scripts/plot_mlp.py
-          python scripts/compare.py k_nearest_neighbors_peak --runs 3 --warmups 0
-          python scripts/compare.py k_means_peak --runs 3 --warmups 0
-          python scripts/compare.py decision_tree_peak --runs 3 --warmups 0
-          if [ -x results/tmp/k_means_rust ]; then
-            python scripts/compare.py k_means_rust --runs 3 --warmups 0
-            python scripts/compare.py pca_rust --runs 3 --warmups 0
-            python scripts/compare.py mlp_rust --runs 3 --warmups 0
-          else
-            echo "rustc unavailable; skipping Rust parity commands"
-          fi
+          python scripts/compare.py naive_bayes_large --runs 3 --warmups 0
+          python scripts/compare.py pca_large --runs 3 --warmups 0
+          python scripts/check_reports.py
           python scripts/real_data_study.py
           python scripts/scaling_study.py
+          python scripts/system_metrics.py --runs 1
+          python scripts/plot_supplement.py
           python scripts/prepare_chart_data.py
           blood run charts.main
 
@@ -101,7 +97,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $tmp | Out-Null
           $archive = "blood-$env:BLOOD_VERSION-windows-x86_64.zip"
           $base = "https://github.com/anomalyco/blood/releases/download/v$env:BLOOD_VERSION"
-          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile "$tmp\install.ps1"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/v$env:BLOOD_VERSION/tools/install/install.ps1" -OutFile "$tmp\install.ps1"
           Invoke-WebRequest -Uri "$base/$archive" -OutFile "$tmp\$archive"
           Invoke-WebRequest -Uri "$base/SHA256SUMS.txt" -OutFile "$tmp\SHA256SUMS.txt"
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$tmp\install.ps1" -ArchivePath "$tmp\$archive" -ChecksumsPath "$tmp\SHA256SUMS.txt" -SkipDoctor

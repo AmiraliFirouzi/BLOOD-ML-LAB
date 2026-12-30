@@ -2,6 +2,22 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.14.0] - 2026-12-30
+
+### Fixed
+
+- PCA numerical-rank criterion: residual check now uses the scale-consistent Frobenius norm (and post-lambda eigenvalue cutoff) with documented `tol` coupling; constant-column and rank/eigenvalue checks mirrored in C, Rust, NumPy, and pure-Python baselines. Added Blood comprehensive test `PC-C6` (64D weak component, total 144 tests: 95 unit, 40 comprehensive, 9 integration) and `scripts/test_pca_edges.py` with C/Rust `--edge-check` modes.
+- Timing harness redesigned: all core/peak/Rust implementations for a benchmark run in one randomized/interleaved invocation (deterministic order seed recorded with timeline), repeated 20 times after 2 warm-ups; Student-t 95% CIs replace the normal approximation, paired bootstrap ratio/difference CIs and a first-half/second-half drift diagnostic are reported, and separate `*_peak`/`*_rust` compare configurations were removed. Reports/README now quote only one-invocation JSON provenance.
+- `scripts/prepare_chart_data.py` uses the shared combined absolute/relative tolerance for history, final-value, and sweep parity (not only sweeps); harness self-tests cover t-CI, interleaved orders, paired bootstrap, drift, and optional-Rust skipping.
+- Real-data study: seeded stratified 75/25 splits (default 10 seeds) with mean ± SD and percentile-bootstrap 95% CIs, while retaining the systematic split as a smoke test; Blood PCA ratios verified against NumPy on every split. Standard-deviation floor is consistently `1e-12`; both committed dataset SHA-256 checksums documented and verified by `scripts/real_data_study.py` (Ionosphere committed hash added).
+- CI/documentation: Windows installer pinned to the `v0.0.26` tag instead of `HEAD`; CI now runs PCA edge checks, large-input parity, system metrics, supplementary figures, and report-number checking; `scripts/check_reports.py` validates report/README timing tables against JSON; `scripts/check_docs.py` checks `blood --list` registry names, personal absolute paths, and new obsolete-claim guards.
+- Corrected scaling report per-point arithmetic (formula `fit_ms / (200 × n_train)`; refreshed report reports `1.82` and `1.83 ns` per point per query), stale README parity/CI claims, the naive-Bayes "no real dataset" limitation sentence, and the k-means "assigned each sample" typo; the personal Windows user-profile path was replaced with `%LOCALAPPDATA%\Programs\Blood`.
+- Documentation cleanup: added `docs/notes/2026-12-30-revision2-fixes.md`, marked the earlier reviewer-response note as historical for superseded timing details, and refreshed BACKLOG/PROJECT/SETUP/README statuses.
+
+### Changed
+
+- Version 0.14.0; figures remain 55; actual real-data evidence is framed explicitly as a two-PC pipeline pilot with d-dimensional classifier APIs tracked as `GEN-09`.
+
 ## [0.13.0] - 2026-12-30
 
 ### Added
