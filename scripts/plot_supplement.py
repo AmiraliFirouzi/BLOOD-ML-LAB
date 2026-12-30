@@ -152,7 +152,7 @@ def plot_system():
         if lang == "blood":
             for xpos, val in zip(positions, vals):
                 ax.text(xpos, val, "(warm cache)", ha="center", va="bottom",
-                        fontsize=6.5, color=st.TEXT)
+                        fontsize=5.8, color=st.TEXT)
     ax.set_xticks(x)
     ax.set_xticklabels(["k-means", "PCA", "MLP"])
     ax.set_ylabel(f"compile time (ms, warm cache, median of {data['runs']})")
@@ -174,6 +174,7 @@ def plot_system():
     ax.set_xticklabels(["k-means", "PCA", "MLP"])
     ax.set_ylabel("peak RSS (MB)")
     ax.set_yscale("log")
+    ax.set_ylim(top=100)
     st.title_left(ax, "Peak resident set (process)", fontsize=11)
     st.style_axes(ax, grid_axis="y")
     st.style_legend(ax, loc="upper right", ncol=2, fontsize=7.5)

@@ -52,12 +52,14 @@ after two warm-ups (Windows reference):
 
 | Workload | Blood (v3) | C default | C aligned | Rust default | Rust aligned |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| k-means (ms) | 8.48 | 9.64 | 10.09 | 10.57 | 10.48 |
-| PCA (ms) | 2.56 | 2.25 | 2.46 | 1.47 | 1.53 |
-| MLP (ms) | 30.18 | 23.67 | 20.85 | 28.93 | 28.75 |
+| k-means (ms) | 8.13 | 9.66 | 10.36 | 10.49 | 11.39 |
+| PCA (ms) | 2.54 | 2.22 | 2.34 | 1.50 | 1.46 |
+| MLP (ms) | 32.00 | 24.51 | 22.21 | 30.09 | 29.69 |
 
-For scaling PCA `d=256` (5-run medians): Blood `254.01 ms`, default C `297.23 ms`,
-aligned C `212.55 ms` — aligning the ISA reverses Blood's default-flag win on that point.
+For scaling PCA `d=256` (5-run medians): Blood `225.32 ms`, default C `280.85 ms`,
+aligned C `221.61 ms` — aligning the ISA reverses Blood's default-flag win on that point.
+(The ISA study was rerun after the scaling k-means timer fix and refreshed 5-run scaling
+medians; the fixed-size k-means/PCA/MLP control medians also moved within run-to-run noise.)
 The results are tabulated in `docs/results/system-analysis.md` §5.1 and noted in
 `scaling.md`.
 
@@ -106,9 +108,11 @@ drift warning (`31.6%`, C row), which is reported explicitly.
 
 - `docs/results/scaling.md` now states that `benchmarks/c/scaling.c` keeps `d=2` and `k=6`
   as compile-time constants, unlike the runtime-shape-aligned `benchmarks/c/k_means.c`
-  (`9.04 ms` main C vs `4.825 ms` shape-specialized scaling C at `n=12,000`); the discussion
-  no longer attributes the scaling Blood/C gap only to validation/bounds overhead and cites
-  the system-analysis ablation (C check `9.45 -> 17.09 ms`, Blood `8.31 ms`).
+  (`9.04 ms` main C vs `3.258 ms` shape-specialized scaling C at `n=12,000` after moving
+  C's data allocation/generation/free outside `fit_ns`; refreshed 5-run Blood `7.202 ms`);
+  the discussion no longer attributes the scaling Blood/C gap only to validation/bounds
+  overhead and cites the system-analysis ablation (C check `9.45 -> 17.09 ms`, Blood
+  `8.31 ms`).
 - Removed the stale "small-`d` PCA loops still pay a bounds/abstraction cost in Rust"
   sentence from `rust-comparison.md` and `system-analysis.md`; safe Rust is fastest on PCA
   on Windows (`1.43 ms`) and Linux (`0.97 ms`).
@@ -116,4 +120,6 @@ drift warning (`31.6%`, C row), which is reported explicitly.
   `2.34x`) against Windows (`63.76 ms` vs `61.66 ms`, `1.03x`) to `linux-benchmarks.md`.
 - Labelled the Blood bars `(warm cache)` in `system_metrics.png` via
   `scripts/plot_supplement.py` so the chart cannot be mistaken for cold-cache Blood
-  compilation.
+  compilation; raised the RSS panel ceiling to `100 MB` so the legend clears the PCA bars,
+  and tightened the label font. `docs/results/k-means.md` now says the README chart
+  summarizes all nine benchmarks.

@@ -181,19 +181,19 @@ loop.
 
 | Implementation | k-means (ms) | PCA (ms) | MLP (ms) |
 | --- | ---: | ---: | ---: |
-| Blood (v3 flags) | 8.48 | 2.56 | 30.18 |
-| C default (`clang -O3`) | 9.64 | 2.25 | 23.67 |
-| C aligned (`-march=x86-64-v3 -ffp-contract=off`) | 10.09 | 2.46 | 20.85 |
-| Rust default (`-C opt-level=3`) | 10.57 | 1.47 | 28.93 |
-| Rust aligned (`-C target-cpu=x86-64-v3`) | 10.48 | 1.53 | 28.75 |
+| Blood (v3 flags) | 8.13 | 2.54 | 32.00 |
+| C default (`clang -O3`) | 9.66 | 2.22 | 24.51 |
+| C aligned (`-march=x86-64-v3 -ffp-contract=off`) | 10.36 | 2.34 | 22.21 |
+| Rust default (`-C opt-level=3`) | 10.49 | 1.50 | 30.09 |
+| Rust aligned (`-C target-cpu=x86-64-v3`) | 11.39 | 1.46 | 29.69 |
 
 Medians of 20 randomized/interleaved repetitions after two warm-ups (`scripts/isa_flags_study.py`;
 order seed `20261230`, same session per workload). Aligned flags do not materially change
-k-means or fixed-size PCA rankings (all within noise), but C MLP improves from `23.67` to
-`20.85 ms`; safe Rust remains fastest on PCA. For the scaling PCA `d=256` point (5-run
-medians), Blood (`254.01 ms`, v3 flags) beats default C (`297.23 ms`) but loses to aligned
-C (`212.55 ms`). The default-flag scaling comparison therefore conflates codegen with ISA
-width, and the aligned control removes that confound.
+k-means or fixed-size PCA rankings (all within noise), but C MLP improves from `24.51` to
+`22.21 ms`; safe Rust remains fastest on PCA. For the scaling PCA `d=256` point (5-run
+medians), Blood (`225.32 ms`, v3 flags) beats default C (`280.85 ms`) but loses narrowly to
+aligned C (`221.61 ms`). The default-flag scaling comparison therefore conflates codegen with
+ISA width, and the aligned control removes that confound.
 
 ### 5.2 k-means finiteness-check ablation
 

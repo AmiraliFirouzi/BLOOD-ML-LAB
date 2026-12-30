@@ -165,7 +165,7 @@ Figure 5: run-to-run timing distribution (each timed sample divided by that impl
 
 ![Run-to-run timing distribution](figures/blood/runtime_k_means.png)
 
-Figures 1–3 are drawn by `scripts/plot_k_means.py` with matplotlib 3.11.2; Figures 4–5 are rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart in the [README](../../README.md) now includes k-means as a fifth benchmark.
+Figures 1–3 are drawn by `scripts/plot_k_means.py` with matplotlib 3.11.2; Figures 4–5 are rendered in Blood by the `charts` package with hemocharts 0.1.0 (commit `82cee46`, MIT, pinned in `package.lock`). The cross-algorithm summary chart in the [README](../../README.md) summarizes all nine benchmarks.
 
 ## 8. Discussion
 

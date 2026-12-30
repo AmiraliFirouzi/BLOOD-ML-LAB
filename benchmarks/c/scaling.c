@@ -223,11 +223,10 @@ static double row_d2(const double *data, size_t i, const double *centroids, size
     return d;
 }
 
-static int run_kmeans_one(size_t n, uint64_t *iterations_out, double *inertia_out) {
+static int run_kmeans_one(const double *data, size_t n, uint64_t *iterations_out, double *inertia_out) {
     const size_t dims = 2;
     const size_t k = 6;
     const uint64_t max_iter = 50;
-    double *data = (double *)malloc(n * dims * sizeof(double));
     double *centroids = (double *)malloc(k * dims * sizeof(double));
     double *new_centroids = (double *)malloc(k * dims * sizeof(double));
     double *sums = (double *)malloc(k * dims * sizeof(double));
@@ -238,14 +237,13 @@ static int run_kmeans_one(size_t n, uint64_t *iterations_out, double *inertia_ou
     double *distances = (double *)malloc(n * sizeof(double));
     double *nearest = (double *)malloc(n * sizeof(double));
     unsigned char *chosen = (unsigned char *)calloc(n, 1);
-    if (!data || !centroids || !new_centroids || !sums || !labels || !new_labels ||
+    if (!centroids || !new_centroids || !sums || !labels || !new_labels ||
         !counts || !new_counts || !distances || !nearest || !chosen) {
-        free(data); free(centroids); free(new_centroids); free(sums);
+        free(centroids); free(new_centroids); free(sums);
         free(labels); free(new_labels); free(counts); free(new_counts);
         free(distances); free(nearest); free(chosen);
         return 1;
     }
-    make_kmeans_data(n, data);
     Rng rng;
     rng.state = 7ULL;
     uint64_t first = rng_below(&rng, (uint64_t)n);
@@ -293,7 +291,7 @@ static int run_kmeans_one(size_t n, uint64_t *iterations_out, double *inertia_ou
             }
         }
         if (pick == n) {
-            free(data); free(centroids); free(new_centroids); free(sums);
+            free(centroids); free(new_centroids); free(sums);
             free(labels); free(new_labels); free(counts); free(new_counts);
             free(distances); free(nearest); free(chosen);
             return 1;
@@ -338,7 +336,7 @@ static int run_kmeans_one(size_t n, uint64_t *iterations_out, double *inertia_ou
                     }
                 }
                 if (pick == n) {
-                    free(data); free(centroids); free(new_centroids); free(sums);
+                    free(centroids); free(new_centroids); free(sums);
                     free(labels); free(new_labels); free(counts); free(new_counts);
                     free(distances); free(nearest); free(chosen);
                     return 1;
@@ -388,7 +386,7 @@ static int run_kmeans_one(size_t n, uint64_t *iterations_out, double *inertia_ou
     }
     *iterations_out = iterations;
     *inertia_out = final_inertia;
-    free(data); free(centroids); free(new_centroids); free(sums);
+    free(centroids); free(new_centroids); free(sums);
     free(labels); free(new_labels); free(counts); free(new_counts);
     free(distances); free(nearest); free(chosen);
     return 0;
@@ -396,13 +394,20 @@ static int run_kmeans_one(size_t n, uint64_t *iterations_out, double *inertia_ou
 
 static void run_kmeans(void) {
     const size_t sizes[] = {12000, 48000, 192000, 768000, 3072000};
+    const size_t dims = 2;
     for (size_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
         size_t n = sizes[s];
+        double *data = (double *)malloc(n * dims * sizeof(double));
+        if (!data) {
+            return;
+        }
+        make_kmeans_data(n, data);
         uint64_t iterations = 0;
         double inertia = 0.0;
         unsigned long long t0 = now_ns();
-        int status = run_kmeans_one(n, &iterations, &inertia);
+        int status = run_kmeans_one(data, n, &iterations, &inertia);
         unsigned long long t1 = now_ns();
+        free(data);
         if (status != 0) {
             return;
         }

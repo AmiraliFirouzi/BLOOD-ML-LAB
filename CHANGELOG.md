@@ -14,6 +14,7 @@ All notable changes to BLOOD ML LAB are documented here. Format follows Keep a C
 - Added ISA-flag control (`scripts/isa_flags_study.py`) with aligned C (`-march=x86-64-v3 -ffp-contract=off`) and Rust (`-C target-cpu=x86-64-v3`) timings, and k-means C finiteness-check ablation (`scripts/ablation_kmeans.py`, `-DKMEANS_FINITE_CHECK`); both tabulated in `docs/results/system-analysis.md`.
 - Added manual Linux full-benchmark workflow (`.github/workflows/linux-benchmarks.yml`) and `docs/results/linux-benchmarks.md` with Ubuntu/CPU/toolchain details, 20-run medians, drift warning disclosure, and a new `scripts/plot_linux.py` summary figure. CI now runs one-repeat scaling, ablation, and ISA controls (Linux x86-64).
 - Following the final independent evaluation, documented that `benchmarks/c/scaling.c` specializes k-means for compile-time `d=2, k=6` (unlike aligned `benchmarks/c/k_means.c`) and aligned the scaling discussion with the system-analysis ablation; removed stale `small-d` Rust PCA wording; documented the Linux large-input naive Bayes gap (`2.34x` vs `1.03x` on Windows); and labelled Blood bars `(warm cache)` in `system_metrics.png`.
+- Fixed the C scaling k-means timing boundary so `malloc`/`make_kmeans_data`/`free` for the input array happen outside `fit_ns` (matching Blood and NumPy), refreshed the 5-run scaling table/figure/discussion and ISA control after the rerun, cleared the RSS legend overlap in `system_metrics.png`, and updated `k-means.md` wording to refer to all nine benchmarks.
 
 ### Changed
 
