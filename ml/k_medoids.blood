@@ -1,0 +1,684 @@
+/// k-medoids clustering (PAM and Alternate algorithms) on row-major feature
+/// vectors or a precomputed symmetric distance matrix.
+///
+/// Given `n` samples and `k` clusters, k-medoids selects `k` actual data points
+/// as cluster centers (medoids) `m_0, ..., m_{k-1}` to minimize the total
+/// dissimilarity (inertia) of each sample to its nearest medoid:
+///
+///   J(M) = sum_{i=0}^{n-1} min_{c in 0..k} d(x_i, x_{m_c}).
+///
+/// Unlike k-means, which uses the Euclidean mean as each cluster center and
+/// requires squared Euclidean distances, k-medoids works with arbitrary metrics
+/// (Euclidean, Manhattan, squared Euclidean, or a precomputed distance matrix)
+/// and represents every cluster by an exemplar sample, making it more robust to
+/// outliers.
+///
+/// Supported initialization strategies:
+/// - `Heuristic`: chooses the `k` points with smallest total distance to all
+///   other points (ties to the lower sample index).
+/// - `Build`: greedy PAM BUILD phase (Kaufman & Rousseeuw 1990), selecting the
+///   first medoid with minimum total distance and each subsequent medoid to
+///   maximize total distance reduction.
+/// - `KMedoidsPlusPlus`: Arthur-Vassilvitskii style distance-proportional
+///   seeding driven by `std.rand.seeded(seed)`.
+/// - `Random`: uniform random sampling without replacement driven by `seed`.
+///
+/// Supported optimization methods:
+/// - `Alternate` (Park & Jun 2009): alternates assigning each point to its
+///   nearest medoid and updating each cluster's medoid to the cluster member
+///   with minimum within-cluster total distance, until medoids stop changing or
+///   `max_iter` iterations have run.
+/// - `Pam` (Kaufman & Rousseeuw 1990): Partitioning Around Medoids SWAP phase,
+///   evaluating swaps `(m, h)` between every current medoid `m` and every
+///   non-medoid `h`, applying the swap that yields the largest strict decrease
+///   in total distance (`delta < -1e-12`, ties to lower `(m, h)`), until no
+///   improving swap exists or `max_iter` iterations have run.
+///
+/// References: L. Kaufman and P. J. Rousseeuw, "Partitioning Around Medoids
+/// (Program PAM)," in Finding Groups in Data: An Introduction to Cluster
+/// Analysis, Wiley, 1990, Ch. 2, pp. 68-125, DOI: 10.1002/9780470316801.ch2;
+/// H.-S. Park and C.-H. Jun, "A simple and fast algorithm for K-medoids
+/// clustering," Expert Systems with Applications 36(2), 2009, pp. 3336-3341,
+/// DOI: 10.1016/j.eswa.2008.01.039; E. Schubert and P. J. Rousseeuw, "Faster
+/// k-Medoids Clustering: Improving the PAM, CLARA, and CLARANS Algorithms,"
+/// SISAP 2019, LNCS 11807, pp. 171-187, DOI: 10.1007/978-3-030-32047-8_16;
+/// scikit-learn-extra `sklearn_extra.cluster.KMedoids`.
+namespace ml
+
+/// Reasons k-medoids cannot fit, predict, transform, or score.
+@derive(Copy, Eq, Show)
+pub enum KMedoidsError {
+    /// The input data or distance matrix slice is empty.
+    Empty
+    /// `dims == 0` or data length is not divisible by `dims` (or `dist.len() != n * n`).
+    BadDims
+    /// `k == 0` or `k` is larger than the number of samples.
+    BadK
+    /// Supplied medoid indices or stored medoids are empty, duplicated, out of range, or malformed.
+    BadMedoids
+    /// A precomputed distance matrix has negative entries, non-zero diagonal, or asymmetry.
+    BadDistanceMatrix
+    /// A feature, distance, or objective is NaN or infinite.
+    NotFinite
+    /// A distance or objective sum left the finite f64 range.
+    Overflow
+}
+
+/// Dissimilarity metric used by k-medoids.
+@derive(Copy, Eq, Show)
+pub enum KMedoidsMetric {
+    /// L2 (Euclidean) distance: sqrt(sum_j (x_j - y_j)^2).
+    Euclidean
+    /// L1 (Manhattan) distance: sum_j |x_j - y_j|.
+    Manhattan
+    /// Squared Euclidean distance: sum_j (x_j - y_j)^2.
+    SquaredEuclidean
+}
+
+/// Optimization algorithm used by k-medoids.
+@derive(Copy, Eq, Show)
+pub enum KMedoidsMethod {
+    /// Fast alternating assignment and within-cluster medoid update (Park & Jun 2009).
+    Alternate
+    /// Classic Partitioning Around Medoids SWAP optimization (Kaufman & Rousseeuw 1990).
+    Pam
+}
+
+/// Medoid initialization strategy.
+@derive(Copy, Eq, Show)
+pub enum KMedoidsInit {
+    /// Picks the `k` points with smallest total distance to all other points.
+    Heuristic
+    /// Greedy PAM BUILD initializer minimizing total distance step by step.
+    Build
+    /// Distance-weighted randomized seeding using `std.rand.seeded(seed)`.
+    KMedoidsPlusPlus
+    /// Uniform random distinct sample indices using `std.rand.seeded(seed)`.
+    Random
+}
+
+/// A fitted k-medoids clustering model.
+@derive(Show)
+pub struct KMedoids {
+    /// Number of clusters.
+    pub k: u64
+    /// Number of features per sample (`0` when fitted from a precomputed distance matrix).
+    pub dims: u64
+    /// Distance metric used when fitting on feature vectors.
+    pub metric: KMedoidsMetric
+    /// Optimization method used (`Alternate` or `Pam`).
+    pub method: KMedoidsMethod
+    /// Indices of the chosen medoids in the training dataset (length `k`).
+    pub medoid_indices: Vec<u64>
+    /// Row-major medoid feature vectors (`k * dims` values; empty if fitted precomputed).
+    pub medoids: Vec<f64>
+    /// Cluster index (`0..k-1`) assigned to each training sample.
+    pub labels: Vec<u64>
+    /// Number of training samples assigned to each cluster (length `k`).
+    pub counts: Vec<u64>
+    /// Total sum of distances from each training sample to its assigned medoid.
+    pub inertia: f64
+    /// Number of optimization iterations performed (`0` when `max_iter == 0`).
+    pub iterations: u64
+    /// Inertia after each optimization iteration (length `iterations`), non-increasing.
+    pub history: Vec<f64>
+}
+
+/// Validate row-major feature matrix shape and finiteness; returns the number of samples.
+priv fn kmedoids_check_data(data: [f64], dims: u64) -> u64 fails { KMedoidsError } {
+    if data.len() == 0 { fail .Empty }
+    if dims == 0 || data.len() % dims != 0 { fail .BadDims }
+    for v in data {
+        if !std.f64.is_finite(v) { fail .NotFinite }
+    }
+    data.len() / dims
+}
+
+/// Validate a precomputed `n x n` symmetric non-negative distance matrix with zero diagonal.
+priv fn check_precomputed(dist: [f64], n: u64) fails { KMedoidsError } {
+    if dist.len() == 0 { fail .Empty }
+    if n == 0 || dist.len() != n * n { fail .BadDims }
+    for v in dist {
+        if !std.f64.is_finite(v) { fail .NotFinite }
+    }
+    for i in 0..n {
+        if dist[i * n + i] != 0.0 { fail .BadDistanceMatrix }
+        for j in (i + 1)..n {
+            let dij = dist[i * n + j]
+            let dji = dist[j * n + i]
+            if dij < 0.0 || dji < 0.0 || std.f64.abs(dij - dji) > 1e-12 {
+                fail .BadDistanceMatrix
+            }
+        }
+    }
+}
+
+/// Distance between row `ai` of `a` and row `bi` of `b` under `metric`.
+priv fn row_distance(a: [f64], ai: u64, b: [f64], bi: u64, dims: u64, metric: KMedoidsMetric) -> f64 fails { KMedoidsError } {
+    match metric {
+        .Euclidean => {
+            let sum: f64 = 0.0
+            for j in 0..dims {
+                let diff = a[ai * dims + j] - b[bi * dims + j]
+                sum += diff * diff
+            }
+            if !std.f64.is_finite(sum) { fail .Overflow }
+            let r = std.f64.sqrt(sum)
+            if !std.f64.is_finite(r) { fail .Overflow }
+            r
+        }
+        .Manhattan => {
+            let sum: f64 = 0.0
+            for j in 0..dims {
+                sum += std.f64.abs(a[ai * dims + j] - b[bi * dims + j])
+            }
+            if !std.f64.is_finite(sum) { fail .Overflow }
+            sum
+        }
+        .SquaredEuclidean => {
+            let sum: f64 = 0.0
+            for j in 0..dims {
+                let diff = a[ai * dims + j] - b[bi * dims + j]
+                sum += diff * diff
+            }
+            if !std.f64.is_finite(sum) { fail .Overflow }
+            sum
+        }
+    }
+}
+
+/// Compute the symmetric `rows x rows` pairwise distance matrix.
+priv fn pairwise_distances(data: [f64], dims: u64, rows: u64, metric: KMedoidsMetric) -> Vec<f64> fails { KMedoidsError } {
+    let dist = Vec.filled(rows * rows, 0.0)
+    for i in 0..rows {
+        for j in (i + 1)..rows {
+            let d = row_distance(data, i, data, j, dims, metric)?
+            dist[i * rows + j] = d
+            dist[j * rows + i] = d
+        }
+    }
+    dist
+}
+
+/// Heuristic initialization: pick `k` points with smallest sum of distances to all points.
+priv fn init_heuristic(dist: [f64], rows: u64, k: u64) -> Vec<u64> fails { KMedoidsError } {
+    let row_sums = Vec.with_capacity<f64>(rows)
+    for i in 0..rows {
+        let s: f64 = 0.0
+        for j in 0..rows {
+            s += dist[i * rows + j]
+        }
+        if !std.f64.is_finite(s) { fail .Overflow }
+        row_sums.push(s)
+    }
+    let chosen = Vec.filled(rows, false)
+    let medoids = Vec.with_capacity<u64>(k)
+    for _ in 0..k {
+        let best: u64 = rows
+        let best_s: f64 = 0.0
+        for i in 0..rows {
+            if !chosen[i] {
+                if best == rows || row_sums[i] < best_s {
+                    best = i
+                    best_s = row_sums[i]
+                }
+            }
+        }
+        chosen[best] = true
+        medoids.push(best)
+    }
+    medoids
+}
+
+/// PAM BUILD initialization (Kaufman & Rousseeuw 1990).
+priv fn init_build(dist: [f64], rows: u64, k: u64) -> Vec<u64> fails { KMedoidsError } {
+    let chosen = Vec.filled(rows, false)
+    let medoids = Vec.with_capacity<u64>(k)
+    let first: u64 = 0
+    let first_sum: f64 = 0.0
+    for i in 0..rows {
+        let s: f64 = 0.0
+        for j in 0..rows {
+            s += dist[i * rows + j]
+        }
+        if !std.f64.is_finite(s) { fail .Overflow }
+        if i == 0 || s < first_sum {
+            first = i
+            first_sum = s
+        }
+    }
+    chosen[first] = true
+    medoids.push(first)
+
+    let nearest = Vec.with_capacity<f64>(rows)
+    for j in 0..rows {
+        nearest.push(dist[first * rows + j])
+    }
+
+    for _ in 1..k {
+        let best_h: u64 = rows
+        let best_gain: f64 = 0.0
+        for h in 0..rows {
+            if !chosen[h] {
+                let gain: f64 = 0.0
+                for j in 0..rows {
+                    let diff = nearest[j] - dist[h * rows + j]
+                    if diff > 0.0 {
+                        gain += diff
+                    }
+                }
+                if !std.f64.is_finite(gain) { fail .Overflow }
+                if best_h == rows || gain > best_gain {
+                    best_h = h
+                    best_gain = gain
+                }
+            }
+        }
+        chosen[best_h] = true
+        medoids.push(best_h)
+        for j in 0..rows {
+            let d = dist[best_h * rows + j]
+            if d < nearest[j] {
+                nearest[j] = d
+            }
+        }
+    }
+    medoids
+}
+
+/// k-medoids++ initialization: distance-weighted sampling seeded by `seed`.
+priv fn init_kmedoids_pp(dist: [f64], rows: u64, k: u64, seed: u64) -> Vec<u64> fails { KMedoidsError } {
+    let rng = std.rand.seeded(seed)
+    let chosen = Vec.filled(rows, false)
+    let medoids = Vec.with_capacity<u64>(k)
+    let first = rng.below(rows)
+    chosen[first] = true
+    medoids.push(first)
+
+    let nearest = Vec.with_capacity<f64>(rows)
+    for i in 0..rows {
+        nearest.push(dist[first * rows + i])
+    }
+
+    while medoids.len() < k {
+        let total: f64 = 0.0
+        for i in 0..rows {
+            if !chosen[i] {
+                total += nearest[i]
+            }
+        }
+        if !std.f64.is_finite(total) { fail .Overflow }
+        let pick: u64 = rows
+        if total > 0.0 {
+            let rem = rng.unit() * total
+            for i in 0..rows {
+                if !chosen[i] {
+                    if rem < nearest[i] {
+                        pick = i
+                        break
+                    }
+                    rem -= nearest[i]
+                }
+            }
+            if pick == rows {
+                for i in 0..rows {
+                    if !chosen[i] && nearest[i] > 0.0 {
+                        pick = i
+                    }
+                }
+            }
+        }
+        if pick == rows {
+            for i in 0..rows {
+                if !chosen[i] {
+                    pick = i
+                    break
+                }
+            }
+        }
+        chosen[pick] = true
+        medoids.push(pick)
+        for i in 0..rows {
+            let d = dist[pick * rows + i]
+            if d < nearest[i] {
+                nearest[i] = d
+            }
+        }
+    }
+    medoids
+}
+
+/// Uniform random initialization without replacement seeded by `seed`.
+priv fn init_random(rows: u64, k: u64, seed: u64) -> Vec<u64> {
+    let rng = std.rand.seeded(seed)
+    let chosen = Vec.filled(rows, false)
+    let medoids = Vec.with_capacity<u64>(k)
+    while medoids.len() < k {
+        let idx = rng.below(rows)
+        if !chosen[idx] {
+            chosen[idx] = true
+            medoids.push(idx)
+        }
+    }
+    medoids
+}
+
+/// Select initial medoid indices according to `init`.
+priv fn select_initial_medoids(dist: [f64], rows: u64, k: u64, init: KMedoidsInit, seed: u64) -> Vec<u64> fails { KMedoidsError } {
+    match init {
+        .Heuristic => init_heuristic(dist, rows, k)?
+        .Build => init_build(dist, rows, k)?
+        .KMedoidsPlusPlus => init_kmedoids_pp(dist, rows, k, seed)?
+        .Random => init_random(rows, k, seed)
+    }
+}
+
+/// Assign each sample to its nearest medoid and track nearest/second-nearest distances.
+priv fn assign_from_dist(
+    dist: [f64],
+    rows: u64,
+    medoids: [u64],
+    mut labels: Vec<u64>,
+    mut d1: Vec<f64>,
+    mut d2: Vec<f64>,
+    mut counts: Vec<u64>
+) -> f64 fails { KMedoidsError } {
+    let k = medoids.len()
+    for c in 0..k {
+        counts[c] = 0
+    }
+    let inertia: f64 = 0.0
+    for i in 0..rows {
+        let best: u64 = 0
+        let best_d = dist[i * rows + medoids[0]]
+        let second_d = std.f64.INFINITY
+        for c in 1..k {
+            let d = dist[i * rows + medoids[c]]
+            if d < best_d {
+                second_d = best_d
+                best_d = d
+                best = c
+            } else if d < second_d {
+                second_d = d
+            }
+        }
+        labels[i] = best
+        d1[i] = best_d
+        d2[i] = second_d
+        counts[best] += 1
+        inertia += best_d
+    }
+    if !std.f64.is_finite(inertia) { fail .Overflow }
+    inertia
+}
+
+/// Core solver shared by `fit_kmedoids`, `fit_kmedoids_from`, and `fit_kmedoids_precomputed`.
+priv fn solve_kmedoids(
+    dist: [f64],
+    rows: u64,
+    initial: [u64],
+    dims: u64,
+    data: [f64],
+    metric: KMedoidsMetric,
+    method: KMedoidsMethod,
+    max_iter: u64
+) -> KMedoids fails { KMedoidsError } {
+    let k = initial.len()
+    let medoid_indices = Vec.with_capacity<u64>(k)
+    for idx in initial {
+        medoid_indices.push(idx)
+    }
+    let zero_u64: u64 = 0
+    let labels = Vec.filled(rows, zero_u64)
+    let d1 = Vec.filled(rows, 0.0)
+    let d2 = Vec.filled(rows, 0.0)
+    let counts = Vec.filled(k, zero_u64)
+    let history = Vec.new<f64>()
+    let inertia = assign_from_dist(dist, rows, medoid_indices, mut labels, mut d1, mut d2, mut counts)?
+    let iterations: u64 = 0
+
+    if max_iter > 0 {
+        match method {
+            .Alternate => {
+                let new_medoids = Vec.filled(k, zero_u64)
+                for iter in 1..=max_iter {
+                    for c in 0..k {
+                        if counts[c] == 0 {
+                            new_medoids[c] = medoid_indices[c]
+                        } else {
+                            let best_i: u64 = rows
+                            let best_sum: f64 = 0.0
+                            for i in 0..rows {
+                                if labels[i] == c {
+                                    let s: f64 = 0.0
+                                    for j in 0..rows {
+                                        if labels[j] == c {
+                                            s += dist[i * rows + j]
+                                        }
+                                    }
+                                    if !std.f64.is_finite(s) { fail .Overflow }
+                                    if best_i == rows || s < best_sum {
+                                        best_i = i
+                                        best_sum = s
+                                    }
+                                }
+                            }
+                            new_medoids[c] = best_i
+                        }
+                    }
+                    let same = true
+                    for c in 0..k {
+                        if new_medoids[c] != medoid_indices[c] {
+                            same = false
+                        }
+                        medoid_indices[c] = new_medoids[c]
+                    }
+                    inertia = assign_from_dist(dist, rows, medoid_indices, mut labels, mut d1, mut d2, mut counts)?
+                    history.push(inertia)
+                    iterations = iter
+                    if same { break }
+                }
+            }
+            .Pam => {
+                let is_medoid = Vec.filled(rows, false)
+                for m in 0..k {
+                    is_medoid[medoid_indices[m]] = true
+                }
+                for iter in 1..=max_iter {
+                    let best_delta: f64 = 0.0
+                    let best_m: u64 = k
+                    let best_h: u64 = rows
+                    for m in 0..k {
+                        for h in 0..rows {
+                            if !is_medoid[h] {
+                                let delta: f64 = 0.0
+                                for i in 0..rows {
+                                    let dh = dist[i * rows + h]
+                                    if labels[i] == m {
+                                        let new_d = if k == 1 {
+                                            dh
+                                        } else if dh < d2[i] {
+                                            dh
+                                        } else {
+                                            d2[i]
+                                        }
+                                        delta += new_d - d1[i]
+                                    } else if dh < d1[i] {
+                                        delta += dh - d1[i]
+                                    }
+                                }
+                                if !std.f64.is_finite(delta) { fail .Overflow }
+                                if delta < best_delta {
+                                    best_delta = delta
+                                    best_m = m
+                                    best_h = h
+                                }
+                            }
+                        }
+                    }
+                    if best_delta < -1e-12 && best_m < k && best_h < rows {
+                        is_medoid[medoid_indices[best_m]] = false
+                        medoid_indices[best_m] = best_h
+                        is_medoid[best_h] = true
+                        inertia = assign_from_dist(dist, rows, medoid_indices, mut labels, mut d1, mut d2, mut counts)?
+                        history.push(inertia)
+                        iterations = iter
+                    } else {
+                        history.push(inertia)
+                        iterations = iter
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    let medoids = if dims > 0 {
+        let out = Vec.with_capacity<f64>(k * dims)
+        for m in 0..k {
+            let idx = medoid_indices[m]
+            for j in 0..dims {
+                out.push(data[idx * dims + j])
+            }
+        }
+        out
+    } else {
+        Vec.new<f64>()
+    }
+
+    KMedoids {
+        k,
+        dims,
+        metric,
+        method,
+        medoid_indices,
+        medoids,
+        labels,
+        counts,
+        inertia,
+        iterations,
+        history,
+    }
+}
+
+/// Check that a fitted `KMedoids` model has valid feature-space medoids for out-of-sample evaluation.
+priv fn kmedoids_check_model(m: KMedoids) fails { KMedoidsError } {
+    if m.k == 0 || m.dims == 0 || m.medoids.len() == 0 { fail .BadMedoids }
+    if m.medoids.len() % m.dims != 0 || m.medoids.len() / m.dims != m.k { fail .BadMedoids }
+    for v in m.medoids {
+        if !std.f64.is_finite(v) { fail .NotFinite }
+    }
+}
+
+/// Fit k-medoids clustering on row-major feature vectors `data` (`n` rows of `dims` features).
+/// Uses `metric`, optimization `method`, initialization `init`, up to `max_iter` iterations
+/// (`0` performs initialization only), and deterministic `seed` for randomized initializers.
+pub fn fit_kmedoids(
+    data: [f64],
+    dims: u64,
+    k: u64,
+    metric: KMedoidsMetric,
+    method: KMedoidsMethod,
+    init: KMedoidsInit,
+    max_iter: u64,
+    seed: u64
+) -> KMedoids fails { KMedoidsError } {
+    let rows = kmedoids_check_data(data, dims)?
+    if k == 0 || k > rows { fail .BadK }
+    let dist = pairwise_distances(data, dims, rows, metric)?
+    let initial = select_initial_medoids(dist, rows, k, init, seed)?
+    solve_kmedoids(dist, rows, initial, dims, data, metric, method, max_iter)?
+}
+
+/// Fit k-medoids clustering starting from explicitly supplied distinct sample indices `initial_medoids`.
+pub fn fit_kmedoids_from(
+    data: [f64],
+    dims: u64,
+    initial_medoids: [u64],
+    metric: KMedoidsMetric,
+    method: KMedoidsMethod,
+    max_iter: u64
+) -> KMedoids fails { KMedoidsError } {
+    let rows = kmedoids_check_data(data, dims)?
+    let k = initial_medoids.len()
+    if k == 0 { fail .BadMedoids }
+    if k > rows { fail .BadK }
+    let seen = Vec.filled(rows, false)
+    for idx in initial_medoids {
+        if idx >= rows || seen[idx] { fail .BadMedoids }
+        seen[idx] = true
+    }
+    let dist = pairwise_distances(data, dims, rows, metric)?
+    solve_kmedoids(dist, rows, initial_medoids, dims, data, metric, method, max_iter)?
+}
+
+/// Fit k-medoids clustering directly on a precomputed `n x n` symmetric distance matrix.
+/// Models fitted this way store `dims = 0` and `medoids = []` (`medoid_indices` holds the chosen indices).
+pub fn fit_kmedoids_precomputed(
+    dist_matrix: [f64],
+    n: u64,
+    k: u64,
+    method: KMedoidsMethod,
+    init: KMedoidsInit,
+    max_iter: u64,
+    seed: u64
+) -> KMedoids fails { KMedoidsError } {
+    check_precomputed(dist_matrix, n)?
+    if k == 0 || k > n { fail .BadK }
+    let initial = select_initial_medoids(dist_matrix, n, k, init, seed)?
+    let empty_data: Vec<f64> = []
+    solve_kmedoids(dist_matrix, n, initial, 0, empty_data, .Euclidean, method, max_iter)?
+}
+
+/// Assign each row of `data` to its nearest medoid in `m` (ties to the lower medoid index).
+pub fn predict_kmedoids(m: KMedoids, data: [f64]) -> Vec<u64> fails { KMedoidsError } {
+    kmedoids_check_model(m)?
+    let rows = kmedoids_check_data(data, m.dims)?
+    let out = Vec.with_capacity<u64>(rows)
+    for i in 0..rows {
+        let best: u64 = 0
+        let best_d = row_distance(data, i, m.medoids, 0, m.dims, m.metric)?
+        for c in 1..m.k {
+            let d = row_distance(data, i, m.medoids, c, m.dims, m.metric)?
+            if d < best_d {
+                best_d = d
+                best = c
+            }
+        }
+        out.push(best)
+    }
+    out
+}
+
+/// Transform `data` into a row-major `rows x k` matrix of distances to each cluster medoid.
+pub fn transform_kmedoids(m: KMedoids, data: [f64]) -> Vec<f64> fails { KMedoidsError } {
+    kmedoids_check_model(m)?
+    let rows = kmedoids_check_data(data, m.dims)?
+    let out = Vec.with_capacity<f64>(rows * m.k)
+    for i in 0..rows {
+        for c in 0..m.k {
+            out.push(row_distance(data, i, m.medoids, c, m.dims, m.metric)?)
+        }
+    }
+    out
+}
+
+/// Compute the negative inertia (`-sum_i min_c d(x_i, medoid_c)`) of `data` under `m`,
+/// matching scikit-learn's convention where higher scores indicate tighter clusters.
+pub fn score_kmedoids(m: KMedoids, data: [f64]) -> f64 fails { KMedoidsError } {
+    kmedoids_check_model(m)?
+    let rows = kmedoids_check_data(data, m.dims)?
+    let inertia: f64 = 0.0
+    for i in 0..rows {
+        let best_d = row_distance(data, i, m.medoids, 0, m.dims, m.metric)?
+        for c in 1..m.k {
+            let d = row_distance(data, i, m.medoids, c, m.dims, m.metric)?
+            if d < best_d {
+                best_d = d
+            }
+        }
+        inertia += best_d
+    }
+    if !std.f64.is_finite(inertia) { fail .Overflow }
+    -inertia
+}
