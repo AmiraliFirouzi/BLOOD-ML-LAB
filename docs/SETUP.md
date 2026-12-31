@@ -1,6 +1,6 @@
 # Setup on a Fresh Machine
 
-This guide explains how to install the toolchain on a fresh machine (Windows, Linux, or macOS) and verify that everything works. Pinned versions: Blood 0.0.26, LLVM 23.1.7 (any clang 16 or newer is sufficient), Python 3.11 or newer. The optional safe Rust baselines were measured with rustc 1.101.0; `scripts/build-benchmarks.*` compiles them when `rustc` is on PATH (or in the standard rustup location loaded by `scripts/env.*`) and otherwise skips them with a message. Install Rust from <https://rustup.rs> (the toolchain lives outside this repository).
+This guide explains how to install the toolchain on a fresh machine (Windows, Linux, or macOS) and verify that everything works. Pinned versions: Blood 0.0.28, LLVM 23.1.7 (any clang 16 or newer is sufficient), Python 3.11 or newer. The optional safe Rust baselines were measured with rustc 1.101.0; `scripts/build-benchmarks.*` compiles them when `rustc` is on PATH (or in the standard rustup location loaded by `scripts/env.*`) and otherwise skips them with a message. Install Rust from <https://rustup.rs> (the toolchain lives outside this repository).
 
 ## Common prerequisites
 
@@ -12,14 +12,14 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 
 1. **Visual Studio Build Tools:** install Visual Studio Build Tools 2022 with the "Desktop development with C++" workload and the Windows SDK. `scripts/env.ps1` checks for `vswhere.exe` and the toolchain later.
 
-2. **Blood compiler:** download the official installer script and the 0.0.26 archive, verify the SHA-256, and install:
+2. **Blood compiler:** download the official installer script and the 0.0.28 archive, verify the SHA-256, and install:
 
    ```powershell
    $tmp = "$env:TEMP\blood-setup"; New-Item -ItemType Directory -Force $tmp | Out-Null
-   curl.exe -fsSL "https://raw.githubusercontent.com/anomalyco/blood/v0.0.26/tools/install/install.ps1" -o "$tmp\install.ps1"
-   curl.exe -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-windows-x86_64.zip" -o "$tmp\blood-0.0.26-windows-x86_64.zip"
-   curl.exe -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.26/SHA256SUMS.txt" -o "$tmp\SHA256SUMS.txt"
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$tmp\install.ps1" -ArchivePath "$tmp\blood-0.0.26-windows-x86_64.zip" -ChecksumsPath "$tmp\SHA256SUMS.txt"
+   curl.exe -fsSL "https://raw.githubusercontent.com/anomalyco/blood/v0.0.28/tools/install/install.ps1" -o "$tmp\install.ps1"
+   curl.exe -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-windows-x86_64.zip" -o "$tmp\blood-0.0.28-windows-x86_64.zip"
+   curl.exe -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.28/SHA256SUMS.txt" -o "$tmp\SHA256SUMS.txt"
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$tmp\install.ps1" -ArchivePath "$tmp\blood-0.0.28-windows-x86_64.zip" -ChecksumsPath "$tmp\SHA256SUMS.txt"
    ```
 
    The installer verifies the checksum first, installs Blood under `%LOCALAPPDATA%\Programs\Blood`, and adds `bin` to the user PATH. Open a new terminal and run `blood --version`.
@@ -54,7 +54,7 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 ## Linux (x86-64-v3 or arm64)
 
 - Requirements: glibc 2.27 or newer, Clang 16 or newer, and on x86-64 a CPU with AVX2 (Haswell or Zen and later; for older CPUs set `BLOOD_CPU=generic`). On Ubuntu: `sudo apt-get install -y clang lld`.
-- Install Blood with the official installer: `curl -fsSL https://blood-lang.org/install.sh | sh` (installs into `~/.blood/bin`), or use the manual archive `blood-0.0.26-linux-x86_64.tar.gz` together with `SHA256SUMS.txt` in `~/.local/blood`.
+- Install Blood with the official installer: `curl -fsSL https://blood-lang.org/install.sh | sh` (installs into `~/.blood/bin`), or use the manual archive `blood-0.0.28-linux-x86_64.tar.gz` together with `SHA256SUMS.txt` in `~/.local/blood`.
 - Then:
 
   ```sh
@@ -68,7 +68,7 @@ This guide explains how to install the toolchain on a fresh machine (Windows, Li
 ## macOS (macOS 15 or newer on Apple Silicon)
 
 - Requirements: Xcode Command Line Tools (`xcode-select --install`).
-- Install Blood with the official `install.sh` or the `blood-0.0.26-macos-arm64.tar.gz` archive.
+- Install Blood with the official `install.sh` or the `blood-0.0.28-macos-arm64.tar.gz` archive.
 - Then:
 
   ```sh
@@ -147,11 +147,11 @@ python scripts/plot_supplement.py
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification (Windows installs `install.ps1` from the pinned `v0.0.26` tag, not mutable `HEAD`), fetches the Blood packages pinned in `package.lock` (`blood pkg fetch`), runs `blood check`, the native and VM test suites, `blood lint`, and builds the benchmark binaries (including scaling, real-data, peak, and Rust when `rustc` is available). The Linux job also runs `scripts/test_harness.py`, `scripts/check_docs.py`, `scripts/test_pca_edges.py`, the nine consolidated `compare.py` runs (core + peak + Rust rows in one randomized interleaved invocation per benchmark; 3 timed runs, 0 warm-ups for CI speed), the two large-input parity runs, the matplotlib plot scripts, `real_data_study.py`, `scaling_study.py --repeats 1`, `ablation_kmeans.py`, `isa_flags_study.py` (with `--runs 3 --warmups 0 --scaling-repeats 1`; Linux x86-64 only), `system_metrics.py --runs 1`, `plot_supplement.py`, `prepare_chart_data.py`, and `blood run charts.main`. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods; it runs the same checks and figure pipeline as Linux except the x86-64 ISA-control step. For a full 20-repetition session on a real Linux GitHub runner, the manual workflow `.github/workflows/linux-benchmarks.yml` runs all nine fixed benchmarks plus both large-input comparisons and uploads the JSONs and environment/hardware report as the `linux-full-benchmarks` artifact.
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests: Linux is blocking and Windows (experimental in Blood 0.x) runs with `continue-on-error: true`. Each job installs the pinned Blood release with SHA-256 verification (Windows installs `install.ps1` from the pinned `v0.0.28` tag, not mutable `HEAD`), fetches the Blood packages pinned in `package.lock` (`blood pkg fetch`), runs `blood check`, the native and VM test suites, `blood lint`, and builds the benchmark binaries (including scaling, real-data, peak, and Rust when `rustc` is available). The Linux job also runs `scripts/test_harness.py`, `scripts/check_docs.py`, `scripts/test_pca_edges.py`, the nine consolidated `compare.py` runs (core + peak + Rust rows in one randomized interleaved invocation per benchmark; 3 timed runs, 0 warm-ups for CI speed), the two large-input parity runs, the matplotlib plot scripts, `real_data_study.py`, `scaling_study.py --repeats 1`, `ablation_kmeans.py`, `isa_flags_study.py` (with `--runs 3 --warmups 0 --scaling-repeats 1`; Linux x86-64 only), `system_metrics.py --runs 1`, `plot_supplement.py`, `prepare_chart_data.py`, and `blood run charts.main`. GitHub Actions are pinned to full commit SHAs. macOS checks live in a separate workflow, `.github/workflows/ci-macos.yml`, which runs weekly (Monday 06:00 UTC) and on demand (`workflow_dispatch`), because GitHub's arm64 macOS hosted runners can be unavailable for long periods; it runs the same checks and figure pipeline as Linux except the x86-64 ISA-control step. For a full 20-repetition session on a real Linux GitHub runner, the manual workflow `.github/workflows/linux-benchmarks.yml` runs all nine fixed benchmarks plus both large-input comparisons and uploads the JSONs and environment/hardware report as the `linux-full-benchmarks` artifact.
 
 ## Health checklist
 
-- `blood --version` must print `blood 0.0.26`.
+- `blood --version` must print `blood 0.0.28`.
 - `blood check` must print `ok: check`.
 - `blood pkg fetch` must report two verified dependencies.
 - `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` must both pass 144 tests (the targets scope the run to project packages; bare `blood test` also runs 10 inline dependency tests from hemocharts).

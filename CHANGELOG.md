@@ -2,6 +2,18 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.16.0] - 2026-12-31
+
+### Changed
+
+- Upgraded the pinned Blood toolchain from `0.0.26` to `0.0.28` (two-release jump through `0.0.27`): verified the Windows archive SHA-256 (`096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b`), installed with the official installer, moved `workspace.blood` to `0.0.28`, updated `BLOOD_VERSION` in all CI workflows, and refreshed setup, project, test-registry, and agent docs. Project version is now `0.16.0`.
+- Reviewed the `0.0.27` and `0.0.28` `UPGRADE.md`/`api-diff.txt` and bundled migration rules: `blood pkg update --dry-run` reported the lock unchanged and `blood pkg fetch` verified both dependencies. `blood rewrite` is unavailable on Windows (exit 2), so migration was reviewed manually; no workspace source edits were required (no removed/changed APIs, root `Grant`, `filled`/`slice.new`, TLS/crypto, or `pkg/` sources).
+- Rebuilt all benchmark binaries and reran the full 20-repetition core and large-input sessions plus scaling, ISA-control, k-means ablation, system-metrics (`BLOOD_PKG_CACHE` preserved for cold-cache samples), and real-data studies on Blood `0.0.28`. Refreshed all eleven core/peak/Rust reports, README, system-analysis/scaling/real-data reports, all 56 figures (including the Linux supplement from workflow run `52934293147`), and added `docs/notes/2026-12-30-blood-0.0.28-upgrade.md`.
+
+### Known changes
+
+- Blood `0.0.28` passes all 144 tests natively and on the VM engine with 0 `blood lint` findings and identical parity outputs, but its measured timings regress substantially on k-means (`7.83 -> 20.42 ms`), PCA (`2.43 -> 7.37 ms`), large PCA (`137.11 -> 458.17 ms`), and decision tree (`14.62 -> 20.20 ms`) while C/Python/NumPy/Rust remain in the same range modulo session noise; the upgrade note records a same-machine `0.0.26` vs `0.0.28` binary check and assembly-count change.
+
 ## [0.15.0] - 2026-12-30
 
 ### Fixed

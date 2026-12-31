@@ -56,26 +56,26 @@ All times are milliseconds for the timed fit/query batch.
 
 | Scenario | Size | Blood | C | NumPy |
 | --- | ---: | ---: | ---: | ---: |
-| k-NN | 1,000 | 16.369 | 0.401 | 5.238 |
-| k-NN | 4,000 | 75.016 | 1.193 | 7.069 |
-| k-NN | 16,000 | 416.126 | 4.885 | 19.296 |
-| k-NN | 64,000 | 1944.115 | 16.100 | 177.010 |
-| k-NN | 256,000 | 9977.867 | 74.134 | 902.447 |
-| k-NN | 512,000 | 25817.228 | 179.635 | 1970.094 |
-| k-means | 12,000 | 7.202 | 3.258 | 89.468 |
-| k-means | 48,000 | 38.547 | 17.678 | 468.344 |
-| k-means | 192,000 | 182.394 | 77.815 | 1919.125 |
-| k-means | 768,000 | 751.634 | 350.624 | 7486.802 |
-| k-means | 3,072,000 | 3041.769 | 1398.040 | 29371.512 |
-| PCA, n sweep (d=4) | 25,000 | 1.572 | 0.596 | 2.276 |
-| PCA, n sweep (d=4) | 100,000 | 5.970 | 3.127 | 5.395 |
-| PCA, n sweep (d=4) | 400,000 | 25.462 | 10.009 | 20.929 |
-| PCA, n sweep (d=4) | 1,600,000 | 109.558 | 38.687 | 83.142 |
-| PCA, n sweep (d=4) | 6,400,000 | 413.027 | 152.138 | 321.224 |
-| PCA, d sweep (n=10k) | d=4 | 0.552 | 0.249 | 1.035 |
-| PCA, d sweep (n=10k) | d=16 | 2.797 | 1.524 | 1.868 |
-| PCA, d sweep (n=10k) | d=64 | 21.096 | 16.277 | 5.384 |
-| PCA, d sweep (n=10k) | d=256 | 225.318 | 280.851 | 22.801 |
+| k-NN | 1,000 | 22.549 | 0.470 | 4.384 |
+| k-NN | 4,000 | 113.366 | 1.655 | 7.957 |
+| k-NN | 16,000 | 540.668 | 5.579 | 19.029 |
+| k-NN | 64,000 | 2833.843 | 17.937 | 201.611 |
+| k-NN | 256,000 | 15750.670 | 102.148 | 1022.220 |
+| k-NN | 512,000 | 36711.442 | 212.609 | 2234.745 |
+| k-means | 12,000 | 6.991 | 3.762 | 100.442 |
+| k-means | 48,000 | 40.841 | 20.279 | 479.655 |
+| k-means | 192,000 | 164.189 | 93.741 | 2175.496 |
+| k-means | 768,000 | 717.949 | 404.483 | 8983.979 |
+| k-means | 3,072,000 | 3238.211 | 1702.225 | 36440.338 |
+| PCA, n sweep (d=4) | 25,000 | 2.479 | 0.893 | 2.747 |
+| PCA, n sweep (d=4) | 100,000 | 6.862 | 3.389 | 10.892 |
+| PCA, n sweep (d=4) | 400,000 | 32.032 | 10.421 | 33.090 |
+| PCA, n sweep (d=4) | 1,600,000 | 136.310 | 38.486 | 112.362 |
+| PCA, n sweep (d=4) | 6,400,000 | 541.833 | 174.325 | 410.559 |
+| PCA, d sweep (n=10k) | d=4 | 0.942 | 0.234 | 1.276 |
+| PCA, d sweep (n=10k) | d=16 | 4.549 | 1.724 | 2.464 |
+| PCA, d sweep (n=10k) | d=64 | 31.549 | 16.260 | 6.902 |
+| PCA, d sweep (n=10k) | d=256 | 259.175 | 286.437 | 27.776 |
 
 ![k-NN scaling](figures/blood/scaling_knn.png)
 
@@ -94,41 +94,45 @@ All times are milliseconds for the timed fit/query batch.
 - **k-NN is algorithm-dominated, not just cache-dominated.** Blood's `ml.predict_all`
   builds and sorts all `n_train` neighbours per query with a comparison closure, whereas
   the C peak baseline keeps only `k = 5` in a heap and NumPy uses `argpartition`. Blood
-  therefore grows roughly with `n log n` per query and is `41x` slower than C even at
-  `n_train = 1,000` (data far below L2), widening to `144x` at 512,000. C's per-query time
-  grows `448x` while `n` grows `512x` (near-linear, at roughly `2.01 ns` and
-  `1.75 ns` per training point per query: `0.401 ms / (200 × 1,000)` and
-  `179.635 ms / (200 × 512,000)`), so its
-  peak-heap loop is dominated by steady distance evaluation rather than a sharp cache
-  cliff. NumPy jumps from `19 ms` at 16,000 (about 384 KB of data at 24 bytes/point) to
-  `177 ms` at 64,000 (about 1.54 MB, beyond L2) and then scales near-linearly (`902 ms` at
-  256,000, `1970 ms` at 512,000); part of that jump is the known cost of `argpartition`
-  plus per-query temporary allocation, so cache attribution is not isolated. This also
-  explains why the original k-NN benchmark showed Blood faster than C only because the C
-  exact-parity baseline also sorted all neighbours with `qsort`; see the peak-track report.
+  therefore grows roughly with `n log n` per query and is `48x` slower than C even at
+  `n_train = 1,000` (data far below L2), widening to `173x` at 512,000. C's per-query time
+  grows `452x` while `n` grows `512x` (near-linear, at roughly `2.35 ns` and
+  `2.08 ns` per training point per query: `0.470 ms / (200 × 1,000)` and
+  `212.609 ms / (200 × 512,000)`), so its peak-heap loop is dominated by steady distance
+  evaluation rather than a sharp cache cliff. NumPy jumps from `19 ms` at 16,000 (about
+  384 KB of data at 24 bytes/point) to `202 ms` at 64,000 (about 1.54 MB, beyond L2) and
+  then scales near-linearly (`1022 ms` at 256,000, `2235 ms` at 512,000); part of that
+  jump is the known cost of `argpartition` plus per-query temporary allocation, so cache
+  attribution is not isolated. This also explains why the original k-NN benchmark showed
+  Blood faster than C only because the C exact-parity baseline also sorted all neighbours
+  with `qsort`; see the peak-track report.
 - **k-means scales linearly for all three implementations; the C baseline is shape-specialized.**
-  Blood is about `2.1–2.3x` C across two orders of magnitude in `n` (for example
-  `1,398 ms` C vs `3,042 ms` Blood at 3.07M points), but `benchmarks/c/scaling.c` keeps
+  Blood is about `1.75–2.01x` C across two orders of magnitude in `n` (for example
+  `1,702 ms` C vs `3,238 ms` Blood at 3.07M points), and `benchmarks/c/scaling.c` keeps
   `d = 2` and `k = 6` as compile-time constants so `clang -O3` inlines and specializes its
-  distance/Lloyd loops; the fixed-size runtime-shape-aligned `benchmarks/c/k_means.c` on
-  the same `n = 12,000` is slower (`9.04 ms` vs scaling C `3.258 ms`), and Blood (`7.83 ms`)
-  beats it in the main session. The scaling Blood/C gap therefore compares Blood against a
-  shape-specialized C baseline and should not be attributed to validation/bounds overhead
-  alone; the system-analysis ablation shows that adding the per-distance `isfinite` check to
-  C raises C from `9.45` to `17.09 ms`, while Blood's checked fit remains `8.31 ms`. NumPy
-  is `~21.0x` slower than C at the largest size (`29.4 s` vs `1.40 s`): its per-iteration
-  Python/NumPy dispatch and large temporaries scale with `n` and dominate despite
-  vectorized arithmetic.
+  distance/Lloyd loops. The fixed-size runtime-shape-aligned `benchmarks/c/k_means.c` on
+  the same `n = 12,000` is much slower (`11.43 ms` vs scaling C `3.762 ms`), while the
+  fixed-size Blood binary is `20.42 ms` in the current 0.0.28 main session versus `6.991 ms`
+  here for the same `ml.fit_kmeans` call. The 0.0.28 compiler therefore generates different
+  code for the two Blood entry points (see the [upgrade note](../notes/2026-12-30-blood-0.0.28-upgrade.md)),
+  and this scaling Blood/C ratio should not be attributed to validation/bounds overhead
+  alone. In the refreshed system-analysis ablation, adding the per-distance `isfinite` check
+  to C raises C from `13.54` to `24.92 ms` (+`11.38 ms`, `84.0%`), while Blood's checked fit
+  is `22.81 ms`. NumPy is `~21.4x` slower than C at the largest size (`36.4 s` vs `1.70 s`):
+  its per-iteration Python/NumPy dispatch and large temporaries scale with `n` and dominate
+  despite vectorized arithmetic.
 - **PCA scales linearly in `n` and quadratically in `d`.** The `n` sweep stays around
-  `1.9–2.8x` Blood/C (extra finite-validation pass and checked arithmetic; the constant-column
-  scan is now mirrored in the baselines), while NumPy tracks C within
-  `~1.7–3.8x` depending on size thanks to a fast covariance matrix product. The `d` sweep shows the
-  `O(n d^2)` covariance cost: at `d = 256` Blood takes `0.23 s` and C takes `0.28 s` while
-  NumPy takes `22.8 ms`, because NumPy's matrix multiplication uses optimized BLAS kernels;
-  at this dimension Blood (AVX2 target) edges out the default plain `clang -O3` C baseline (`225.32 ms` vs `280.85 ms`).
-  An ISA-aligned control (`scripts/isa_flags_study.py`) gives aligned C `221.61 ms` versus Blood `225.32 ms` on
-  the same 5-run median, so the default-flag win largely reflects the wider target, not better codegen alone.
-  Thus the Blood/C gap is workload-, ISA-, and dimension-dependent, not a universal constant.
+  `2.0–3.5x` Blood/C (extra finite-validation pass and checked arithmetic; the constant-column
+  scan is now mirrored in the baselines), while NumPy tracks C within `~2.4–3.2x` depending
+  on size thanks to a fast covariance matrix product. The `d` sweep shows the `O(n d^2)`
+  covariance cost: at `d = 256` Blood takes `0.26 s` and C takes `0.29 s` while NumPy takes
+  `27.8 ms`, because NumPy's matrix multiplication uses optimized BLAS kernels; at this
+  dimension Blood (AVX2 target) edges out the default plain `clang -O3` C baseline
+  (`259.17 ms` vs `286.44 ms`). The refreshed ISA-aligned control (`scripts/isa_flags_study.py`)
+  gives aligned C `273.02 ms` versus Blood `259.17 ms` on the same 5-run median, narrowing
+  the gap without reversing it in this session; the aligned control still removes much of
+  the default-flag target advantage. Thus the Blood/C gap is workload-, ISA-, and
+  dimension-dependent, not a universal constant.
 - **Cache-level effects are only weakly visible in these end-to-end timings.** The `n`
   sweeps cross the nominal 512 KB L2 and 8 MB L3 working-set markers; NumPy k-NN has a
   visible jump around 16k→64k, but C's per-point cost stays nearly flat and Blood's

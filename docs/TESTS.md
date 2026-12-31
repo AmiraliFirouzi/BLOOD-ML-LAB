@@ -1,6 +1,6 @@
 # Registered Test Inventory
 
-Last updated: 2026-12-30, Blood 0.0.26
+Last updated: 2026-12-30, Blood 0.0.28
 
 This is the official registry of project tests. Every new test must be registered here, and its name must exactly match the output of `blood test ml tests/integration --list`. There are three levels: `unit`, `comprehensive`, and `integration`. Full rules are in Section 5 of [PROJECT.md](PROJECT.md).
 

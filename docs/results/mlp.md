@@ -127,7 +127,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, initializ
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.26 (`#2be6ca2d`) |
+| Blood | 0.0.28 (`#905363dd`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -137,10 +137,10 @@ Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `train_loss` | `train_accuracy` | `test_loss` | `test_accuracy` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 25.78 | 27.50 | 28.32 | 29.31 | 1.81 | 28.25 | 1.06 | [27.75, 28.75] | 1.27x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
-| C (clang 23.1.7, -O3) | 20.77 | 21.80 | 22.36 | 22.85 | 1.05 | 22.41 | 0.86 | [22.00, 22.81] | 1.00x | 0.06433039058617845 | 1 | 0.0680571386597932 | 0.9975 |
-| Python + NumPy | 68.40 | 69.57 | 70.38 | 71.30 | 1.73 | 70.39 | 1.09 | [69.88, 70.90] | 3.15x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
-| Python (CPython 3.11) | 1361.30 | 1380.18 | 1389.04 | 1403.86 | 23.68 | 1396.23 | 25.55 | [1384.28, 1408.19] | 62.12x | 0.06433039058617845 | 1.0 | 0.0680571386597932 | 0.9975 |
+| Blood 0.0.28 (--release) | 26.37 | 28.03 | 28.87 | 29.38 | 1.35 | 28.69 | 1.08 | [28.18, 29.19] | 1.25x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
+| C (clang 23.1.7, -O3) | 21.50 | 22.13 | 23.03 | 23.26 | 1.13 | 23.01 | 1.08 | [22.51, 23.51] | 1.00x | 0.06433039058617845 | 1 | 0.0680571386597932 | 0.9975 |
+| Python + NumPy | 69.55 | 70.50 | 71.89 | 72.97 | 2.47 | 71.93 | 1.73 | [71.12, 72.75] | 3.12x | 0.06433039058617848 | 1.0 | 0.06805713865979322 | 0.9975 |
+| Python (CPython 3.11) | 1377.03 | 1388.10 | 1400.65 | 1414.27 | 26.16 | 1428.86 | 119.68 | [1372.85, 1484.87] | 60.83x | 0.06433039058617845 | 1.0 | 0.0680571386597932 | 0.9975 |
 
 Output values: all 22 fields agree across the four implementations within `1e-12` (observed maximum spread `2.66e-15` in `w2_0`). Fitted Blood parameters:
 
@@ -156,7 +156,7 @@ Output values: all 22 fields agree across the four implementations within `1e-12
 
 The untimed 301-point training histories agree across languages: maximum absolute spread is `6.66e-16` at epoch 196 and maximum relative spread is `1.55e-15` at epoch 211 (parity chart is scaled by `10^16`, so `15.50` in figure units); 189 of 301 epochs show a nonzero (round-off) relative spread.
 
-**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_mlp.json`). Maximum absolute first-half/second-half median drift is `4.8%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.26 (--release) median `28.32 ms` (IQR `1.81`, 95% t-CI `[27.75, 28.75]`, samples `0.910x–1.044x` its median); C (clang 23.1.7, -O3) median `22.36 ms` (IQR `1.05`, 95% t-CI `[22.00, 22.81]`, samples `0.929x–1.090x` its median); Python + NumPy median `70.38 ms` (IQR `1.73`, 95% t-CI `[69.88, 70.90]`, samples `0.972x–1.028x` its median); Python (CPython 3.11) median `1389.04 ms` (IQR `23.68`, 95% t-CI `[1384.28, 1408.19]`, samples `0.980x–1.052x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `1.25x [1.23, 1.29]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `3.15x [3.11, 3.19]`; Python (CPython 3.11) `62.82x [61.60, 63.61]`.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_mlp.json`). Maximum absolute first-half/second-half median drift is `2.0%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.28 (--release) median `28.87 ms` (IQR `1.35`, 95% t-CI `[28.18, 29.19]`, samples `0.913x–1.049x` its median); C (clang 23.1.7, -O3) median `23.03 ms` (IQR `1.13`, 95% t-CI `[22.51, 23.51]`, samples `0.934x–1.098x` its median); Python + NumPy median `71.89 ms` (IQR `2.47`, 95% t-CI `[71.12, 72.75]`, samples `0.968x–1.065x` its median); Python (CPython 3.11) median `1400.65 ms` (IQR `26.16`, 95% t-CI `[1372.85, 1484.87]`, samples `0.983x–1.378x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.28 (--release) `1.25x [1.21, 1.28]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `3.17x [3.10, 3.23]`; Python (CPython 3.11) `61.83x [60.07, 63.40]`.
 
 ## 7. Figures
 
@@ -180,7 +180,7 @@ Figure 5: maximum relative spread across the four implementations at each epoch,
 
 ![Per-epoch training parity](figures/blood/mlp_history_parity.png)
 
-Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.910x–1.044x`, C `0.929x–1.090x`, NumPy `0.972x–1.028x`, Python `0.980x–1.052x`. Order seed `20261230`, max first/second-half drift `4.8%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_mlp.json`.
+Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.913x–1.049x`, C `0.934x–1.098x`, NumPy `0.968x–1.065x`, Python `0.983x–1.378x`. Order seed `20261230`, max first/second-half drift `2.0%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_mlp.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_mlp.png)
 
@@ -188,8 +188,8 @@ Figures 1–3 are drawn by `scripts/plot_mlp.py` with matplotlib 3.11.2; Figures
 
 ## 8. Discussion
 
-- **C is fastest at `22.36 ms`; Blood follows at `28.32 ms` (`1.27x` slower; paired Blood/C ratio `1.25x [1.23, 1.29]`, stored in JSON).** Both native implementations execute the same scalar `O(300 × 1,000 × 4)` epoch loop with Kahan-compensated gradients and `exp` calls. The [system analysis](system-analysis.md) shows that Blood checks finiteness of sample features, all four hidden preactivations, and the logit for every sample in every epoch, re-validates the model each epoch, and carries 11 bounds-trap call sites in `mlp_gradient`; C has no such checks and safe Rust has one cold bounds-check site. In the same JSON, safe Rust timed `27.54 ms` vs C `22.36 ms` and Blood `28.32 ms`, so bounds checks alone do not explain the gap.
-- **NumPy is `3.15x` slower than C (`70.38 ms`) and pure Python `62.12x` slower (`1389.04 ms`).** NumPy vectorizes each epoch into a handful of `1,000 × 4` matrix products, but 300 epochs of tiny `exp` and outer-product dispatches cost more than expected for a width-4 network. Pure Python evaluates 1.2 million hidden-unit sigmoid/gradient updates in the interpreter, which dominates its time.
+- **C is fastest at `23.03 ms`; Blood follows at `28.87 ms` (`1.25x` slower; paired Blood/C ratio `1.25x [1.21, 1.28]`, stored in JSON).** Both native implementations execute the same scalar `O(300 × 1,000 × 4)` epoch loop with Kahan-compensated gradients and `exp` calls. The [system analysis](system-analysis.md) shows that Blood checks finiteness of sample features, all four hidden preactivations, and the logit for every sample in every epoch, re-validates the model each epoch, and carries bounds-trap call sites in `mlp_gradient`; C has no such checks and safe Rust has one cold bounds-check site. In the same JSON, safe Rust timed `27.54 ms` vs C `23.03 ms` and Blood `28.87 ms`, so bounds checks alone do not explain the gap.
+- **NumPy is `3.12x` slower than C (`71.89 ms`) and pure Python `60.83x` slower (`1400.65 ms`).** NumPy vectorizes each epoch into a handful of `1,000 × 4` matrix products, but 300 epochs of tiny `exp` and outer-product dispatches cost more than expected for a width-4 network. Pure Python evaluates 1.2 million hidden-unit sigmoid/gradient updates in the interpreter, which dominates its time.
 - **Backpropagation is correct and deterministic.** The finite-difference check validates all nine gradient components of a two-hidden-unit network, and the tiny-network hand calculation validates the hidden delta and both layer updates. All four implementations reach the same 22 output values within `2.66e-15`, and their 301-epoch training histories differ by at most `6.66e-16` absolute (`1.55e-15` relative). NumPy's vectorized summation order is the source of the tiny round-off differences; every discrete prediction is identical (`predicted_true = 201`).
 - **The hidden layer solves the XOR-like pattern.** Training loss decreases monotonically, reaching `0.0643` on train and `0.0681` on holdout; accuracy is `1.0` on all 1,000 training points and `0.9975` (399/400) on holdout. The fitted boundary in Figure 2 has the expected two-arm XOR shape. The one-unit capacity test in the suite confirms the nonlinear requirement: one sigmoid hidden unit is capped at `0.75` on the four XOR corners, while four hidden units reach `1.0`.
 - **The benchmark data are synthetic and generous.** The uniform noise half-width `0.6` leaves the four centres well separated, so near-perfect accuracy is expected once the hidden units break symmetry. The loss curve has a long flat plateau near `ln 2` before the symmetry-breaking descent around epochs 160–220; this is a property of small-initialization sigmoid networks and full-batch gradient descent, not evidence about harder data.

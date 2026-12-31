@@ -41,17 +41,18 @@ All report figures live in [results/figures/blood/](results/figures/blood/).
 | [System analysis](results/system-analysis.md) | Warm/cold compile time, binary size, peak RSS, LLVM IR/assembly, ISA and validation controls | Blood validation checks, extra PCA passes, bounds traps, `-ffp-contract=off`, aligned `x86-64-v3` C/Rust controls, k-means finite-check ablation, no `unsafe` in Rust |
 | [Scaling study](results/scaling.md) | k-NN, k-means, PCA across `n` and `d` | Five-run medians per scenario/language with raw samples, cache/working-set crossing, ISA-aligned `d=256` control, algorithm-level k-NN gap |
 | [Real-data study](results/real-data.md) | WDBC and Ionosphere (CC BY 4.0) | Blood two-PC pipeline pilot; systematic smoke split plus 10 seeded stratified 75/25 splits with mean ± SD and bootstrap CIs; PCA verified against NumPy eigenvalues; checksum provenance in [datasets/README.md](../datasets/README.md) |
-| [Linux supplementary session](results/linux-benchmarks.md) | Full 20-repetition comparison on Ubuntu 26.04 / Xeon 6973P-C | Hardware/toolchain record, core/peak/Rust/large medians, drift warning disclosure |
+| [Linux supplementary session](results/linux-benchmarks.md) | Full 20-repetition comparison on Ubuntu 26.04 / Xeon 6975P-C (Blood 0.0.28) | Hardware/toolchain record, core/peak/Rust/large medians, drift diagnostics (all rows below the 20% threshold) |
 
 ## Engineering notes
 
-Dated notes record environment details, Blood 0.0.26 behavior and pitfalls, implementation decisions, and remediation work.
+Dated notes record environment details, Blood behavior and pitfalls, implementation decisions, and remediation work.
 
 | Date | Note | Topic |
 | --- | --- | --- |
 | 2026-12-28 | [Blood setup on Windows](notes/2026-12-28-blood-setup-windows.md) | Toolchain discovery, Windows-specific setup notes, Blood 0.0.25 behavior |
 | 2026-12-28 | [Hemocharts and cross-language charts](notes/2026-12-28-hemocharts-and-cross-language-charts.md) | Chart pipeline, pinned hemocharts dependency, chart rendering constraints |
 | 2026-12-29 | [Blood 0.0.26 upgrade](notes/2026-12-29-blood-0.0.26-upgrade.md) | Dedicated upgrade record, checksum verification, verification results |
+| 2026-12-30 | [Blood 0.0.28 upgrade](notes/2026-12-30-blood-0.0.28-upgrade.md) | Dedicated upgrade from 0.0.26 through 0.0.27/0.0.28, checksum verification, migration review, verification results |
 | 2026-12-29 | [Decision tree](notes/2026-12-29-decision-tree.md) | Exact rational scoring, recursive enum, Blood implementation notes |
 | 2026-12-29 | [Naive Bayes](notes/2026-12-29-naive-bayes.md) | Kahan moments, variance floor, log-space stability, parity notes |
 | 2026-12-29 | [PCA](notes/2026-12-29-pca.md) | Power iteration, deflation, deterministic signs, sweep parity |

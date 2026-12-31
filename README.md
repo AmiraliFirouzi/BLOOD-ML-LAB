@@ -4,11 +4,11 @@
 
 [![CI](https://github.com/AmiraliFirouzi/BLOOD-ML-LAB/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AmiraliFirouzi/BLOOD-ML-LAB/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Blood 0.0.26](https://img.shields.io/badge/Blood-0.0.26-b91c1c.svg)](https://github.com/anomalyco/blood/releases/tag/v0.0.26)
+[![Blood 0.0.28](https://img.shields.io/badge/Blood-0.0.28-b91c1c.svg)](https://github.com/anomalyco/blood/releases/tag/v0.0.28)
 
 **From-scratch machine-learning algorithms in [Blood](https://github.com/anomalyco/blood), with reproducible cross-language benchmarks, tests, and plots.**
 
-> **Research status.** Exploratory study of Blood 0.0.26 (early pre-alpha, December 2026). Syntax and APIs change without notice and Windows support is experimental. The compiler version is pinned in `workspace.blood`, and every result records the exact toolchain, hardware, and date.
+> **Research status.** Exploratory study of Blood 0.0.28 (early pre-alpha, December 2026). Syntax and APIs change without notice and Windows support is experimental. The compiler version is pinned in `workspace.blood`, and every result records the exact toolchain, hardware, and date.
 
 ## Overview
 
@@ -25,24 +25,24 @@ The goal is not to replace NumPy or PyTorch. It is to measure, one algorithm at 
 
 ## Key results
 
-**Benchmark setup.** Each benchmark runs its core, peak-track, and optional safe-Rust implementations together in one randomized/interleaved invocation with 20 timed repetitions after two untimed warm-ups on Windows 10 (19045) x64, Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, with Blood 0.0.26 (`--release`), clang 23.1.7 (`-O3`), Python 3.11.9, and NumPy 2.4.6. Only the fit region is timed (or the 600-query batch for k-NN). Implementation order is recorded per repetition together with a first-half/second-half drift diagnostic; slowdowns in the core comparison tables are relative to the fastest core implementation for that benchmark (JSON `slowdown` and paired fields use the fastest implementation overall, including peak/Rust rows), and per-report tables include Q1/Q3/IQR, standard deviation, Student-t 95% CI of the mean, paired bootstrap ratio/difference intervals, and drift diagnostics.
+**Benchmark setup.** Each benchmark runs its core, peak-track, and optional safe-Rust implementations together in one randomized/interleaved invocation with 20 timed repetitions after two untimed warm-ups on Windows 10 (19045) x64, Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, with Blood 0.0.28 (`--release`), clang 23.1.7 (`-O3`), Python 3.11.9, and NumPy 2.4.6. Only the fit region is timed (or the 600-query batch for k-NN). Implementation order is recorded per repetition together with a first-half/second-half drift diagnostic; slowdowns in the core comparison tables are relative to the fastest core implementation for that benchmark (JSON `slowdown` and paired fields use the fastest implementation overall, including peak/Rust rows), and per-report tables include Q1/Q3/IQR, standard deviation, Student-t 95% CI of the mean, paired bootstrap ratio/difference intervals, and drift diagnostics.
 
 | # | Algorithm | Blood | C (`-O3`) | NumPy | Python | Parity | Report |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
-| 1 | Linear regression, batch gradient descent (100k x 200 epochs) | 24.9 ms (1.00x) | 25.0 ms (1.00x) | 295.3 ms (11.85x) | 1938.8 ms (77.78x) | 3 fields identical | [Report 1](docs/results/linear-regression.md) |
-| 2 | Descriptive statistics and regression metrics (8 quantities, 1,024,000 points) | 85.8 ms (1.48x) | 65.8 ms (1.14x) | 57.8 ms (1.00x) | 1703.2 ms (29.47x) | 8 fields within `2.8e-17` | [Report 2](docs/results/descriptive-statistics.md) |
-| 3 | Binary logistic regression (2 features, 20k x 100 epochs) | 24.0 ms (1.04x) | 23.2 ms (1.00x) | 93.2 ms (4.02x) | 1011.2 ms (43.65x) | 5 fields within `4.4e-16` | [Report 3](docs/results/logistic-regression.md) |
-| 4 | k-nearest neighbours (2,400 train / 600 queries, k = 5) | 149.7 ms (1.57x) | 207.9 ms (2.18x) | 95.6 ms (1.00x) | 728.3 ms (7.62x) | `accuracy`, `predicted_true` identical | [Report 4](docs/results/k-nearest-neighbors.md) |
-| 5 | k-means clustering (12,000 points, k = 6, 36 Lloyd iterations) | 7.8 ms (1.00x) | 9.0 ms (1.15x) | 146.0 ms (18.64x) | 1615.5 ms (206.28x) | 14 fields and 36 history values identical | [Report 5](docs/results/k-means.md) |
-| 6 | Decision tree, CART with Gini impurity (10,000 train / 2,500 test, depth 6, leaf 5) | 14.6 ms (1.03x) | 14.2 ms (1.00x) | 95.8 ms (6.75x) | 134.2 ms (9.46x) | 8 fields identical; 10 depth rows identical | [Report 6](docs/results/decision-tree.md) |
-| 7 | Gaussian naive Bayes (200k train / 50k test, variance floor `1e-6`) | 1.3 ms (1.00x) | 1.3 ms (1.01x) | 9.9 ms (7.84x) | 137.8 ms (108.63x) | 16 fields identical; 10 floor rows within `1.1e-16` | [Report 7](docs/results/naive-bayes.md) |
-| 8 | PCA with power iteration (100k x 4, 2 components) | 2.4 ms (1.10x) | 2.2 ms (1.00x) | 5.7 ms (2.57x) | 419.9 ms (189.27x) | 28 fields within `8.9e-16`; 4-component sweep within `2.2e-16` | [Report 8](docs/results/pca.md) |
-| 9 | Two-layer MLP with backpropagation (1,000 train / 400 test, 4 hidden, 300 epochs) | 28.3 ms (1.27x) | 22.4 ms (1.00x) | 70.4 ms (3.15x) | 1389.0 ms (62.12x) | 22 fields within `2.7e-15`; 301 history points within `6.7e-16` | [Report 9](docs/results/mlp.md) |
+| 1 | Linear regression, batch gradient descent (100k x 200 epochs) | 30.3 ms (1.03x) | 29.6 ms (1.00x) | 291.1 ms (9.85x) | 2366.7 ms (80.06x) | 3 fields identical | [Report 1](docs/results/linear-regression.md) |
+| 2 | Descriptive statistics and regression metrics (8 quantities, 1,024,000 points) | 89.4 ms (1.32x) | 67.7 ms (1.00x) | 68.4 ms (1.01x) | 1841.0 ms (27.17x) | 8 fields within `2.8e-17` | [Report 2](docs/results/descriptive-statistics.md) |
+| 3 | Binary logistic regression (2 features, 20k x 100 epochs) | 25.7 ms (1.00x) | 26.6 ms (1.04x) | 117.3 ms (4.57x) | 1192.4 ms (46.47x) | 5 fields within `4.4e-16` | [Report 3](docs/results/logistic-regression.md) |
+| 4 | k-nearest neighbours (2,400 train / 600 queries, k = 5) | 172.3 ms (1.79x) | 208.6 ms (2.17x) | 96.2 ms (1.00x) | 720.6 ms (7.49x) | `accuracy`, `predicted_true` identical | [Report 4](docs/results/k-nearest-neighbors.md) |
+| 5 | k-means clustering (12,000 points, k = 6, 36 Lloyd iterations) | 20.4 ms (1.79x) | 11.4 ms (1.00x) | 212.2 ms (18.57x) | 2390.8 ms (209.24x) | 14 fields and 36 history values identical | [Report 5](docs/results/k-means.md) |
+| 6 | Decision tree, CART with Gini impurity (10,000 train / 2,500 test, depth 6, leaf 5) | 20.2 ms (1.27x) | 15.9 ms (1.00x) | 109.5 ms (6.88x) | 161.9 ms (10.17x) | 8 fields identical; 10 depth rows identical | [Report 6](docs/results/decision-tree.md) |
+| 7 | Gaussian naive Bayes (200k train / 50k test, variance floor `1e-6`) | 1.2 ms (1.02x) | 1.2 ms (1.00x) | 11.2 ms (9.43x) | 149.2 ms (125.32x) | 16 fields identical; 10 floor rows within `1.1e-16` | [Report 7](docs/results/naive-bayes.md) |
+| 8 | PCA with power iteration (100k x 4, 2 components) | 7.4 ms (3.11x) | 2.4 ms (1.00x) | 5.8 ms (2.44x) | 473.2 ms (199.85x) | 28 fields within `8.9e-16`; 4-component sweep within `2.2e-16` | [Report 8](docs/results/pca.md) |
+| 9 | Two-layer MLP with backpropagation (1,000 train / 400 test, 4 hidden, 300 epochs) | 28.9 ms (1.25x) | 23.0 ms (1.00x) | 71.9 ms (3.12x) | 1400.7 ms (60.83x) | 22 fields within `2.7e-15`; 301 history points within `6.7e-16` | [Report 9](docs/results/mlp.md) |
 
 **What stands out**
 
-- **Native speed:** Across the nine randomized/interleaved core tables, Blood/C ratios span linear `1.00x`, descriptive `1.30x`, logistic `1.04x`, kNN `0.72x` (Blood faster), k-means `0.87x` (Blood faster), decision tree `1.03x`, naive Bayes `0.99x`, PCA `1.10x`, and MLP `1.27x`. Blood is fastest on k-means (`7.83 ms`, ahead of C `9.04 ms` and Rust `10.13 ms` with runtime shape parameters aligned), linear regression, and naive Bayes; k-NN is `1.57x` NumPy exact (`66.6x` slower than bounded-heap C peak `2.25 ms`; NumPy `argpartition` is `28.93 ms`). Safe Rust leads PCA (`1.43 ms` vs C `2.22 ms` and Blood `2.43 ms`) and sits between C and Blood on MLP (`27.54` vs `22.36` and `28.32 ms`), so bounds checking alone does not explain the workload-specific ordering; the [system analysis](docs/results/system-analysis.md) documents validation checks, an explicit k-means check ablation, ISA-aligned C/Rust controls, and codegen.
-- **Vectorization trade-off:** The fastest core implementation depends on the workload (linear: Blood `24.9 ms`; descriptive: NumPy `57.8 ms`; logistic: C `23.2 ms`; kNN: NumPy `95.6 ms`; k-means: Blood `7.8 ms`; decision tree: C `14.2 ms`; naive Bayes: Blood `1.3 ms`; PCA: C `2.2 ms`; MLP: C `22.4 ms`). NumPy core slowdowns range from `1.00x` to `18.64x` of the fastest core median, while pure Python is `7.62x–206.28x` slower with its largest gap on k-means. Vectorized NumPy in the [peak track](docs/results/peak-track.md) brings k-means to `85.05 ms` (`9.41x` C) and CART to `13.88 ms` (fastest row overall, `0.95x` Blood).
+- **Native speed:** Across the nine randomized/interleaved core tables in this Blood 0.0.28 session, Blood/C ratios span linear `1.03x`, descriptive `1.32x`, logistic `0.97x` (Blood marginally faster), kNN `0.83x` (Blood faster), k-means `1.79x`, decision tree `1.27x`, naive Bayes `1.02x`, PCA `3.11x`, and MLP `1.25x`. C is the fastest core implementation on linear regression, descriptive statistics, k-means, decision tree, naive Bayes, PCA, and MLP; Blood leads logistic regression marginally (`25.66` vs `26.56 ms`, paired interval includes 1), and NumPy leads k-NN (`96.15 ms`) and is tied with C on descriptive statistics (`68.37` vs `67.75 ms`). Safe Rust is fastest overall on PCA (`1.50 ms`, ahead of C `2.37` and Blood `7.37 ms`) and sits between C and Blood on k-means (`13.24` vs `11.43` and `20.42 ms`) and MLP (`27.54` vs `23.03` and `28.87 ms`). The 0.0.28 upgrade shows a substantial Blood slowdown on k-means, PCA, and decision tree relative to 0.0.26 with unchanged sources (see the [upgrade note](docs/notes/2026-12-30-blood-0.0.28-upgrade.md) and [system analysis](docs/results/system-analysis.md)); bounds checking alone does not explain the ordering.
+- **Vectorization trade-off:** The fastest core implementation depends on the workload (linear: C `29.6 ms`; descriptive: C `67.8 ms`; logistic: Blood `25.7 ms`; kNN: NumPy `96.2 ms`; k-means: C `11.4 ms`; decision tree: C `15.9 ms`; naive Bayes: C `1.2 ms`; PCA: C `2.4 ms`; MLP: C `23.0 ms`). NumPy core slowdowns range from `1.00x` to `18.57x` of the fastest core median, while pure Python is `7.49x–209.24x` slower with its largest gap on k-means. Vectorized NumPy in the [peak track](docs/results/peak-track.md) brings k-means to `108.33 ms` (`9.48x` C) and CART to `17.01 ms` (`1.07x` C, ahead of Blood `20.20 ms`; C remains fastest overall).
 - **Parity and scope:** Every reported output field agrees within `1e-12` across Blood, C, NumPy, and Python; histories and sweeps are checked at every point. Differences of a few percent in timing are noise, not a language ranking. The [real-data study](docs/results/real-data.md) adds a two-PC Blood pipeline pilot on WDBC and Ionosphere (CC BY 4.0; 10 seeded stratified splits), and the [scaling study](docs/results/scaling.md) tracks k-NN, k-means, and PCA across `n` and `d`.
 
 ![Cross-algorithm benchmark summary](docs/results/figures/blood/benchmark_summary.png)
@@ -81,7 +81,7 @@ The full directory tree, coding rules, and benchmark methodology live in [docs/P
 
 ## Quick start
 
-Prerequisites: Git, Python 3.11+, `pip install -r requirements.txt`, Blood 0.0.26, and a platform toolchain (Visual Studio Build Tools + LLVM 23.1.7 on Windows; Clang 16+ on Linux; Xcode Command Line Tools on macOS 15+ arm64). Exact installation steps are in [docs/SETUP.md](docs/SETUP.md).
+Prerequisites: Git, Python 3.11+, `pip install -r requirements.txt`, Blood 0.0.28, and a platform toolchain (Visual Studio Build Tools + LLVM 23.1.7 on Windows; Clang 16+ on Linux; Xcode Command Line Tools on macOS 15+ arm64). Exact installation steps are in [docs/SETUP.md](docs/SETUP.md).
 
 ```powershell
 # Windows (PowerShell)
@@ -149,7 +149,7 @@ Start with [docs/README.md](docs/README.md) for the complete documentation map.
 
 **Engineering notes**
 
-- Environment and tooling: [Windows setup](docs/notes/2026-12-28-blood-setup-windows.md), [hemocharts and chart pipeline](docs/notes/2026-12-28-hemocharts-and-cross-language-charts.md), [Blood 0.0.26 upgrade](docs/notes/2026-12-29-blood-0.0.26-upgrade.md).
+- Environment and tooling: [Windows setup](docs/notes/2026-12-28-blood-setup-windows.md), [hemocharts and chart pipeline](docs/notes/2026-12-28-hemocharts-and-cross-language-charts.md), [Blood 0.0.26 upgrade](docs/notes/2026-12-29-blood-0.0.26-upgrade.md), [Blood 0.0.28 upgrade](docs/notes/2026-12-30-blood-0.0.28-upgrade.md).
 - Implementation and audit: [decision tree](docs/notes/2026-12-29-decision-tree.md), [naive Bayes](docs/notes/2026-12-29-naive-bayes.md), [PCA](docs/notes/2026-12-29-pca.md), [MLP](docs/notes/2026-12-29-mlp.md), [evaluation remediation](docs/notes/2026-12-29-evaluation-fixes.md), [reviewer-response additions](docs/notes/2026-12-30-reviewer-response.md), [Revision 2 remediation](docs/notes/2026-12-30-revision2-fixes.md), [Revision 3 remediation](docs/notes/2026-12-30-revision3-evaluator.md).
 
 **Repository and community**

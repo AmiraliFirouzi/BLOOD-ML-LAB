@@ -89,7 +89,7 @@ The problem is identical in every language:
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.26 (`#2be6ca2d`) |
+| Blood | 0.0.28 (`#905363dd`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -97,12 +97,12 @@ The problem is identical in every language:
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `w` | `b` | `mse` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 23.22 | 24.51 | 24.93 | 26.38 | 1.87 | 25.50 | 1.50 | [24.80, 26.20] | 1.00x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
-| C (clang 23.1.7, -O3) | 22.63 | 24.59 | 25.01 | 26.10 | 1.51 | 25.37 | 1.48 | [24.68, 26.06] | 1.00x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
-| Python + NumPy | 248.30 | 278.24 | 295.26 | 357.60 | 79.36 | 315.67 | 45.60 | [294.33, 337.01] | 11.85x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
-| Python (CPython 3.11) | 1860.61 | 1911.14 | 1938.76 | 1976.45 | 65.31 | 1946.16 | 52.84 | [1921.43, 1970.88] | 77.78x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
+| Blood 0.0.28 (--release) | 28.44 | 28.75 | 30.32 | 33.22 | 4.47 | 32.09 | 4.74 | [29.87, 34.31] | 1.03x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
+| C (clang 23.1.7, -O3) | 27.73 | 28.75 | 29.56 | 31.69 | 2.94 | 31.15 | 4.31 | [29.14, 33.17] | 1.00x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
+| Python + NumPy | 248.03 | 267.88 | 291.06 | 349.33 | 81.45 | 309.74 | 50.71 | [286.00, 333.47] | 9.85x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
+| Python (CPython 3.11) | 2195.95 | 2229.69 | 2366.70 | 2418.15 | 188.45 | 2386.94 | 221.11 | [2283.45, 2490.42] | 80.06x | 1.9999999999999996 | 1.5 | 7.857954410471296e-32 |
 
-**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_linear_regression.json`). Maximum absolute first-half/second-half median drift is `10.5%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.26 (--release) median `24.93 ms` (IQR `1.87`, 95% t-CI `[24.80, 26.20]`, samples `0.932x–1.176x` its median); C (clang 23.1.7, -O3) median `25.01 ms` (IQR `1.51`, 95% t-CI `[24.68, 26.06]`, samples `0.905x–1.133x` its median); Python + NumPy median `295.26 ms` (IQR `79.36`, 95% t-CI `[294.33, 337.01]`, samples `0.841x–1.316x` its median); Python (CPython 3.11) median `1938.76 ms` (IQR `65.31`, 95% t-CI `[1921.43, 1970.88]`, samples `0.960x–1.057x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`Blood 0.0.26 (--release)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `1.00x [1.00, 1.00]`; C (clang 23.1.7, -O3) `0.99x [0.96, 1.03]`; Python + NumPy `12.21x [10.92, 13.37]`; Python (CPython 3.11) `77.47x [75.23, 78.87]`.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_linear_regression.json`). Maximum absolute first-half/second-half median drift is `5.8%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.28 (--release) median `30.32 ms` (IQR `4.47`, 95% t-CI `[29.87, 34.31]`, samples `0.938x–1.508x` its median); C (clang 23.1.7, -O3) median `29.56 ms` (IQR `2.94`, 95% t-CI `[29.14, 33.17]`, samples `0.938x–1.532x` its median); Python + NumPy median `291.06 ms` (IQR `81.45`, 95% t-CI `[286.00, 333.47]`, samples `0.852x–1.492x` its median); Python (CPython 3.11) median `2366.70 ms` (IQR `188.45`, 95% t-CI `[2283.45, 2490.42]`, samples `0.928x–1.305x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.28 (--release) `1.02x [1.00, 1.04]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `9.55x [9.07, 10.22]`; Python (CPython 3.11) `76.39x [75.24, 79.65]`.
 
 Numerical parity holds: every implementation produced the same `w`, `b`, and `mse` (checked to within `1e-12` by `scripts/compare.py`), and the final values are bit-identical across all four languages. At every intermediate epoch the histories agree within `1.02e-14` absolute (Figure 5); Blood, C, and pure Python are bit-identical at all 201 points, while NumPy's vectorized reductions differ only at rounding level.
 
@@ -128,7 +128,7 @@ Figure 5: maximum relative difference across the four implementations at each ep
 
 ![Per-epoch parity of the four implementations](figures/blood/linear_regression_history_parity.png)
 
-Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.932x–1.176x`, C `0.905x–1.133x`, NumPy `0.841x–1.316x`, Python `0.960x–1.057x`. Order seed `20261230`, max first/second-half drift `10.5%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_linear_regression.json`.
+Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.938x–1.508x`, C `0.938x–1.532x`, NumPy `0.852x–1.492x`, Python `0.928x–1.305x`. Order seed `20261230`, max first/second-half drift `5.8%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_linear_regression.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_linear_regression.png)
 
@@ -136,10 +136,10 @@ Figures 1–3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplo
 
 ## 8. Discussion
 
-- **Blood and C are in the same performance class on this loop.** Blood median `24.93 ms` (IQR `1.87`, 95% t-CI `[24.80, 26.20]`, samples `0.932x–1.176x` its median) and C median `25.01 ms` (IQR `1.51`, 95% t-CI `[24.68, 26.06]`, samples `0.905x–1.133x` its median); the paired bootstrap C/Blood ratio is `0.99x [0.96, 1.03]` (stored in JSON). The paired bootstrap interval includes 1 and the marginal Student-t intervals overlap, so the ordering is inside run-to-run noise. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`, consistent with the compile/binary/RSS comparison in the [system analysis](system-analysis.md).
+- **Blood and C are in the same performance class on this loop.** Blood median `30.32 ms` (IQR `4.47`, 95% t-CI `[29.87, 34.31]`, samples `0.938x–1.508x` its median) and C median `29.56 ms` (IQR `2.94`, 95% t-CI `[29.14, 33.17]`, samples `0.938x–1.532x` its median); the paired bootstrap Blood/C ratio is `1.02x [1.00, 1.04]` in rounded display (stored in JSON: median 1.016, 95% CI [1.003, 1.044], which excludes 1). The unrounded interval indicates a small resolved difference of about 2.5% in this session, but the marginal Student-t intervals overlap and session-to-session variation is visible, so this should not be over-interpreted. Straightforward Blood (`for` over a slice of structs) lowers to native code of the same class as `clang -O3`, consistent with the compile/binary/RSS comparison in the [system analysis](system-analysis.md).
 - **Numerical parity is exact at the final point and holds per epoch.** The same `w`, `b`, and `mse` bits appear in all four implementations. The new per-epoch histories show Blood, C, and pure Python agree bit-for-bit at all 201 points; NumPy differs only through pairwise summation (at most `1.02e-14` absolute, and at most `1.33e-12` relative as the loss approaches `1e-20`). The curves on a `log10` scale are indistinguishable (Figure 4).
-- **The gap to Python is large, but not a general claim.** NumPy is `11.85x` slower than the fastest core median here (`295.26 ms` vs Blood/C `~25 ms`) because of per-epoch dispatch overhead at `N = 100k`, and pure Python is `77.78x` slower (`1938.76 ms`) because it interprets every point. On larger vectorized workloads NumPy and BLAS close the gap (for example the [descriptive statistics report](descriptive-statistics.md) and the [scaling study](scaling.md)).
-- **Run-to-run dispersion is visible but manageable.** Normalized sample ranges are Blood `0.932x–1.176x`, C `0.905x–1.133x`, NumPy `0.841x–1.316x`, and pure Python `0.960x–1.057x` (IQRs `1.87`, `1.51`, `79.36`, and `65.31 ms`). Small ordering differences between the native languages remain noise; the order-of-magnitude contrast is the robust result.
+- **The gap to Python is large, but not a general claim.** NumPy is `9.85x` slower than the fastest core median here (`291.06 ms` vs C `29.56 ms`) because of per-epoch dispatch overhead at `N = 100k`, and pure Python is `80.06x` slower (`2366.70 ms`) because it interprets every point. On larger vectorized workloads NumPy and BLAS close the gap (for example the [descriptive statistics report](descriptive-statistics.md) and the [scaling study](scaling.md)).
+- **Run-to-run dispersion is visible but manageable.** Normalized sample ranges are Blood `0.938x–1.508x`, C `0.938x–1.532x`, NumPy `0.852x–1.492x`, and pure Python `0.928x–1.305x` (IQRs `4.47`, `2.94`, `81.45`, and `188.45 ms`). Small ordering differences between the native languages remain noise; the order-of-magnitude contrast is the robust result.
 - **Speed is not the only metric.** Build time, executable size, peak RSS, and codegen findings are reported in the [system analysis](system-analysis.md); developer ergonomics remains qualitative.
 
 ## 9. Limitations
@@ -148,7 +148,7 @@ Figures 1–3 and 6 are drawn by `scripts/plot_linear_regression.py` with matplo
 - One dataset size and one algorithm on noiseless data. This is a micro-benchmark, not a general evaluation of the language.
 - Single-threaded, no parallelization.
 - Compile time, executable size, and peak RSS are reported in the [system analysis](system-analysis.md); Python/NumPy memory includes interpreter and temporary-array overhead.
-- Twenty randomized/interleaved timed repetitions after two warm-ups are reported with Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics; session-to-session variation is still a few percent and does not support precise ranking claims.
+- Twenty randomized/interleaved timed repetitions after two warm-ups are reported with Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics; session-to-session and within-session variation is visible in this run and does not support precise ranking claims.
 - History curves are single untimed runs of the four implementations, not repeated measurements; they check trajectory shape and parity, not speed.
 - The integration test uses a deterministic noisy dataset; the separate [real-data study](real-data.md) exercises the library pipeline on WDBC and Ionosphere, while this report remains a synthetic micro-benchmark.
 - The timed benchmark measures gradient descent; the closed-form fitter is verified by unit and comprehensive tests. Centered two-pass Kahan sums handle large offsets (tested near `1e9`) and exact constant `x` is rejected (`Degenerate`), but extreme ill-conditioning in non-constant `x` is not systematically studied. `LinearRegression.mse` remains the documented unchecked fast path; use `mse_checked` when inputs may be non-finite.

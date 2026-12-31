@@ -66,11 +66,24 @@ def measure_compile(name, language, runs):
         times.append((time.perf_counter() - t0) * 1000.0)
     cold_times = []
     if language == "blood":
-        # Measure a true clean-cache build by giving each invocation a fresh external cache dir.
+        # Measure a true clean build cache while keeping the shared package cache:
+        # Blood 0.0.28 derives the package cache from BLOOD_CACHE_DIR unless
+        # BLOOD_PKG_CACHE is set explicitly, and a fresh package cache would try to
+        # re-clone locked Git dependencies (which fails offline).
+        pkg_cache = os.environ.get("BLOOD_PKG_CACHE")
+        if not pkg_cache:
+            if os.name == "nt":
+                local = os.environ.get("LOCALAPPDATA")
+                if local:
+                    pkg_cache = str(Path(local) / "blood/cache/v1/pkgs")
+            else:
+                pkg_cache = str(Path.home() / ".cache/blood/v1/pkgs")
         for _ in range(runs):
             cache_dir = tempfile.mkdtemp(prefix="blood-cold-cache-")
             env = os.environ.copy()
             env["BLOOD_CACHE_DIR"] = cache_dir
+            if pkg_cache:
+                env["BLOOD_PKG_CACHE"] = pkg_cache
             if out_path.exists():
                 out_path.unlink()
             t0 = time.perf_counter()
@@ -86,7 +99,7 @@ def measure_compile(name, language, runs):
             finally:
                 shutil.rmtree(cache_dir, ignore_errors=True)
             cold_times.append((time.perf_counter() - t0) * 1000.0)
-        cold_note = "fresh BLOOD_CACHE_DIR per cold sample"
+        cold_note = "fresh BLOOD_CACHE_DIR per cold sample; shared BLOOD_PKG_CACHE preserved"
     else:
         cold_times = list(times)
         cold_note = "no build cache; each invocation is a fresh compiler process"

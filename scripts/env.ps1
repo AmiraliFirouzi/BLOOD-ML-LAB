@@ -8,7 +8,7 @@
 #   LLVM  : %LOCALAPPDATA%\blood-lab\llvm\clang+llvm-*\bin  (or set BLOOD_LLVM_BIN to its bin dir)
 # Fallbacks: .tools\llvm under the repo, C:\Program Files\LLVM\bin, clang.exe on PATH.
 #
-# On Windows, Blood 0.0.26 finds the MSVC CRT libs through LIB/INCLUDE/LIBPATH from vcvars64.bat.
+# On Windows, Blood 0.0.28 finds the MSVC CRT libs through LIB/INCLUDE/LIBPATH from vcvars64.bat.
 # Without that environment native linking fails with "could not open 'msvcrt.lib'".
 
 $ErrorActionPreference = "Stop"
@@ -22,7 +22,7 @@ if (-not (Test-Path (Join-Path $bloodBin "blood.exe"))) {
     if ($bloodCmd) {
         $bloodBin = Split-Path -Parent $bloodCmd.Source
     } else {
-        throw "blood.exe not found. Install Blood 0.0.26 first (see docs/SETUP.md)."
+        throw "blood.exe not found. Install Blood 0.0.28 first (see docs/SETUP.md)."
     }
 }
 

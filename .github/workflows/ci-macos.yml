@@ -9,7 +9,7 @@ on:
     - cron: "0 6 * * 1"
 
 env:
-  BLOOD_VERSION: "0.0.26"
+  BLOOD_VERSION: "0.0.28"
 
 jobs:
   macos:

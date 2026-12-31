@@ -4,7 +4,7 @@ Read [docs/PROJECT.md](docs/PROJECT.md) (project charter, layout, test policy, b
 
 ## What this repo is
 
-BLOOD ML LAB: from-scratch ML algorithms in Blood 0.0.26 (early pre-alpha) plus reproducible cross-language benchmarks, tests, plots, and reports. Public content is English only. Blood is pinned by `toolchain: "0.0.26"` in `workspace.blood`; do not bump it as a side effect of another task.
+BLOOD ML LAB: from-scratch ML algorithms in Blood 0.0.28 (early pre-alpha) plus reproducible cross-language benchmarks, tests, plots, and reports. Public content is English only. Blood is pinned by `toolchain: "0.0.28"` in `workspace.blood`; do not bump it as a side effect of another task.
 
 ## Commands (from the repo root)
 
@@ -18,7 +18,7 @@ BLOOD ML LAB: from-scratch ML algorithms in Blood 0.0.26 (early pre-alpha) plus 
 .\scripts\blood.cmd test --list
 .\scripts\blood.cmd lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
-python scripts\compare.py linear_regression --runs 5
+python scripts\compare.py linear_regression --runs 20 --warmups 2
 python scripts\plot_linear_regression.py
 ```
 
@@ -27,7 +27,7 @@ python scripts\plot_linear_regression.py
 . ./scripts/env.sh
 blood check && blood test && blood test --engine vm && blood lint
 sh scripts/build-benchmarks.sh
-python scripts/compare.py linear_regression --runs 5
+python scripts/compare.py linear_regression --runs 20 --warmups 2
 python scripts/plot_linear_regression.py
 ```
 
@@ -53,7 +53,7 @@ python scripts/plot_linear_regression.py
 4. Blood benchmark + Python/NumPy and C baselines agree numerically (`|diff| <= 1e-12`); `scripts/compare.py` output and plots are written into `docs/results/<name>.md` with date, machine, and versions; state run-to-run variance honestly; update `docs/ROADMAP.md` status.
 5. Anything surprising about Blood (API breaks, workarounds, compiler bugs) goes into a dated `docs/notes/` file.
 
-## Blood 0.0.26 pitfalls (learned the hard way)
+## Blood 0.0.28 pitfalls (learned the hard way)
 
 - Native link on Windows needs the MSVC/UCRT libs in the environment: `scripts/env.ps1` imports `vcvars64.bat` (`LIB`, `INCLUDE`, `LIBPATH`, `WindowsSdkDir`, ...). Without it: `lld-link: error: could not open 'msvcrt.lib'`. Plain `blood check` and `blood test --engine vm` work without clang.
 - `catch` arms must name the error type: `FitError.Empty => ...`; a bare `.Empty` is rejected (`unsupported_pattern`). A catch on a fallible call must produce the call's success type; wrap in `try { let _ = f()?; false } catch { ... }` to map failures to another type.
@@ -62,3 +62,5 @@ python scripts/plot_linear_regression.py
 - `blood show`, `blood map --sig 'std.*'`: confirm std signatures before guessing (`std.f64.is_finite`, `std.f64.abs`, `std.perf.now_ns`).
 - `blood build` release needs explicit `--release`; `-o` takes the output path.
 - `blood guide <topic>` is the offline reference; `blood guide list` lists topics.
+- The workspace pin is enforced: a newer compiler exits 1 when `workspace.blood` pins another version; update the pin or set `BLOOD_TOOLCHAIN=local` for a preview. `blood rewrite` exits 2 on Windows (`requires Linux or macOS on a live filesystem`), so review `UPGRADE.md` and `api-diff.txt` manually.
+- 0.0.27/0.0.28 migration notes: repeat-fill constructors such as `std.Vec.filled` and `std.slice.new` require `T: std.Clone`, root `Grant` entries require `source:`, and `blood lint` no longer enables `pkg/` naming rules implicitly. This repo has no `Grant`, `filled`, TLS/crypto, or `pkg/` sources; the upgrade required no source edits.

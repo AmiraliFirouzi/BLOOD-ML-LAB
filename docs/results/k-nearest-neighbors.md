@@ -100,7 +100,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and rules 
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.26 (`#2be6ca2d`) |
+| Blood | 0.0.28 (`#905363dd`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -110,12 +110,12 @@ Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `accuracy` | `predicted_true` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 125.40 | 145.09 | 149.69 | 153.37 | 8.28 | 150.88 | 12.59 | [144.99, 156.78] | 1.57x | 0.8666666666666667 | 284 |
-| C (clang 23.1.7, -O3) | 198.87 | 204.69 | 207.91 | 220.40 | 15.71 | 213.33 | 12.03 | [207.70, 218.96] | 2.18x | 0.8666666666666667 | 284 |
-| Python + NumPy | 86.92 | 93.42 | 95.59 | 100.86 | 7.44 | 99.69 | 12.26 | [93.95, 105.43] | 1.00x | 0.8666666666666667 | 284 |
-| Python (CPython 3.11) | 701.75 | 716.09 | 728.28 | 753.66 | 37.57 | 754.09 | 64.61 | [723.86, 784.33] | 7.62x | 0.8666666666666667 | 284 |
+| Blood 0.0.28 (--release) | 144.59 | 167.43 | 172.31 | 185.49 | 18.06 | 183.44 | 29.28 | [169.74, 197.14] | 1.79x | 0.8666666666666667 | 284 |
+| C (clang 23.1.7, -O3) | 198.67 | 205.75 | 208.60 | 231.28 | 25.53 | 223.74 | 33.35 | [208.13, 239.35] | 2.17x | 0.8666666666666667 | 284 |
+| Python + NumPy | 89.77 | 92.82 | 96.15 | 108.75 | 15.93 | 106.63 | 25.53 | [94.68, 118.58] | 1.00x | 0.8666666666666667 | 284 |
+| Python (CPython 3.11) | 675.88 | 706.07 | 720.64 | 858.50 | 152.43 | 834.76 | 229.45 | [727.38, 942.15] | 7.49x | 0.8666666666666667 | 284 |
 
-**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_k_nearest_neighbors.json`). Maximum absolute first-half/second-half median drift is `4.8%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.26 (--release) median `149.69 ms` (IQR `8.28`, 95% t-CI `[144.99, 156.78]`, samples `0.838x–1.169x` its median); C (clang 23.1.7, -O3) median `207.91 ms` (IQR `15.71`, 95% t-CI `[207.70, 218.96]`, samples `0.957x–1.147x` its median); Python + NumPy median `95.59 ms` (IQR `7.44`, 95% t-CI `[93.95, 105.43]`, samples `0.909x–1.439x` its median); Python (CPython 3.11) median `728.28 ms` (IQR `37.57`, 95% t-CI `[723.86, 784.33]`, samples `0.964x–1.296x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C peak (bounded heap, clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `65.46x [61.67, 68.80]`; C (clang 23.1.7, -O3) `91.81x [86.03, 96.35]`; Python + NumPy `42.80x [40.69, 43.76]`; Python (CPython 3.11) `321.79x [295.04, 331.01]`.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_k_nearest_neighbors.json`). Maximum absolute first-half/second-half median drift is `10.1%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.28 (--release) median `172.31 ms` (IQR `18.06`, 95% t-CI `[169.74, 197.14]`, samples `0.839x–1.520x` its median); C (clang 23.1.7, -O3) median `208.60 ms` (IQR `25.53`, 95% t-CI `[208.13, 239.35]`, samples `0.952x–1.570x` its median); Python + NumPy median `96.15 ms` (IQR `15.93`, 95% t-CI `[94.68, 118.58]`, samples `0.934x–2.037x` its median); Python (CPython 3.11) median `720.64 ms` (IQR `152.43`, 95% t-CI `[727.38, 942.15]`, samples `0.938x–2.131x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C peak (bounded heap, clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.28 (--release) `71.57x [67.24, 76.78]`; C (clang 23.1.7, -O3) `88.58x [84.66, 92.36]`; Python + NumPy `40.26x [38.25, 42.68]`; Python (CPython 3.11) `311.51x [293.17, 325.89]`.
 
 Output values (identical in all four implementations; the parity gate in `scripts/compare.py` allows `1e-12` and the observed spread is exactly `0`):
 
@@ -144,7 +144,7 @@ Figure 4: holdout accuracy for every odd `k` from 1 to 29, one curve per impleme
 
 ![Accuracy for each implementation across k](figures/blood/k_nearest_neighbors_k_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.838x–1.169x`, C `0.957x–1.147x`, NumPy `0.909x–1.439x`, Python `0.964x–1.296x`. Order seed `20261230`, max first/second-half drift `4.8%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_k_nearest_neighbors.json`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.839x–1.520x`, C `0.952x–1.570x`, NumPy `0.934x–2.037x`, Python `0.938x–2.131x`. Order seed `20261230`, max first/second-half drift `10.1%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_k_nearest_neighbors.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_k_nearest_neighbors.png)
 
@@ -152,11 +152,11 @@ Figures 1-3 and 5 are drawn by `scripts/plot_k_nearest_neighbors.py` with matplo
 
 ## 8. Discussion
 
-- **NumPy exact is fastest in the core table (`95.59 ms`, 1.00x).** Blood follows at `149.69 ms` (1.57x core median, IQR `8.28`), C exact at `207.91 ms` (2.18x), and pure Python at `728.28 ms` (7.62x). Paired bootstrap ratios vs the fastest implementation overall (C peak) are stored in JSON and summarized in the timing-design paragraph above. Summing the 600 query rows dominates the native timings, and the exact-parity baselines keep their deterministic tie rules.
-- **The exact-parity C baseline is still dominated by `qsort`'s function-pointer comparator; the peak track fixes that.** In the [peak track](peak-track.md), C with a bounded max-heap takes `2.25 ms` (`66.6x` faster than Blood's unchanged full-sort implementation and `92.5x` faster than C exact) and NumPy `argpartition` takes `28.93 ms` (`3.3x` faster than NumPy exact and `5.2x` faster than Blood), both with identical predictions (`accuracy = 0.8667`, `predicted_true = 284`). Blood's library still sorts all neighbours per query; adding partial selection to Blood is tracked as follow-up work.
-- **Pure Python is `7.62x` slower than the fastest core median** (`728.28 ms`) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
+- **NumPy exact is fastest in the core table (`96.15 ms`, 1.00x).** Blood follows at `172.31 ms` (1.79x core median, IQR `18.06`), C exact at `208.60 ms` (2.17x), and pure Python at `720.64 ms` (7.49x). Paired bootstrap ratios vs the fastest implementation overall (C peak) are stored in JSON and summarized in the timing-design paragraph above. Summing the 600 query rows dominates the native timings, and the exact-parity baselines keep their deterministic tie rules.
+- **The exact-parity C baseline is still dominated by `qsort`'s function-pointer comparator; the peak track fixes that.** In the [peak track](peak-track.md), C with a bounded max-heap takes `2.43 ms` (`70.9x` faster than Blood's unchanged full-sort implementation `172.31 ms` and `85.8x` faster than C exact `208.60 ms`) and NumPy `argpartition` takes `32.24 ms` (`3.0x` faster than NumPy exact `96.15 ms` and `5.3x` faster than Blood), both with identical predictions (`accuracy = 0.8667`, `predicted_true = 284`). Blood's library still sorts all neighbours per query; adding partial selection to Blood is tracked as follow-up work.
+- **Pure Python is `7.49x` slower than the fastest core median** (`720.64 ms`) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
 - **The empirical accuracy agrees with theory.** The Bayes accuracy of the overlapping uniform squares is `≈ 0.892`; the `k = 5` holdout accuracy `0.8667` on 600 queries is within about 0.025 of it, the original accuracy-versus-`k` curve stays in `[0.860, 0.877]`, and the extended sweep over odd `k = 1..29` stays in `[0.8600, 0.8867]`. All four implementations agree exactly at every `k` (Figure 4).
-- **Across the first four reports**, the ordering depends on the workload: Report 1 has NumPy `11.85x` behind the fastest core median; Report 2 has NumPy fastest and ahead of Blood; Report 3 has NumPy `4.02x` behind the fastest median; Report 4 has NumPy exact fastest in the core table, while the peak track shows how much of the remaining gap is algorithm choice. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all nine benchmarks in one chart.
+- **Across the first four reports**, the ordering depends on the workload: Report 1 has NumPy `9.85x` behind the fastest core median; Report 2 has C and NumPy tied at the top ahead of Blood; Report 3 has NumPy `4.57x` behind the fastest median; Report 4 has NumPy exact fastest in the core table, while the peak track shows how much of the remaining gap is algorithm choice. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all nine benchmarks in one chart.
 
 ## 9. Limitations
 
@@ -164,7 +164,7 @@ Figures 1-3 and 5 are drawn by `scripts/plot_k_nearest_neighbors.py` with matplo
 - Synthetic overlapping uniform squares generated from an integer mixer, not a real dataset.
 - Blood's library implementation is brute-force full sort per query (`O(n log n)` per query); spatial indexes (kd-trees, ball trees) and a Blood partial-selection implementation are not included. The [peak track](peak-track.md) adds bounded-heap C and `argpartition` NumPy baselines, and the [scaling study](scaling.md) shows the resulting gap grows with `n`.
 - Only two features and two classes; k-NN degrades in high dimensions (Hastie et al. 2009, Section 2.5), which this benchmark does not explore.
-- The exact-parity C baseline pays for `qsort`'s function-pointer comparator; the peak track shows bounded-heap C is about `66.6x` faster than Blood on this workload with identical predictions.
+- The exact-parity C baseline pays for `qsort`'s function-pointer comparator; the peak track shows bounded-heap C is about `70.9x` faster than Blood on this workload with identical predictions.
 - Twenty randomized/interleaved timed repetitions after two warm-ups are reported with Student-t 95% CIs, paired bootstrap intervals, and drift diagnostics; the exact-parity table retains the C `qsort` and NumPy `argsort` baselines as the numerical reference.
 - History and sweep runs are single untimed runs; they check parity and the accuracy curve, not speed.
 - Compile time, executable size, and peak RSS are reported in the [system analysis](system-analysis.md).

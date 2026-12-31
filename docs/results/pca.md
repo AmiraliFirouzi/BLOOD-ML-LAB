@@ -112,7 +112,7 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, covarianc
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.26 (`#2be6ca2d`) |
+| Blood | 0.0.28 (`#905363dd`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -122,10 +122,10 @@ Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `iterations` | `eigenvalue_0` | `eigenvalue_1` | `explained_ratio_0` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 2.14 | 2.25 | 2.43 | 2.52 | 0.26 | 2.42 | 0.20 | [2.33, 2.52] | 1.10x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
-| C (clang 23.1.7, -O3) | 1.95 | 2.14 | 2.22 | 2.54 | 0.39 | 2.42 | 0.49 | [2.20, 2.65] | 1.00x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
-| Python + NumPy | 5.28 | 5.44 | 5.69 | 6.05 | 0.62 | 5.80 | 0.43 | [5.60, 6.00] | 2.57x | 58 | 3.005743140946868 | 1.3358503586406771 | 0.6315605310136131 |
-| Python (CPython 3.11) | 403.53 | 416.21 | 419.92 | 423.85 | 7.64 | 422.14 | 11.94 | [416.55, 427.72] | 189.27x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
+| Blood 0.0.28 (--release) | 6.45 | 6.85 | 7.37 | 9.20 | 2.35 | 8.25 | 2.02 | [7.30, 9.19] | 3.11x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
+| C (clang 23.1.7, -O3) | 2.11 | 2.29 | 2.37 | 2.49 | 0.20 | 2.50 | 0.51 | [2.27, 2.74] | 1.00x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
+| Python + NumPy | 4.96 | 5.54 | 5.78 | 6.36 | 0.81 | 6.04 | 0.86 | [5.64, 6.44] | 2.44x | 58 | 3.005743140946868 | 1.3358503586406771 | 0.6315605310136131 |
+| Python (CPython 3.11) | 419.34 | 428.45 | 473.18 | 502.35 | 73.90 | 470.75 | 39.62 | [452.21, 489.29] | 199.85x | 58 | 3.0057431409468673 | 1.335850358640677 | 0.631560531013613 |
 
 Output values: all 28 fields agree across the four implementations within `1e-12` (observed maximum spread `8.88e-16` in `cov_11`); the two eigenvectors are unit length and orthogonal to `1e-12`:
 
@@ -152,19 +152,19 @@ The untimed component sweep agrees across languages (maximum cumulative-ratio sp
 | 3 | `0.9824903754407922` |
 | 4 | `1.0` |
 
-**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_pca.json`). Maximum absolute first-half/second-half median drift is `16.0%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.26 (--release) median `2.43 ms` (IQR `0.26`, 95% t-CI `[2.33, 2.52]`, samples `0.880x–1.148x` its median); C (clang 23.1.7, -O3) median `2.22 ms` (IQR `0.39`, 95% t-CI `[2.20, 2.65]`, samples `0.878x–1.743x` its median); Python + NumPy median `5.69 ms` (IQR `0.62`, 95% t-CI `[5.60, 6.00]`, samples `0.927x–1.220x` its median); Python (CPython 3.11) median `419.92 ms` (IQR `7.64`, 95% t-CI `[416.55, 427.72]`, samples `0.961x–1.103x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`Rust safe (rustc 1.101.0, -C opt-level=3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.26 (--release) `1.72x [1.56, 1.80]`; C (clang 23.1.7, -O3) `1.55x [1.48, 1.73]`; Python + NumPy `3.91x [3.81, 4.15]`; Python (CPython 3.11) `294.80x [286.41, 305.48]`.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_pca.json`). Maximum absolute first-half/second-half median drift is `14.4%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.28 (--release) median `7.37 ms` (IQR `2.35`, 95% t-CI `[7.30, 9.19]`, samples `0.874x–1.875x` its median); C (clang 23.1.7, -O3) median `2.37 ms` (IQR `0.20`, 95% t-CI `[2.27, 2.74]`, samples `0.892x–1.881x` its median); Python + NumPy median `5.78 ms` (IQR `0.81`, 95% t-CI `[5.64, 6.44]`, samples `0.858x–1.377x` its median); Python (CPython 3.11) median `473.18 ms` (IQR `73.90`, 95% t-CI `[452.21, 489.29]`, samples `0.886x–1.148x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`Rust safe (rustc 1.101.0, -C opt-level=3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.28 (--release) `5.11x [4.77, 5.38]`; C (clang 23.1.7, -O3) `1.59x [1.51, 1.72]`; Python + NumPy `3.91x [3.67, 4.11]`; Python (CPython 3.11) `315.05x [297.20, 328.74]`.
 
 ## Large-Input Precision Run
 
-The standard 100k x 4 PCA fit takes only 1-3 ms in native code. A supplementary randomized/interleaved 20-repetition run after 2 warm-ups uses 5,000,000 x 4 points (`--large`) for Blood, C, and NumPy so the fits are in the tens-to-hundreds-of-milliseconds range (median `114.69–253.07 ms` across the three languages, with Blood `137.11 ms` between them). Pure Python is omitted from this large track because its standard-size fit is already ~0.5 s. All 28 parity fields (iterations, moments, covariance, eigenvalues/eigenvectors, ratios) agree within the `1e-12` gate.
+The standard 100k x 4 PCA fit takes only a few milliseconds in native code. A supplementary randomized/interleaved 20-repetition run after 2 warm-ups uses 5,000,000 x 4 points (`--large`) for Blood, C, and NumPy so the fits are in the tens-to-hundreds-of-milliseconds range (median `142.65–458.17 ms` across the three languages, with NumPy `331.74 ms` between C and Blood). Pure Python is omitted from this large track because its standard-size fit is already ~0.5 s. All 28 parity fields (iterations, moments, covariance, eigenvalues/eigenvectors, ratios) agree within the `1e-12` gate.
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `iterations` | `eigenvalue_0` | `eigenvalue_1` | `explained_ratio_0` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.26 (--release) | 132.21 | 134.42 | 137.11 | 139.30 | 4.88 | 137.38 | 3.52 | [135.74, 139.03] | 1.20x | 58 | 3.001453798028157 | 1.333905774273242 | 0.6315983553217634 |
-| C (clang 23.1.7, -O3) | 110.54 | 113.45 | 114.69 | 116.29 | 2.84 | 115.71 | 3.76 | [113.95, 117.46] | 1.00x | 58 | 3.001453798028157 | 1.333905774273242 | 0.6315983553217634 |
-| Python + NumPy | 245.57 | 251.05 | 253.07 | 260.45 | 9.40 | 256.06 | 9.29 | [251.72, 260.41] | 2.21x | 58 | 3.001453798028158 | 1.3339057742732432 | 0.6315983553217641 |
+| Blood 0.0.28 (--release) | 375.19 | 436.31 | 458.17 | 466.04 | 29.72 | 452.03 | 45.58 | [430.70, 473.36] | 3.21x | 58 | 3.001453798028157 | 1.333905774273242 | 0.6315983553217634 |
+| C (clang 23.1.7, -O3) | 120.43 | 137.51 | 142.65 | 147.93 | 10.42 | 143.30 | 13.70 | [136.89, 149.71] | 1.00x | 58 | 3.001453798028157 | 1.333905774273242 | 0.6315983553217634 |
+| Python + NumPy | 265.50 | 310.24 | 331.74 | 345.07 | 34.83 | 327.09 | 38.00 | [309.30, 344.87] | 2.33x | 58 | 3.001453798028158 | 1.3339057742732432 | 0.6315983553217641 |
 
-Medians: Blood `137.11 ms` (IQR `4.88`, 95% t-CI `[135.74, 139.03]`), C `114.69 ms` (IQR `2.84`, 95% t-CI `[113.95, 117.46]`), NumPy `253.07 ms` (IQR `9.40`, 95% t-CI `[251.72, 260.41]`). Blood/C = `1.20x`, NumPy/C = `2.21x`. Paired bootstrap median ratios vs fastest (`C (clang 23.1.7, -O3)`): Blood `1.18x [1.17, 1.20]`, NumPy `2.19x [2.18, 2.26]` (stored in JSON). All parity fields pass the `1e-12` absolute/relative gate on every one of the 20 runs. Design: randomized/interleaved order (seed `20261230`), max drift `0.6%` (no warning).
+Medians: Blood `458.17 ms` (IQR `29.72`, 95% t-CI `[430.70, 473.36]`), C `142.65 ms` (IQR `10.42`, 95% t-CI `[136.89, 149.71]`), NumPy `331.74 ms` (IQR `34.83`, 95% t-CI `[309.30, 344.87]`). Blood/C = `3.21x`, NumPy/C = `2.33x`. Paired bootstrap median ratios vs fastest (`C (clang 23.1.7, -O3)`): Blood `3.12x [3.07, 3.21]`, NumPy `2.29x [2.26, 2.36]` (stored in JSON). All parity fields pass the `1e-12` absolute/relative gate on every one of the 20 runs. Design: randomized/interleaved order (seed `20261230`), max drift `11.4%` (no warning).
 
 ## 7. Figures
 
@@ -184,7 +184,7 @@ Figure 4: cumulative explained variance for `components = 1..4` across the four 
 
 ![Component sweep for all implementations](figures/blood/pca_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.880x–1.148x`, C `0.878x–1.743x`, NumPy `0.927x–1.220x`, Python `0.961x–1.103x`. Order seed `20261230`, max first/second-half drift `16.0%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_pca.json`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.874x–1.875x`, C `0.892x–1.881x`, NumPy `0.858x–1.377x`, Python `0.886x–1.148x`. Order seed `20261230`, max first/second-half drift `14.4%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_pca.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_pca.png)
 
@@ -192,8 +192,8 @@ Figures 1–3 are drawn by `scripts/plot_pca.py` with matplotlib 3.11.2; Figures
 
 ## 8. Discussion
 
-- **Rust is fastest overall (`1.43 ms`); among the core exact-parity rows C leads at `2.22 ms` and Blood follows at `2.43 ms` (`1.10x` C).** Paired ratios vs Rust (stored in JSON) are C `1.55x [1.48, 1.73]` and Blood `1.72x [1.56, 1.80]`. The gap is no longer a large validation-only penalty: Blood runs a full finiteness scan plus the shared constant-column scan before the Kahan mean/covariance passes (four passes versus three in C/Rust) and checked overflow paths in the iteration, yet its core ratio to C is `1.10x`; at 5M points the Blood/C ratio is `1.20x` (`137.11` vs `114.69 ms`) and NumPy takes `253.07 ms` (`2.21x` C). In the same core invocation safe Rust took `1.43 ms` vs C `2.22 ms` and Blood `2.43 ms`.
-- **NumPy is `2.57x` slower than C (`5.69 ms`) and pure Python `189.27x` slower (`419.92 ms`).** The NumPy baseline vectorizes the covariance product but still runs the per-component power loop in Python/NumPy dispatch; the pure Python baseline performs the `100,000 × 10` upper-triangle Kahan updates in the interpreter, which dominates its fit.
+- **Rust is fastest overall (`1.50 ms`); among the core exact-parity rows C leads at `2.37 ms` and Blood follows at `7.37 ms` (`3.11x` C).** Paired ratios vs Rust (stored in JSON) are C `1.59x [1.51, 1.72]` and Blood `5.11x [4.77, 5.38]`. Blood runs a full finiteness scan plus the shared constant-column scan before the Kahan mean/covariance passes (four passes versus three in C/Rust) and checked overflow paths in the iteration; its core ratio to C rose to `3.11x` from `1.10x` in the 0.0.26 session, and at 5M points the Blood/C ratio is `3.21x` (`458.17` vs `142.65 ms`) while NumPy takes `331.74 ms` (`2.33x` C). In the same core invocation safe Rust took `1.50 ms` vs C `2.37 ms` and Blood `7.37 ms`. The 0.0.28 slowdown is consistent with the compiler-version effect noted in the [system analysis](system-analysis.md) and [upgrade note](../notes/2026-12-30-blood-0.0.28-upgrade.md).
+- **NumPy is `2.44x` slower than C (`5.78 ms`) and pure Python `199.85x` slower (`473.18 ms`).** The NumPy baseline vectorizes the covariance product but still runs the per-component power loop in Python/NumPy dispatch; the pure Python baseline performs the `100,000 × 10` upper-triangle Kahan updates in the interpreter, which dominates its fit.
 - **The power iteration is deterministic and accurate.** All four languages take the same 58 total steps (with `max_iter = 500` and `tol = 1e-12`), recover the same top eigenspace to within `1e-12`, and agree on component ordering, signs, and cumulative variance. Hotelling deflation plus re-orthogonalization keeps the second eigenvector orthogonal to the first.
 - **The synthetic benchmark has an analytic reference.** The Hadamard mixing of four independent uniform streams yields the exact covariance `(1/3) Q diag(9, 4, 1, 0.25) Q^T` with orthogonal `Q = H/2`; the observed eigenvalues `3.0057` and `1.3359` bracket the expected `3` and `1.3333`, and the observed total variance `4.759` is close to `4.75`. The cumulative ratios match the expected `63.2%, 91.2%, 98.2%, 100%`.
 - **PCA is sensitive to the covariance convention and to scaling.** This implementation uses population covariance `1/n` (matching Bishop 2006 eq. 12.3), centers features, and does not standardize them; scaling units changes the principal directions. Eigenvectors are defined up to sign except for the deterministic canonical rule used here, and repeated eigenvalues make the individual directions non-unique.
