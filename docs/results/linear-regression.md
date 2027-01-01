@@ -71,7 +71,7 @@ Thirteen tests are registered for this algorithm in [`docs/TESTS.md`](../TESTS.m
 - **Comprehensive (4 tests):** convergence of gradient descent to the closed form on clean and noisy data with tolerance `1e-6`; constant `x` is `Degenerate` for the closed form while gradient descent still predicts the mean of `y`; centered closed form accuracy at a `1e9` offset and `mse_checked` validation of non-finite/overflowing inputs.
 - **Integration (1 test):** full pipeline on 200 deterministic noisy points: 140/60 train/test split, fit with both methods on the training slice, agreement within `1e-6`, and evaluation on the test slice. Train `mse = 0.008978236324531342`, test `mse = 0.009142985041602781`; the generalization gap is about `0.000165`, below `0.001`.
 
-All 144 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
+All 159 project tests pass natively and on `--engine vm`; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -165,7 +165,7 @@ blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py linear_regression --runs 20 --warmups 2
 python scripts\plot_linear_regression.py
-# after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
+# after compare.py has been run for all ten benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

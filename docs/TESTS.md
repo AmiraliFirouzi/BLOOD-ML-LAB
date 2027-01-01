@@ -8,10 +8,10 @@ This is the official registry of project tests. Every new test must be registere
 
 | Level | Count | Command | Status |
 | --- | ---: | --- | --- |
-| Unit (`unit`) | 95 | `blood test ml tests/integration --tag unit` | all pass |
-| Comprehensive (`comprehensive`) | 40 | `blood test ml tests/integration --tag comprehensive` | all pass |
-| Integration (`integration`) | 9 | `blood test ml tests/integration --tag integration` | all pass |
-| Total | 144 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 144 of 144 in both modes; `blood lint` reports 0 findings |
+| Unit (`unit`) | 104 | `blood test ml tests/integration --tag unit` | all pass |
+| Comprehensive (`comprehensive`) | 45 | `blood test ml tests/integration --tag comprehensive` | all pass |
+| Integration (`integration`) | 10 | `blood test ml tests/integration --tag integration` | all pass |
+| Total | 159 | `blood test ml tests/integration` and `blood test ml tests/integration --engine vm` | 159 of 159 in both modes; `blood lint` reports 0 findings |
 
 ## Linear regression (`LR`)
 
@@ -266,6 +266,33 @@ Integration test file: `tests/integration/mlp_pipeline_tests.blood`
 | ID | Test name | Level | What it guarantees |
 | --- | --- | --- | --- |
 | MLP-I1 | `MLP pipeline: train on four clusters and evaluate on the held-out slice` | integration | On 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` returns pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, and 50 predicted positives. |
+
+## k-Medoids clustering (`KMD`)
+
+Unit and comprehensive test file: `ml/k_medoids_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| KMD-U1 | `k-medoids with given medoids matches hand-computed Euclidean and Manhattan clustering` | unit | On six 2D points around `(0,0)` and `(10,10)`, `fit_kmedoids_from` with Manhattan, Euclidean (Alternate/PAM), and SquaredEuclidean recovers medoids `[0, 3]`, labels `[0,0,0,1,1,1]`, counts `[3,3]`, and inertias `6.0` (L1/L2) and `10.0` (L2^2) within `1e-12`. |
+| KMD-U2 | `k=1 k-medoids recovers geometric median and resists an extreme outlier` | unit | On `[0, 1, 2, 100]`, `fit_kmedoids(..., k=1, PAM, Build)` selects index `1` (`x = 1.0`) with inertia `101.0` and history `[101.0]`, resisting the `100.0` outlier. |
+| KMD-U3 | `predict, transform and score k-medoids match hand computation and tie rules` | unit | For medoids `(0,0)` and `(4,0)`, queries `(0,0)`, `(2,0)` (tie to lower slot `0`), and `(3,4)` give predictions `[0, 0, 1]`, distances `[0, 4, 2, 2, 5, sqrt(17)]`, and `score = -(2 + sqrt(17))` within `1e-12`. |
+| KMD-U4 | `all four k-medoids initializers produce valid deterministic medoid indices` | unit | `Heuristic`, `Build`, `KMedoidsPlusPlus`, and `Random` with `max_iter = 0` return distinct in-range medoid indices matching `medoids`, and seeded initializers repeat identically for the same seed. |
+| KMD-U5 | `max_iter zero performs k-medoids initialization only` | unit | `fit_kmedoids_from(..., max_iter = 0)` returns `iterations = 0`, empty `history`, valid labels `[0, 0, 1, 1]`, and inertia `2.0`. |
+| KMD-U6 | `precomputed distance matrix matches feature-space fit and validates symmetry` | unit | `fit_kmedoids_precomputed` matches Euclidean `fit_kmedoids` in medoids, labels, counts, iterations, inertia, and history within `1e-12` while storing `dims = 0` and empty `medoids`, and refuses empty, wrong-size, bad-k, non-zero diagonal, negative, asymmetric, and `NaN` matrices. |
+| KMD-U7 | `fit_kmedoids refuses invalid inputs with explicit error variants` | unit | `fit_kmedoids` returns `Empty`, `BadDims` (`dims = 0` or partial row), `BadK` (`k = 0` or `k > n`), `NotFinite` (`NaN`/`inf`), and `Overflow` (`±1e308` distances). |
+| KMD-U8 | `fit_kmedoids_from refuses invalid medoid index lists` | unit | `fit_kmedoids_from` returns `BadMedoids` for empty, out-of-range, or duplicate medoid indices and `BadK` when `initial_medoids.len() > n`. |
+| KMD-U9 | `predict, transform and score refuse malformed models and invalid queries` | unit | Precomputed (`dims = 0`) and truncated models return `BadMedoids`, `NaN` medoids return `NotFinite`, and empty/wrong-dim/non-finite/overflowing queries return `Empty`/`BadDims`/`NotFinite`/`Overflow`. |
+| KMD-C1 | `PAM with BUILD recovers three separated 2D blobs deterministically` | comprehensive | On 90 deterministic 2D points around `(0,0)`, `(10,0)`, `(0,10)`, `fit_kmedoids(..., Euclidean, Pam, Build)` returns counts `[30, 30, 30]`, 2 iterations, one medoid per cluster, and bit-identical repeats. |
+| KMD-C2 | `PAM achieves lower inertia than Alternate from poor initial medoids` | comprehensive | On `[0.0, 0.1, 10.0, 10.1, 20.0, 20.1]` starting from `[0, 1, 2]`, `Alternate` stalls at inertia `20.0` while `Pam` escapes to inertia `0.3` with counts `[2, 2, 2]`. |
+| KMD-C3 | `all-equal points converge with zero inertia and distinct medoids` | comprehensive | Ten copies of `(2,3)` with `k = 3` converge under both `Pam` and `Alternate` to inertia `0.0`, distinct medoid indices, and counts summing to `10`. |
+| KMD-C4 | `k equal to sample count assigns one point per medoid with zero inertia` | comprehensive | Six distinct 2D points with `k = 6` yield counts `[1,1,1,1,1,1]`, inertia `0.0`, and six distinct medoid indices under both `Pam` and `Alternate`. |
+| KMD-C5 | `k-medoids inertia history is non-increasing and matches final inertia` | comprehensive | On 90 overlapping 2D points (`k = 4`, `Pam`, `KMedoidsPlusPlus`, seed 11), `history.len() == iterations`, consecutive entries never increase (`<= 1e-12`), `history[last] == inertia`, and positive counts sum to `90`. |
+
+Integration test file: `tests/integration/k_medoids_pipeline_tests.blood`
+
+| ID | Test name | Level | What it guarantees |
+| --- | --- | --- | --- |
+| KMD-I1 | `k-medoids pipeline: fit, predict, transform and score holdout against single medoid` | integration | On 240 deterministic 2D points around `(0,0)`, `(3,0)`, `(0,3)` split 160 train / 80 holdout, `fit_kmedoids(train, 2, 3, Euclidean, Pam, Build, 50, 0)` evaluates `predict_kmedoids`, `transform_kmedoids`, and `score_kmedoids` consistently (`score == -sum_min_dist` within `1e-12`), beats the `k=1` baseline (`< 0.6 * baseline`), and achieves at least 75/80 holdout cluster purity. |
 
 ## How to register a new test
 

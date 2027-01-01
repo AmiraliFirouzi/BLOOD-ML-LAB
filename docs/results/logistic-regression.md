@@ -79,7 +79,7 @@ for s in data {
 
 ## 4. Verification
 
-This module has 15 tests (10 unit, 4 comprehensive, and 1 integration); the project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This module has 15 tests (10 unit, 4 comprehensive, and 1 integration); the project now has **159 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (10):** sigmoid at known values and symmetry `σ(z) + σ(−z) = 1`; stability at `z = ±1000` and refusal of `NaN`/`∞`; hand-computed gradients at the zero model `(−0.25, 0.5, 0)` and at a non-zero model; hand-computed probabilities, log loss (`0.5531960503709317`) and accuracy; the 0.5 tie rule; refusal of empty data, bad options (`epochs = 0`, zero/negative/NaN learning rate) and non-finite inputs or overflowing updates for every function; and log loss at `z = ±100` preserving the positive tail (`< 1e-40`) with logit-sign predictions at `z = −1e-17, 0, +1e-17` while probability rounds to `0.5`.
 - **Comprehensive (4):**
@@ -89,7 +89,7 @@ This module has 15 tests (10 unit, 4 comprehensive, and 1 integration); the proj
   - *Constant labels:* with all labels true the model reaches accuracy `1.0` and loss `0.003500933441266875`, and every predicted probability exceeds 0.99 (the bias alone learns the base rate).
 - **Integration (1):** on 300 deterministic overlapping points split 200 train / 100 holdout: after 100 epochs (lr 0.5) the fitted weights are `w1 = 2.564074731145848`, `w2 = 2.7183001793905857`, `b = 0.06718638617350453`; train loss `0.0858045475666086` with accuracy `0.975`; holdout loss `0.1202953970557777` with accuracy `0.96`; the generalization gap is `0.0345`.
 
-All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 159 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -167,7 +167,7 @@ Figures 1–3 and 6 are drawn by `scripts/plot_logistic_regression.py` with matp
 - **Blood and C are level at the top, with overlapping dispersion.** C has the lowest marginal median (`25.07 ms`, 95% t-CI `[24.40, 26.04]`, samples `0.911x–1.173x` its median); Blood follows at `25.15 ms` (1.00x C; paired Blood/C ratio `1.03x [0.99, 1.07]`, stored in JSON, which includes 1). Maximum first/second-half drift is `4.3%` in the Blood row, below the 20% warning threshold. The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains.
 - **NumPy is `4.40x` slower than the fastest median and `4.39x` slower than Blood** (`110.29 ms` vs Blood `25.15 ms` and C `25.07 ms`). Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate.
 - **Pure Python is `45.11x` slower than the fastest median** (`1131.01 ms`), and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The history check shows at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5); NumPy's vectorized summation differs from the bit-identical Blood/C/pure-Python sum at 39 epochs by one or two last-place units.
-- **The first three benchmarks tell one story.** Report 1 (many small per-epoch loops) has NumPy `12.63x` slower than the fastest core median (C); Report 2 (large one-shot reductions) has NumPy first (`65.20 ms`) ahead of C (`72.07 ms`) and Blood (`92.16 ms`); Report 3 puts NumPy `4.40x` behind the fastest median and ahead of pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all nine benchmarks.
+- **The first three benchmarks tell one story.** Report 1 (many small per-epoch loops) has NumPy `12.63x` slower than the fastest core median (C); Report 2 (large one-shot reductions) has NumPy first (`65.20 ms`) ahead of C (`72.07 ms`) and Blood (`92.16 ms`); Report 3 puts NumPy `4.40x` behind the fastest median and ahead of pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all ten benchmarks.
 
 ## 9. Limitations
 
@@ -190,7 +190,7 @@ blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py logistic_regression --runs 20 --warmups 2
 python scripts\plot_logistic_regression.py
-# after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
+# after compare.py has been run for all ten benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

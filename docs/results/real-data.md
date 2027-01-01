@@ -2,7 +2,7 @@
 
 **Date:** 2027-01-01 **Scope:** real-data training and evaluation of the Blood library
 (two-component PCA plus logistic regression, Gaussian naive Bayes, k-NN, CART, and MLP)
-**Status:** complete; all 144 registered tests pass natively and on the VM engine.
+**Status:** complete; all 159 registered tests pass natively and on the VM engine.
 
 ## 1. Data and provenance
 

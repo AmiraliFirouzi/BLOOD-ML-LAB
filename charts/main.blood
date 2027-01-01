@@ -12,10 +12,11 @@
 ///   mlp_history_parity.png              max relative spread x 1e16 per epoch
 ///   k_nearest_neighbors_k_sweep.png     holdout accuracy for odd k = 1..29, four implementations
 ///   k_means_history.png                 inertia per Lloyd iteration for all four implementations
+///   k_medoids_history.png               inertia per PAM iteration for all four implementations
 ///   decision_tree_sweep.png             holdout accuracy for max_depth = 1..10, four implementations
 ///   naive_bayes_sweep.png               holdout log loss for ten variance floors, four implementations
 ///   pca_sweep.png                       cumulative explained variance for components 1..4, four implementations
-///   runtime_<benchmark>.png             box plots of timed samples / median (nine benchmarks)
+///   runtime_<benchmark>.png             box plots of timed samples / median (ten benchmarks)
 ///   benchmark_summary.png               grouped bars of median slowdown per benchmark (log y)
 ///
 /// Language order everywhere: Blood, C, NumPy, Python. Figures use a custom dark Blood
@@ -306,7 +307,7 @@ fn render_summary() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         series,
         x: hemocharts.Axis {
             kind: .Category,
-            categories: ["Linear", "Stats", "Logistic", "k-NN", "k-means", "Tree", "Bayes", "PCA", "MLP"],
+            categories: ["Linear", "Stats", "Logistic", "k-NN", "k-means", "Medoids", "Tree", "Bayes", "PCA", "MLP"],
             label: "benchmark",
         },
         y: hemocharts.Axis { kind: .Log, label: "median time / fastest median (log)" },
@@ -325,11 +326,12 @@ pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     render_history("mlp", "average training cross-entropy", "epoch", 0.0, 2)?
     render_parity("mlp", "max relative difference x 10^16")?
     render_history("k_means", "inertia (sum of squared distances)", "iteration", 1.0, 2)?
+    render_history("k_medoids", "inertia (sum of Euclidean distances)", "iteration", 1.0, 2)?
     render_k_sweep()?
     render_decision_tree_sweep()?
     render_naive_bayes_sweep()?
     render_pca_sweep()?
-    for name in ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "decision_tree", "naive_bayes", "pca", "mlp"] {
+    for name in ["linear_regression", "descriptive_stats", "logistic_regression", "k_nearest_neighbors", "k_means", "k_medoids", "decision_tree", "naive_bayes", "pca", "mlp"] {
         render_runtime(name)?
     }
     render_summary()?

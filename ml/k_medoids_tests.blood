@@ -1,0 +1,458 @@
+/// Tests for `ml/k_medoids.blood`: hand-computed Euclidean/Manhattan/SqEuclidean
+/// clusterings, outlier resistance, all four initializers, precomputed matrices,
+/// PAM vs Alternate optimization, error variants, and deterministic properties.
+namespace ml
+
+fn kmd_approx(a: f64, b: f64, tol: f64) -> bool {
+    std.f64.abs(a - b) <= tol
+}
+
+fn kmd_all_approx(xs: [f64], ys: [f64], tol: f64) -> bool {
+    if xs.len() != ys.len() { return false }
+    for i in 0..xs.len() {
+        if !kmd_approx(xs[i], ys[i], tol) { return false }
+    }
+    true
+}
+
+fn kmd_distinct(idxs: [u64]) -> bool {
+    for i in 0..idxs.len() {
+        for j in (i + 1)..idxs.len() {
+            if idxs[i] == idxs[j] { return false }
+        }
+    }
+    true
+}
+
+/// True when `fit_kmedoids(...)` fails with `want`.
+fn kmd_fit_fails(
+    data: [f64],
+    dims: u64,
+    k: u64,
+    metric: KMedoidsMetric,
+    method: KMedoidsMethod,
+    init: KMedoidsInit,
+    max_iter: u64,
+    seed: u64,
+    want: KMedoidsError
+) -> bool {
+    try {
+        let _ = fit_kmedoids(data, dims, k, metric, method, init, max_iter, seed)?
+        false
+    } catch {
+        KMedoidsError.Empty => want == KMedoidsError.Empty,
+        KMedoidsError.BadDims => want == KMedoidsError.BadDims,
+        KMedoidsError.BadK => want == KMedoidsError.BadK,
+        KMedoidsError.BadMedoids => want == KMedoidsError.BadMedoids,
+        KMedoidsError.BadDistanceMatrix => want == KMedoidsError.BadDistanceMatrix,
+        KMedoidsError.NotFinite => want == KMedoidsError.NotFinite,
+        KMedoidsError.Overflow => want == KMedoidsError.Overflow,
+    }
+}
+
+/// True when `fit_kmedoids_from(...)` fails with `want`.
+fn kmd_from_fails(
+    data: [f64],
+    dims: u64,
+    initial: [u64],
+    metric: KMedoidsMetric,
+    method: KMedoidsMethod,
+    max_iter: u64,
+    want: KMedoidsError
+) -> bool {
+    try {
+        let _ = fit_kmedoids_from(data, dims, initial, metric, method, max_iter)?
+        false
+    } catch {
+        KMedoidsError.Empty => want == KMedoidsError.Empty,
+        KMedoidsError.BadDims => want == KMedoidsError.BadDims,
+        KMedoidsError.BadK => want == KMedoidsError.BadK,
+        KMedoidsError.BadMedoids => want == KMedoidsError.BadMedoids,
+        KMedoidsError.BadDistanceMatrix => want == KMedoidsError.BadDistanceMatrix,
+        KMedoidsError.NotFinite => want == KMedoidsError.NotFinite,
+        KMedoidsError.Overflow => want == KMedoidsError.Overflow,
+    }
+}
+
+/// True when `fit_kmedoids_precomputed(...)` fails with `want`.
+fn kmd_precomputed_fails(
+    dist: [f64],
+    n: u64,
+    k: u64,
+    method: KMedoidsMethod,
+    init: KMedoidsInit,
+    max_iter: u64,
+    seed: u64,
+    want: KMedoidsError
+) -> bool {
+    try {
+        let _ = fit_kmedoids_precomputed(dist, n, k, method, init, max_iter, seed)?
+        false
+    } catch {
+        KMedoidsError.Empty => want == KMedoidsError.Empty,
+        KMedoidsError.BadDims => want == KMedoidsError.BadDims,
+        KMedoidsError.BadK => want == KMedoidsError.BadK,
+        KMedoidsError.BadMedoids => want == KMedoidsError.BadMedoids,
+        KMedoidsError.BadDistanceMatrix => want == KMedoidsError.BadDistanceMatrix,
+        KMedoidsError.NotFinite => want == KMedoidsError.NotFinite,
+        KMedoidsError.Overflow => want == KMedoidsError.Overflow,
+    }
+}
+
+/// True when `predict_kmedoids(m, data)` fails with `want`.
+fn kmd_predict_fails(m: KMedoids, data: [f64], want: KMedoidsError) -> bool {
+    try {
+        let _ = predict_kmedoids(m, data)?
+        false
+    } catch {
+        KMedoidsError.Empty => want == KMedoidsError.Empty,
+        KMedoidsError.BadDims => want == KMedoidsError.BadDims,
+        KMedoidsError.BadK => want == KMedoidsError.BadK,
+        KMedoidsError.BadMedoids => want == KMedoidsError.BadMedoids,
+        KMedoidsError.BadDistanceMatrix => want == KMedoidsError.BadDistanceMatrix,
+        KMedoidsError.NotFinite => want == KMedoidsError.NotFinite,
+        KMedoidsError.Overflow => want == KMedoidsError.Overflow,
+    }
+}
+
+/// True when `transform_kmedoids(m, data)` fails with `want`.
+fn kmd_transform_fails(m: KMedoids, data: [f64], want: KMedoidsError) -> bool {
+    try {
+        let _ = transform_kmedoids(m, data)?
+        false
+    } catch {
+        KMedoidsError.Empty => want == KMedoidsError.Empty,
+        KMedoidsError.BadDims => want == KMedoidsError.BadDims,
+        KMedoidsError.BadK => want == KMedoidsError.BadK,
+        KMedoidsError.BadMedoids => want == KMedoidsError.BadMedoids,
+        KMedoidsError.BadDistanceMatrix => want == KMedoidsError.BadDistanceMatrix,
+        KMedoidsError.NotFinite => want == KMedoidsError.NotFinite,
+        KMedoidsError.Overflow => want == KMedoidsError.Overflow,
+    }
+}
+
+/// True when `score_kmedoids(m, data)` fails with `want`.
+fn kmd_score_fails(m: KMedoids, data: [f64], want: KMedoidsError) -> bool {
+    try {
+        let _ = score_kmedoids(m, data)?
+        false
+    } catch {
+        KMedoidsError.Empty => want == KMedoidsError.Empty,
+        KMedoidsError.BadDims => want == KMedoidsError.BadDims,
+        KMedoidsError.BadK => want == KMedoidsError.BadK,
+        KMedoidsError.BadMedoids => want == KMedoidsError.BadMedoids,
+        KMedoidsError.BadDistanceMatrix => want == KMedoidsError.BadDistanceMatrix,
+        KMedoidsError.NotFinite => want == KMedoidsError.NotFinite,
+        KMedoidsError.Overflow => want == KMedoidsError.Overflow,
+    }
+}
+
+/// 90 deterministic 2D points around (0,0), (10,0), (0,10), 30 per cluster, within +/-1.
+fn kmd_blob_data(n: u64) -> Vec<f64> {
+    let data = Vec.new<f64>()
+    for i in 0..n {
+        let c = i % 3
+        let cx: f64 = if c == 0 { 0.0 } else if c == 1 { 10.0 } else { 0.0 }
+        let cy: f64 = if c == 2 { 10.0 } else { 0.0 }
+        let u = ((i * 2654435761 + 1013904223) % 4294967296).to_f64() / 4294967296.0
+        let v = (((i + 1) * 2246822519) % 4294967296).to_f64() / 4294967296.0
+        data.push(cx + (2.0 * u - 1.0))
+        data.push(cy + (2.0 * v - 1.0))
+    }
+    data
+}
+
+/// 90 deterministic 2D points around (0,0), (2,0), (0,2) with spread 1.5 (overlapping).
+fn kmd_overlap_data(n: u64) -> Vec<f64> {
+    let data = Vec.new<f64>()
+    for i in 0..n {
+        let c = i % 3
+        let cx: f64 = if c == 1 { 2.0 } else { 0.0 }
+        let cy: f64 = if c == 2 { 2.0 } else { 0.0 }
+        let h0 = (i * 2654435761 + 1013904223) % 4294967296
+        let h1 = h0 ^ (h0 / 65536)
+        let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+        let u = (h2 ^ (h2 / 8192)).to_f64() / 4294967296.0
+        let g0 = ((i + 7) * 2246822519 + 1013904223) % 4294967296
+        let g1 = g0 ^ (g0 / 65536)
+        let g2 = (g1 * 1597334677 + 3812015801) % 4294967296
+        let v = (g2 ^ (g2 / 8192)).to_f64() / 4294967296.0
+        data.push(cx + 1.5 * (2.0 * u - 1.0))
+        data.push(cy + 1.5 * (2.0 * v - 1.0))
+    }
+    data
+}
+
+@tag("unit")
+test "k-medoids with given medoids matches hand-computed Euclidean and Manhattan clustering" {
+    let data: Vec<f64> = [
+        0.0, 0.0,
+        1.0, 0.0,
+        0.0, 2.0,
+        10.0, 10.0,
+        11.0, 10.0,
+        10.0, 12.0,
+    ]
+    let m_man = fit_kmedoids_from(data, 2, [0, 3], .Manhattan, .Alternate, 10)?
+    assert m_man.medoid_indices == [0, 3]
+    assert kmd_all_approx(m_man.medoids, [0.0, 0.0, 10.0, 10.0], 1e-12)
+    assert m_man.labels == [0, 0, 0, 1, 1, 1]
+    assert m_man.counts == [3, 3]
+    assert kmd_approx(m_man.inertia, 6.0, 1e-12)
+    assert m_man.iterations == 1
+
+    let m_alt = fit_kmedoids_from(data, 2, [1, 4], .Euclidean, .Alternate, 10)?
+    assert m_alt.medoid_indices == [0, 3]
+    assert m_alt.labels == [0, 0, 0, 1, 1, 1]
+    assert kmd_approx(m_alt.inertia, 6.0, 1e-12)
+
+    let m_pam = fit_kmedoids_from(data, 2, [1, 4], .Euclidean, .Pam, 10)?
+    assert m_pam.medoid_indices == [0, 3]
+    assert m_pam.labels == [0, 0, 0, 1, 1, 1]
+    assert kmd_approx(m_pam.inertia, 6.0, 1e-12)
+
+    let m_sq = fit_kmedoids_from(data, 2, [1, 4], .SquaredEuclidean, .Pam, 10)?
+    assert m_sq.medoid_indices == [0, 3]
+    assert kmd_approx(m_sq.inertia, 10.0, 1e-12)
+}
+
+@tag("unit")
+test "k=1 k-medoids recovers geometric median and resists an extreme outlier" {
+    let data: Vec<f64> = [0.0, 1.0, 2.0, 100.0]
+    let m = fit_kmedoids(data, 1, 1, .Euclidean, .Pam, .Build, 20, 3)?
+    assert m.medoid_indices == [1]
+    assert kmd_all_approx(m.medoids, [1.0], 1e-12)
+    assert m.labels == [0, 0, 0, 0]
+    assert m.counts == [4]
+    assert kmd_approx(m.inertia, 101.0, 1e-12)
+    assert m.iterations == 1
+    assert kmd_all_approx(m.history, [101.0], 1e-12)
+}
+
+@tag("unit")
+test "predict, transform and score k-medoids match hand computation and tie rules" {
+    let data: Vec<f64> = [0.0, 0.0, 4.0, 0.0]
+    let m = fit_kmedoids_from(data, 2, [0, 1], .Euclidean, .Alternate, 5)?
+    let queries: Vec<f64> = [0.0, 0.0, 2.0, 0.0, 3.0, 4.0]
+    let preds = predict_kmedoids(m, queries)?
+    assert preds == [0, 0, 1]
+    let tr = transform_kmedoids(m, queries)?
+    let d_sqrt17 = std.f64.sqrt(17.0)
+    assert kmd_all_approx(tr, [0.0, 4.0, 2.0, 2.0, 5.0, d_sqrt17], 1e-12)
+    let sc = score_kmedoids(m, queries)?
+    assert kmd_approx(sc, -(2.0 + d_sqrt17), 1e-12)
+}
+
+@tag("unit")
+test "all four k-medoids initializers produce valid deterministic medoid indices" {
+    let data: Vec<f64> = [
+        0.0, 0.0, 0.2, 0.1, -0.1, 0.3, 0.3, -0.2, 0.1, 0.0,
+        10.0, 10.0, 10.2, 9.9, 9.8, 10.1, 10.3, 10.2, 10.0, 9.8,
+    ]
+    let m_heu = fit_kmedoids(data, 2, 2, .Euclidean, .Pam, .Heuristic, 0, 0)?
+    let m_bld = fit_kmedoids(data, 2, 2, .Euclidean, .Pam, .Build, 0, 0)?
+    let m_pp1 = fit_kmedoids(data, 2, 2, .Euclidean, .Pam, .KMedoidsPlusPlus, 0, 42)?
+    let m_pp2 = fit_kmedoids(data, 2, 2, .Euclidean, .Pam, .KMedoidsPlusPlus, 0, 42)?
+    let m_rnd1 = fit_kmedoids(data, 2, 2, .Euclidean, .Pam, .Random, 0, 7)?
+    let m_rnd2 = fit_kmedoids(data, 2, 2, .Euclidean, .Pam, .Random, 0, 7)?
+
+    assert m_heu.medoid_indices.len() == 2 && kmd_distinct(m_heu.medoid_indices)
+    assert m_bld.medoid_indices.len() == 2 && kmd_distinct(m_bld.medoid_indices)
+    assert m_pp1.medoid_indices == m_pp2.medoid_indices
+    assert m_pp1.labels == m_pp2.labels
+    assert kmd_approx(m_pp1.inertia, m_pp2.inertia, 0.0)
+    assert m_rnd1.medoid_indices == m_rnd2.medoid_indices
+    assert kmd_distinct(m_pp1.medoid_indices) && kmd_distinct(m_rnd1.medoid_indices)
+    for idx in m_bld.medoid_indices { assert idx < 10 }
+    for c in 0..2 {
+        let idx = m_bld.medoid_indices[c]
+        assert kmd_approx(m_bld.medoids[c * 2], data[idx * 2], 0.0)
+        assert kmd_approx(m_bld.medoids[c * 2 + 1], data[idx * 2 + 1], 0.0)
+    }
+}
+
+@tag("unit")
+test "max_iter zero performs k-medoids initialization only" {
+    let data: Vec<f64> = [0.0, 0.0, 1.0, 0.0, 10.0, 0.0, 11.0, 0.0]
+    let m = fit_kmedoids_from(data, 2, [0, 3], .Manhattan, .Pam, 0)?
+    assert m.iterations == 0
+    assert m.history.len() == 0
+    assert m.medoid_indices == [0, 3]
+    assert m.labels == [0, 0, 1, 1]
+    assert kmd_approx(m.inertia, 2.0, 1e-12)
+}
+
+@tag("unit")
+test "precomputed distance matrix matches feature-space fit and validates symmetry" {
+    let pts: Vec<f64> = [0.0, 0.0, 1.0, 0.0, 0.0, 1.5, 8.0, 8.0, 9.0, 8.0]
+    let n: u64 = 5
+    let dist: Vec<f64> = Vec.filled(n * n, 0.0)
+    for i in 0..n {
+        for j in 0..n {
+            let dx = pts[i * 2] - pts[j * 2]
+            let dy = pts[i * 2 + 1] - pts[j * 2 + 1]
+            dist[i * n + j] = std.f64.sqrt(dx * dx + dy * dy)
+        }
+    }
+    let m_feat = fit_kmedoids(pts, 2, 2, .Euclidean, .Pam, .Build, 20, 0)?
+    let m_pre = fit_kmedoids_precomputed(dist, n, 2, .Pam, .Build, 20, 0)?
+    assert m_pre.dims == 0
+    assert m_pre.medoids.len() == 0
+    assert m_pre.medoid_indices == m_feat.medoid_indices
+    assert m_pre.labels == m_feat.labels
+    assert m_pre.counts == m_feat.counts
+    assert m_pre.iterations == m_feat.iterations
+    assert kmd_approx(m_pre.inertia, m_feat.inertia, 1e-12)
+    assert kmd_all_approx(m_pre.history, m_feat.history, 1e-12)
+
+    let empty_d: Vec<f64> = []
+    assert kmd_precomputed_fails(empty_d, 0, 1, .Pam, .Build, 10, 0, .Empty)
+    assert kmd_precomputed_fails([0.0, 1.0, 1.0], 2, 1, .Pam, .Build, 10, 0, .BadDims)
+    assert kmd_precomputed_fails([0.0, 1.0, 1.0, 0.0], 2, 0, .Pam, .Build, 10, 0, .BadK)
+    assert kmd_precomputed_fails([0.0, 1.0, 1.0, 0.0], 2, 3, .Pam, .Build, 10, 0, .BadK)
+    assert kmd_precomputed_fails([1.0, 1.0, 1.0, 0.0], 2, 1, .Pam, .Build, 10, 0, .BadDistanceMatrix)
+    assert kmd_precomputed_fails([0.0, -1.0, -1.0, 0.0], 2, 1, .Pam, .Build, 10, 0, .BadDistanceMatrix)
+    assert kmd_precomputed_fails([0.0, 1.0, 2.0, 0.0], 2, 1, .Pam, .Build, 10, 0, .BadDistanceMatrix)
+    assert kmd_precomputed_fails([0.0, std.f64.NAN, std.f64.NAN, 0.0], 2, 1, .Pam, .Build, 10, 0, .NotFinite)
+}
+
+@tag("unit")
+test "fit_kmedoids refuses invalid inputs with explicit error variants" {
+    let empty: Vec<f64> = []
+    assert kmd_fit_fails(empty, 2, 1, .Euclidean, .Pam, .Build, 10, 0, .Empty)
+    assert kmd_fit_fails([1.0, 2.0], 0, 1, .Euclidean, .Pam, .Build, 10, 0, .BadDims)
+    assert kmd_fit_fails([1.0, 2.0, 3.0], 2, 1, .Euclidean, .Pam, .Build, 10, 0, .BadDims)
+    assert kmd_fit_fails([1.0, 2.0, 3.0, 4.0], 2, 0, .Euclidean, .Pam, .Build, 10, 0, .BadK)
+    assert kmd_fit_fails([1.0, 2.0, 3.0, 4.0], 2, 3, .Euclidean, .Pam, .Build, 10, 0, .BadK)
+    assert kmd_fit_fails([1.0, std.f64.NAN, 3.0, 4.0], 2, 1, .Euclidean, .Pam, .Build, 10, 0, .NotFinite)
+    assert kmd_fit_fails([1.0, std.f64.INFINITY, 3.0, 4.0], 2, 1, .Euclidean, .Pam, .Build, 10, 0, .NotFinite)
+    assert kmd_fit_fails([1e308, -1e308], 1, 1, .Manhattan, .Pam, .Build, 10, 0, .Overflow)
+    assert kmd_fit_fails([1e308, -1e308], 1, 1, .Euclidean, .Pam, .Build, 10, 0, .Overflow)
+}
+
+@tag("unit")
+test "fit_kmedoids_from refuses invalid medoid index lists" {
+    let data: Vec<f64> = [0.0, 0.0, 1.0, 0.0, 2.0, 0.0]
+    let empty_idx: Vec<u64> = []
+    assert kmd_from_fails(data, 2, empty_idx, .Euclidean, .Pam, 10, .BadMedoids)
+    assert kmd_from_fails(data, 2, [0, 3], .Euclidean, .Pam, 10, .BadMedoids)
+    assert kmd_from_fails(data, 2, [1, 1], .Euclidean, .Pam, 10, .BadMedoids)
+    assert kmd_from_fails(data, 2, [0, 1, 2, 3], .Euclidean, .Pam, 10, .BadK)
+}
+
+@tag("unit")
+test "predict, transform and score refuse malformed models and invalid queries" {
+    let m_pre = fit_kmedoids_precomputed([0.0, 1.0, 1.0, 0.0], 2, 1, .Pam, .Build, 5, 0)?
+    assert kmd_predict_fails(m_pre, [0.0, 0.0], .BadMedoids)
+    assert kmd_transform_fails(m_pre, [0.0, 0.0], .BadMedoids)
+    assert kmd_score_fails(m_pre, [0.0, 0.0], .BadMedoids)
+
+    let bad_len = KMedoids {
+        k: 2, dims: 2, metric: .Euclidean, method: .Pam,
+        medoid_indices: [0, 1], medoids: [0.0, 0.0, 1.0],
+        labels: [0, 1], counts: [1, 1], inertia: 0.0, iterations: 0, history: [],
+    }
+    assert kmd_predict_fails(bad_len, [0.0, 0.0], .BadMedoids)
+
+    let bad_nan = KMedoids {
+        k: 1, dims: 2, metric: .Euclidean, method: .Pam,
+        medoid_indices: [0], medoids: [0.0, std.f64.NAN],
+        labels: [0], counts: [1], inertia: 0.0, iterations: 0, history: [],
+    }
+    assert kmd_predict_fails(bad_nan, [0.0, 0.0], .NotFinite)
+
+    let good = fit_kmedoids_from([0.0, 0.0, 2.0, 0.0], 2, [0, 1], .Manhattan, .Alternate, 5)?
+    let empty_q: Vec<f64> = []
+    assert kmd_predict_fails(good, empty_q, .Empty)
+    assert kmd_transform_fails(good, empty_q, .Empty)
+    assert kmd_score_fails(good, empty_q, .Empty)
+    assert kmd_predict_fails(good, [1.0], .BadDims)
+    assert kmd_transform_fails(good, [1.0, std.f64.NAN], .NotFinite)
+    assert kmd_score_fails(good, [1e308, 1e308], .Overflow)
+}
+
+@tag("comprehensive")
+test "PAM with BUILD recovers three separated 2D blobs deterministically" {
+    let data = kmd_blob_data(90)
+    let m1 = fit_kmedoids(data, 2, 3, .Euclidean, .Pam, .Build, 50, 0)?
+    let m2 = fit_kmedoids(data, 2, 3, .Euclidean, .Pam, .Build, 50, 0)?
+    assert m1.counts == [30, 30, 30]
+    assert m1.medoid_indices == m2.medoid_indices
+    assert m1.labels == m2.labels
+    assert kmd_approx(m1.inertia, m2.inertia, 0.0)
+    assert kmd_all_approx(m1.medoids, m2.medoids, 0.0)
+    assert m1.iterations == 2
+    // Each medoid sits inside one of the three unit squares around (0,0), (10,0), (0,10).
+    let seen_origin = false
+    let seen_x10 = false
+    let seen_y10 = false
+    for c in 0..3 {
+        let mx = m1.medoids[c * 2]
+        let my = m1.medoids[c * 2 + 1]
+        if std.f64.abs(mx) <= 1.0 && std.f64.abs(my) <= 1.0 { seen_origin = true }
+        if std.f64.abs(mx - 10.0) <= 1.0 && std.f64.abs(my) <= 1.0 { seen_x10 = true }
+        if std.f64.abs(mx) <= 1.0 && std.f64.abs(my - 10.0) <= 1.0 { seen_y10 = true }
+    }
+    assert seen_origin && seen_x10 && seen_y10
+}
+
+@tag("comprehensive")
+test "PAM achieves lower inertia than Alternate from poor initial medoids" {
+    let data: Vec<f64> = [0.0, 0.1, 10.0, 10.1, 20.0, 20.1]
+    let m_alt = fit_kmedoids_from(data, 1, [0, 1, 2], .Manhattan, .Alternate, 20)?
+    let m_pam = fit_kmedoids_from(data, 1, [0, 1, 2], .Manhattan, .Pam, 20)?
+    assert kmd_approx(m_alt.inertia, 20.0, 1e-12)
+    assert kmd_approx(m_pam.inertia, 0.3, 1e-12)
+    assert m_pam.inertia < m_alt.inertia
+    assert m_pam.counts == [2, 2, 2]
+}
+
+@tag("comprehensive")
+test "all-equal points converge with zero inertia and distinct medoids" {
+    let data = Vec.new<f64>()
+    for _ in 0..10 {
+        data.push(2.0)
+        data.push(3.0)
+    }
+    let m_pam = fit_kmedoids(data, 2, 3, .Euclidean, .Pam, .KMedoidsPlusPlus, 10, 7)?
+    let m_alt = fit_kmedoids(data, 2, 3, .Euclidean, .Alternate, .Random, 10, 7)?
+    assert kmd_approx(m_pam.inertia, 0.0, 1e-12)
+    assert kmd_approx(m_alt.inertia, 0.0, 1e-12)
+    assert kmd_distinct(m_pam.medoid_indices)
+    assert kmd_distinct(m_alt.medoid_indices)
+    let sum_counts: u64 = 0
+    for c in m_pam.counts { sum_counts += c }
+    assert sum_counts == 10
+}
+
+@tag("comprehensive")
+test "k equal to sample count assigns one point per medoid with zero inertia" {
+    let data: Vec<f64> = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 5.0, 5.0, 6.0, 5.0, 5.0, 6.0]
+    let m_pam = fit_kmedoids(data, 2, 6, .Euclidean, .Pam, .Random, 20, 5)?
+    let m_alt = fit_kmedoids(data, 2, 6, .Euclidean, .Alternate, .Heuristic, 20, 5)?
+    assert m_pam.counts == [1, 1, 1, 1, 1, 1]
+    assert m_alt.counts == [1, 1, 1, 1, 1, 1]
+    assert kmd_approx(m_pam.inertia, 0.0, 1e-12)
+    assert kmd_approx(m_alt.inertia, 0.0, 1e-12)
+    assert kmd_distinct(m_pam.medoid_indices)
+    assert kmd_distinct(m_alt.medoid_indices)
+}
+
+@tag("comprehensive")
+test "k-medoids inertia history is non-increasing and matches final inertia" {
+    let data = kmd_overlap_data(90)
+    let m = fit_kmedoids(data, 2, 4, .Euclidean, .Pam, .KMedoidsPlusPlus, 50, 11)?
+    assert m.iterations >= 2
+    assert m.history.len() == m.iterations
+    for t in 1..m.history.len() {
+        assert m.history[t] <= m.history[t - 1] + 1e-12
+    }
+    assert kmd_approx(m.history[m.history.len() - 1], m.inertia, 1e-12)
+    assert m.inertia > 0.0
+    let sum_counts: u64 = 0
+    for c in m.counts {
+        assert c > 0
+        sum_counts += c
+    }
+    assert sum_counts == 90
+}

@@ -78,7 +78,7 @@ Fitting computes each class's means with Kahan sums, then accumulates squared de
 
 ## 4. Verification
 
-This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 40 comprehensive, and 9 integration.
+This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **159 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 104 unit, 45 comprehensive, and 10 integration.
 
 - **Unit (13):**
   - hand-computed class parameters on four false and four true points: counts `4`/`4`, priors `0.5`/`0.5`, false mean `(1, 1)`, true mean `(11, 2)`, and all four variances `1.0`;
@@ -99,7 +99,7 @@ This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The proje
   - *Degenerate variances:* zero-variance classes with floors `1e-100` and `2.0` keep probabilities finite in `[0, 1]`, predict the midpoint as a `0.5` tie (`true`), and return finite non-negative log loss.
 - **Integration (1):** on 400 deterministic training points and 200 holdout points, `fit_naive_bayes(train, 1e-6)` returns 200 samples per class, priors `0.5`, the fitted means/variances pinned above, train accuracy `0.865` with log loss `0.3193337484897338`, and holdout accuracy `0.875` with log loss `0.3057773593853605` and 103 positive predictions; holdout accuracy is above `0.80`, above the majority baseline `0.5`, and within `0.05` of the analytic Bayes accuracy `0.8710504823538303`; `predict` matches `probability >= 0.5` on all 200 holdout points (away from the rounding boundary).
 
-All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 159 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -232,7 +232,7 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py naive_bayes --runs 20 --warmups 2
 python scripts\plot_naive_bayes.py
-# after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
+# after compare.py has been run for all ten benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

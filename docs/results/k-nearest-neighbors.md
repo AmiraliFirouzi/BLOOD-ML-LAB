@@ -73,7 +73,7 @@ The training set is validated once per `predict_all` / `accuracy` call; each que
 
 ## 4. Verification
 
-This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
+This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the project now has **159 registered tests** ([`docs/TESTS.md`](../TESTS.md)).
 
 - **Unit (8):** squared and Euclidean distance on the 3-4-5 triangle; `k = 1` returns the nearest label and breaks equal distances by lower training index; majority vote for `k = 3` and `k = 5` plus the nearest-label rule for an even-k 2–2 tie; hand-computed accuracy (`2/3` for `k = 1` and `k = 3`) and `predict_all` output on three queries; `k` equal to the training size reduces to the global majority label; refusal of empty training/query input; refusal of `k = 0` and `k > n`; refusal of NaN coordinates and overflowing distances (`±1e308`).
 - **Comprehensive (4):**
@@ -83,7 +83,7 @@ This step added 13 tests (8 unit, 4 comprehensive, and 1 integration); the proje
   - *Reference holdout accuracies:* on the 300-point deterministic dataset split 200 train / 100 queries, accuracy is `0.90` (`k = 1`), `0.91` (`k = 3`), `0.91` (`k = 5`), `0.89` (`k = 7`), `0.89` (`k = 9`), and `k = 5` predicts 51 positives (all checked to `1e-12`).
 - **Integration (1):** builds the 300-point dataset, splits it 200/100, checks the holdout accuracies for `k = 1, 3, 5`, confirms `accuracy > 0.85`, the positive count `51`, and that `predict_all` agrees with `predict` on the first query.
 
-All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 159 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -156,7 +156,7 @@ Figures 1-3 and 5 are drawn by `scripts/plot_k_nearest_neighbors.py` with matplo
 - **The exact-parity C baseline is still dominated by `qsort`'s function-pointer comparator; the peak track fixes that.** In the [peak track](peak-track.md), C with a bounded max-heap takes `2.57 ms` (`58.5x` faster than Blood's unchanged full-sort implementation `150.58 ms` and `87.3x` faster than C exact `224.48 ms`) and NumPy `argpartition` takes `30.11 ms` (`3.3x` faster than NumPy exact `99.71 ms` and `5.0x` faster than Blood), both with identical predictions (`accuracy = 0.8667`, `predicted_true = 284`). Blood's library still sorts all neighbours per query; adding partial selection to Blood is tracked as follow-up work.
 - **Pure Python is `7.91x` slower than the fastest core median** (`789.17 ms`) because each of the 1.44 million distance evaluations and the 600 sorts run in the interpreter.
 - **The empirical accuracy agrees with theory.** The Bayes accuracy of the overlapping uniform squares is `≈ 0.892`; the `k = 5` holdout accuracy `0.8667` on 600 queries is within about 0.025 of it, the original accuracy-versus-`k` curve stays in `[0.860, 0.877]`, and the extended sweep over odd `k = 1..29` stays in `[0.8600, 0.8867]`. All four implementations agree exactly at every `k` (Figure 4).
-- **Across the first four reports**, the ordering depends on the workload: Report 1 has NumPy `12.63x` behind the fastest core median; Report 2 has NumPy leading C and Blood on the one-shot reduction; Report 3 has NumPy `4.40x` behind the fastest median; Report 4 has NumPy exact fastest in the core table, while the peak track shows how much of the remaining gap is algorithm choice. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all nine benchmarks in one chart.
+- **Across the first four reports**, the ordering depends on the workload: Report 1 has NumPy `12.63x` behind the fastest core median; Report 2 has NumPy leading C and Blood on the one-shot reduction; Report 3 has NumPy `4.40x` behind the fastest median; Report 4 has NumPy exact fastest in the core table, while the peak track shows how much of the remaining gap is algorithm choice. The workload shape, not the language label, decides the ranking; the [README](../../README.md) summarizes all ten benchmarks in one chart.
 
 ## 9. Limitations
 
@@ -181,7 +181,7 @@ blood pkg fetch
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py k_nearest_neighbors --runs 20 --warmups 2
 python scripts\plot_k_nearest_neighbors.py
-# after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
+# after compare.py has been run for all ten benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

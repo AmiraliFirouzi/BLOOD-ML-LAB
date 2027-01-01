@@ -70,7 +70,7 @@ The covariance entries use Kahan summation in the upper triangle (indices `a <= 
 
 ## 4. Verification
 
-This module has 19 tests: 12 unit, 6 comprehensive, and 1 integration. The project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 40 comprehensive, and 9 integration.
+This module has 19 tests: 12 unit, 6 comprehensive, and 1 integration. The project now has **159 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 104 unit, 45 comprehensive, and 10 integration.
 
 - **Unit (12):**
   - diagonal 2D covariance: eigenvalues `2.0` and `0.5`, ratios `0.8`/`0.2`, eigenvectors `(0,1)` and `(1,0)`, and `project([2,3]) = [3,2]` all match hand computation;
@@ -93,7 +93,7 @@ This module has 19 tests: 12 unit, 6 comprehensive, and 1 integration. The proje
   - *weak high-dimensional component:* a 64D four-row rank-two dataset with eigenvalues `1` and `3.9e-12` spread over `±1/8` Hadamard directions returns two components (the Frobenius residual `3.9e-12` exceeds `total_variance * tol`, whereas an entrywise-maximum check would have rejected it), with eigenvalues `1`/`3.9e-12`, orthonormal eigenvectors within `1e-12`, and ratio sum `<= 1 + 1e-12`.
 - **Integration (1):** on 400 training and 100 holdout 4D points, `fit_pca(train, 4, 2, 500, 1e-12)` returns 57 iterations, the pinned mean/variance/eigenvalues-eigenvectors ratios, and projects all 100 holdout points; rank-2 reconstruction MSE on holdout is `0.439669078390605` (within `1e-9`), below `0.5`.
 
-All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 159 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -218,7 +218,7 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py pca --runs 20 --warmups 2
 python scripts\plot_pca.py
-# after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
+# after compare.py has been run for all ten benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

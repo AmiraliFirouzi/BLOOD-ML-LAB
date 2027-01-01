@@ -9,7 +9,7 @@ This directory holds the public documentation for BLOOD ML LAB: project rules, s
 | [PROJECT.md](PROJECT.md) | Charter, registered decisions, repository layout, coding and test rules, benchmark methodology, documentation standards, version-pinning policy, decision log |
 | [ROADMAP.md](ROADMAP.md) | Algorithm ladder, comparison plan, and later experiments |
 | [SETUP.md](SETUP.md) | Fresh-machine installation for Windows/Linux/macOS, full reproduction pipeline, CI overview, health checklist, troubleshooting |
-| [TESTS.md](TESTS.md) | Complete test registry: ID, exact test name, level, and guarantee for all 144 tests |
+| [TESTS.md](TESTS.md) | Complete test registry: ID, exact test name, level, and guarantee for all 159 tests |
 | [BACKLOG.md](BACKLOG.md) | Living register of deferred work, known limitations, and follow-up experiments |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How to add an algorithm, test, benchmark, or report; reporting issues |
 | [CHANGELOG.md](../CHANGELOG.md) | Version history |
@@ -29,6 +29,7 @@ Each report follows the same structure: problem, mathematics, Blood implementati
 | 7 | [Gaussian naive Bayes](results/naive-bayes.md) | Diagonal class-conditional Gaussians, variance floor, log-space posterior | 200k train / 50k test, 10 floors |
 | 8 | [PCA](results/pca.md) | Population covariance, power iteration, double Gram-Schmidt, Hotelling deflation | 100k x 4 points, 4-component sweep |
 | 9 | [Two-layer MLP](results/mlp.md) | Sigmoid hidden layer, softplus cross-entropy, backpropagation, Kahan gradients | 1,000 train / 400 test, 300 epochs |
+| 10 | [k-Medoids clustering](results/k-medoids.md) | PAM SWAP and Alternate, BUILD/Heuristic/k-medoids++/Random, multi-metric and precomputed distances | 600 points, k = 6, 10 PAM iterations |
 
 All report figures live in [results/figures/blood/](results/figures/blood/).
 
@@ -41,7 +42,7 @@ All report figures live in [results/figures/blood/](results/figures/blood/).
 | [System analysis](results/system-analysis.md) | Warm/cold compile time, binary size, peak RSS, LLVM IR/assembly, ISA and validation controls | Blood validation checks, extra PCA passes, bounds traps, `-ffp-contract=off`, aligned `x86-64-v3` C/Rust controls, k-means finite-check ablation, no `unsafe` in Rust |
 | [Scaling study](results/scaling.md) | k-NN, k-means, PCA across `n` and `d` | Five-run medians per scenario/language with raw samples, cache/working-set crossing, ISA-aligned `d=256` control, algorithm-level k-NN gap |
 | [Real-data study](results/real-data.md) | WDBC and Ionosphere (CC BY 4.0) | Blood two-PC pipeline pilot; systematic smoke split plus 10 seeded stratified 75/25 splits with mean ± SD and bootstrap CIs; PCA verified against NumPy eigenvalues; checksum provenance in [datasets/README.md](../datasets/README.md) |
-| [Linux supplementary session](results/linux-benchmarks.md) | Full 20-repetition comparison on Ubuntu 26.04.1 / AMD EPYC 9V74 (Blood 0.0.30) | Hardware/toolchain record, core/peak/Rust/large medians, drift diagnostics (all rows below the 20% threshold) |
+| [Linux supplementary session](results/linux-benchmarks.md) | Full 20-repetition comparison on Ubuntu 26.04.1 / AMD EPYC 9V74 (Blood 0.0.30; recorded run covers the original nine benchmarks, `linux-benchmarks.yml` updated for ten) | Hardware/toolchain record, core/peak/Rust/large medians, drift diagnostics (all rows below the 20% threshold) |
 
 ## Engineering notes
 
@@ -67,7 +68,7 @@ Dated notes record environment details, Blood behavior and pitfalls, implementat
 
 - Algorithm and data figures are drawn by `scripts/plot_<name>.py` using matplotlib; supplementary peak, Rust, system, scaling, and real-data figures are drawn by `scripts/plot_supplement.py`, and the Linux session summary by `scripts/plot_linux.py` from downloaded workflow artifacts.
 - Cross-language histories, parity charts, sweeps, runtime distributions, and the summary chart are rendered in Blood by the `charts` package with hemocharts.
-- Fifty-six figures in total live in `docs/results/figures/blood/` (27 matplotlib report figures, 21 hemocharts figures, 7 supplementary figures, 1 Linux supplement).
+- Sixty-one figures in total live in `docs/results/figures/blood/` (30 matplotlib report figures, 23 hemocharts figures, 7 supplementary figures, 1 Linux supplement).
 - Generated benchmark binaries, `compare.py` JSON files, and chart input data live in the gitignored `results/tmp/` directory.
 - Every result report contains its own reproducibility block; the complete cross-benchmark pipeline is in [SETUP.md](SETUP.md#reproduce-all-benchmarks-and-figures).
 

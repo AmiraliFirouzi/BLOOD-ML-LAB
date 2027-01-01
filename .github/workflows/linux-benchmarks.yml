@@ -61,7 +61,7 @@ jobs:
         run: |
           set -eu
           for name in linear_regression descriptive_stats logistic_regression \
-                      k_nearest_neighbors k_means decision_tree naive_bayes pca mlp \
+                      k_nearest_neighbors k_means k_medoids decision_tree naive_bayes pca mlp \
                       naive_bayes_large pca_large; do
             echo "::group::compare ${name}"
             python scripts/compare.py "$name" --runs 20 --warmups 2
