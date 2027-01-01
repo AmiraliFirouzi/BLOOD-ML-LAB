@@ -58,6 +58,8 @@ jobs:
           python scripts/plot_k_nearest_neighbors.py
           python scripts/compare.py k_means --runs 3 --warmups 0
           python scripts/plot_k_means.py
+          python scripts/compare.py k_medoids --runs 3 --warmups 0
+          python scripts/plot_k_medoids.py
           python scripts/compare.py decision_tree --runs 3 --warmups 0
           python scripts/plot_decision_tree.py
           python scripts/compare.py naive_bayes --runs 3 --warmups 0

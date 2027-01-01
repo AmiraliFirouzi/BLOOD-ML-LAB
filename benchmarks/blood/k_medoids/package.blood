@@ -1,0 +1,9 @@
+/// Benchmark: k-medoids clustering (PAM with BUILD initialization).
+Package {
+    name: "bench.k_medoids"
+    version: "0.1.0"
+    entry: "bench.k_medoids.main"
+    deps: [Dep { name: "ml", source: .Path { path: "../../../ml" } }]
+    caps: [.Stdio, .Env]
+    test_caps: []
+}

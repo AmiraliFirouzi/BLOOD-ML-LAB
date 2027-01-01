@@ -10,6 +10,7 @@ Usage:
     python scripts/compare.py logistic_regression --runs 20 --warmups 2
     python scripts/compare.py k_nearest_neighbors --runs 20 --warmups 2
     python scripts/compare.py k_means --runs 20 --warmups 2
+    python scripts/compare.py k_medoids --runs 20 --warmups 2
     python scripts/compare.py decision_tree --runs 20 --warmups 2
     python scripts/compare.py naive_bayes --runs 20 --warmups 2
     python scripts/compare.py pca --runs 20 --warmups 2
@@ -156,6 +157,11 @@ BENCHMARKS = {
         ],
         "table_fields": ["iterations", "inertia"],
         "parity_fields": ["iterations", "inertia"] + [f"c{i}" for i in range(12)],
+    },
+    "k_medoids": {
+        "implementations": core_impls("k_medoids", "k_medoids_numpy.py", "k_medoids.py"),
+        "table_fields": ["iterations", "inertia"],
+        "parity_fields": ["iterations", "inertia"] + [f"m{i}" for i in range(6)] + [f"c{i}" for i in range(12)],
     },
     "decision_tree": {
         "implementations": core_impls("decision_tree", "decision_tree_numpy.py", "decision_tree.py") + [

@@ -1,0 +1,59 @@
+/// Timed benchmark: PAM k-medoids with BUILD initialization and Euclidean distance.
+/// Dataset: 600 deterministic 2D points (100 per cluster) around the six centers
+/// (0,0), (8,0), (16,0), (0,8), (8,8), (16,8), each coordinate uniform in center +/- 3.5.
+/// Coordinates come from an integer mixer followed by exact uint-to-f64 arithmetic, so all
+/// four language baselines see identical inputs. k = 6, max_iter = 50.
+/// Only `fit_kmedoids` is timed. Default mode prints one key=value line; `--history` prints
+/// `iteration,inertia` for each PAM iteration (not timed).
+namespace bench.k_medoids
+
+const N: u64 = 600
+const DIMS: u64 = 2
+const K: u64 = 6
+const MAX_ITER: u64 = 50
+const SEED: u64 = 0
+const SPREAD: f64 = 3.5
+
+fn hash32(i: u64) -> u64 {
+    let h0 = (i * 2654435761 + 1013904223) % 4294967296
+    let h1 = h0 ^ (h0 / 65536)
+    let h2 = (h1 * 1597334677 + 3812015801) % 4294967296
+    h2 ^ (h2 / 8192)
+}
+
+fn make_data(n: u64) -> Vec<f64> {
+    let data = Vec.with_capacity<f64>(n * DIMS)
+    for i in 0..n {
+        let c = i % K
+        let cx = (c % 3).to_f64() * 8.0
+        let cy = (c / 3).to_f64() * 8.0
+        let u1 = hash32(i).to_f64() / 4294967296.0
+        let u2 = hash32(i + 100003).to_f64() / 4294967296.0
+        data.push(cx + SPREAD * (2.0 * u1 - 1.0))
+        data.push(cy + SPREAD * (2.0 * u2 - 1.0))
+    }
+    data
+}
+
+fn print_history(data: [f64]) needs { std.sys.Stdio } fails { std.sys.IoError, ml.KMedoidsError } {
+    let m = ml.fit_kmedoids(data, DIMS, K, .Euclidean, .Pam, .Build, MAX_ITER, SEED)?
+    for t in 0..m.history.len() {
+        std.sys.Stdio.write_out("${t + 1},${m.history[t]}\n")?
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError, ml.KMedoidsError } {
+    let data = make_data(N)
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "--history" {
+        print_history(data)?
+    } else {
+        let t0 = std.perf.now_ns()
+        let m = ml.fit_kmedoids(data, DIMS, K, .Euclidean, .Pam, .Build, MAX_ITER, SEED)?
+        let t1 = std.perf.now_ns()
+        let mi = m.medoid_indices
+        let c = m.medoids
+        let msg = "lang=blood n=$N dims=$DIMS k=$K iterations=${m.iterations} inertia=${m.inertia} m0=${mi[0]} m1=${mi[1]} m2=${mi[2]} m3=${mi[3]} m4=${mi[4]} m5=${mi[5]} c0=${c[0]} c1=${c[1]} c2=${c[2]} c3=${c[3]} c4=${c[4]} c5=${c[5]} c6=${c[6]} c7=${c[7]} c8=${c[8]} c9=${c[9]} c10=${c[10]} c11=${c[11]} fit_ns=${t1 - t0}\n"
+        std.sys.Stdio.write_out(msg)?
+    }
+}

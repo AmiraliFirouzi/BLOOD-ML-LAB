@@ -3,7 +3,7 @@
 Run after scripts/compare.py has produced results/tmp/compare_<name>.json:
     python scripts/check_reports.py
 
-Checks every core row in the nine fixed-benchmark reports, the large-input tables,
+Checks every core row in the ten fixed-benchmark reports, the large-input tables,
 the peak-track and Rust comparison tables, and the README summary table against the
 corresponding JSON. Table values (min/Q1/median/Q3/IQR/mean/std/t-CI and per-table
 slowdown) are compared verbatim when the JSON has 20 runs; 3-run CI smoke JSONs check
@@ -26,6 +26,7 @@ BENCHMARKS = {
     "logistic_regression": "logistic-regression.md",
     "k_nearest_neighbors": "k-nearest-neighbors.md",
     "k_means": "k-means.md",
+    "k_medoids": "k-medoids.md",
     "decision_tree": "decision-tree.md",
     "naive_bayes": "naive-bayes.md",
     "pca": "pca.md",
@@ -187,6 +188,7 @@ def check_readme(json_by_bench):
     order = [
         "linear_regression", "descriptive_stats", "logistic_regression",
         "k_nearest_neighbors", "k_means", "decision_tree", "naive_bayes", "pca", "mlp",
+        "k_medoids",
     ]
     lines = path.read_text(encoding="utf-8").splitlines()
     strict_values = True
