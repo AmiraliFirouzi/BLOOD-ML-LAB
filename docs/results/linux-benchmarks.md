@@ -2,7 +2,7 @@
 
 **Date:** 2027-01-01 **Scope:** independent full 20-repetition comparison on a real
 Linux x86-64 runner (Ubuntu 26.04.1 LTS, GitHub Actions runner) **Status:** complete;
-all 144 registered tests pass natively and on the VM engine in the main suites.
+all 159 registered tests pass natively and on the VM engine in the main suites.
 
 ## 1. Purpose and environment
 
@@ -124,8 +124,8 @@ artifact JSONs (`scripts/plot_linux.py`).*
 - Linux release asset reports Blood commit `#b47e811c` while the Windows release reports
   `#29ac5249`; both identify the pinned 0.0.30 release, but the exact commit difference
   is a platform/toolchain caveat.
-- Only this fixed benchmark suite is repeated; scaling, ISA-flag, and ablation studies
-  remain on the Windows reference machine. No macOS 20-run session exists yet.
+- Only this fixed benchmark suite is repeated (the recorded run `53172385188` covers the original nine benchmarks; `.github/workflows/linux-benchmarks.yml` has since been updated to include `k_medoids` in subsequent runs); scaling, ISA-flag, and ablation studies
+  remain on the Windows reference machine. No macOS full-suite 20-run session exists yet (Report 10 covers `k_medoids` on macOS).
 - Artifact JSONs are not committed (consistent with the repository policy of keeping
   generated `results/tmp/` data out of Git); the workflow can regenerate them and the
   table/figure are derived from the retained artifact of run `53172385188`.

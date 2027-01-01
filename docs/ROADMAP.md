@@ -14,9 +14,10 @@ Each step is one algorithm implemented from scratch in `ml/`, with tests, a Bloo
 | 7 | Gaussian Naive Bayes | classes, two-pass moments, Kahan sums, log-space posterior | C, Python, NumPy | done |
 | 8 | Principal component analysis (PCA) with power iteration | numerical linear algebra, convergence and accuracy | C, Python, NumPy | done |
 | 9 | Small neural network (MLP) with backpropagation | structs, vector parameters, finite-difference checks | C, Python, NumPy | done |
-| 10 | Optimization: SIMD with `std.simd`, `blood bench` and `blood profile` | `@budget`, memory, hidden clones | C, NumPy, plain Blood | next |
-| 11 | Data pipeline on a real dataset with `pkg/csv` | Blood-native CSV pipeline, PCA + five classifiers on WDBC/Ionosphere (no bundled CSV package yet) | Python (pandas/NumPy) | partial |
-| 12 | FFI comparison: BLAS-backed version versus pure Blood | `ffi`, cost of the language boundary | C (BLAS) | idea |
+| 10 | k-medoids clustering (PAM and Alternate) | pairwise matrices, multi-metric enums, BUILD/SWAP/k-medoids++ | C, Python, NumPy | done |
+| 11 | Optimization: SIMD with `std.simd`, `blood bench` and `blood profile` | `@budget`, memory, hidden clones | C, NumPy, plain Blood | next |
+| 12 | Data pipeline on a real dataset with `pkg/csv` | Blood-native CSV pipeline, PCA + five classifiers on WDBC/Ionosphere (no bundled CSV package yet) | Python (pandas/NumPy) | partial |
+| 13 | FFI comparison: BLAS-backed version versus pure Blood | `ffi`, cost of the language boundary | C (BLAS) | idea |
 
 ## Comparison dimensions
 

@@ -1,7 +1,7 @@
 # Scaling Study: Working-Set Size and Feature Dimension
 
 **Date:** 2027-01-01 **Scope:** k-NN, k-means, and PCA across `n` and feature dimension
-`d`, crossing cache/working-set levels **Status:** complete; all 144 registered tests pass
+`d`, crossing cache/working-set levels **Status:** complete; all 159 registered tests pass
 natively and on the VM engine.
 
 ## 1. Purpose

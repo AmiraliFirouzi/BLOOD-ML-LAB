@@ -2,7 +2,7 @@
 
 **Date:** 2027-01-01 **Scope:** compile time, executable size, peak resident memory,
 disassembly/IR evidence, ISA-flag controls, and a validation-cost ablation for the three
-small-`d` native workloads (`k-means`, `PCA`, `MLP`) **Status:** complete; all 144 registered tests pass natively and on the VM engine, and `python scripts/check_docs.py` passes.
+small-`d` native workloads (`k-means`, `PCA`, `MLP`) **Status:** complete; all 159 registered tests pass natively and on the VM engine, and `python scripts/check_docs.py` passes.
 
 ## 1. Questions
 

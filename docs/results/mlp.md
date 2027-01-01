@@ -87,7 +87,7 @@ Stable sigmoid branches on the sign of its argument, `softplus` uses `max(z, 0) 
 
 ## 4. Verification
 
-This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **144 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 95 unit, 40 comprehensive, and 9 integration.
+This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The project now has **159 registered tests** ([`docs/TESTS.md`](../TESTS.md)): 104 unit, 45 comprehensive, and 10 integration.
 
 - **Unit (13):**
   - *Deterministic initialization:* repeated `init_mlp(3, 7)` calls are identical, all weights lie in `[-0.5, 0.5)`, biases are zero, a different seed changes weights, and `hidden = 0` returns `BadOption`;
@@ -108,7 +108,7 @@ This module has 18 tests: 13 unit, 4 comprehensive, and 1 integration. The proje
   - *XOR capacity:* on the four XOR corners after 1000 epochs, one hidden unit is capped at accuracy `0.75` (loss `0.6894165210161667`) while four hidden units reach accuracy `1.0` (loss `0.013372837723597378`).
 - **Integration (1):** on 200 train / 100 holdout four-cluster points, `fit_mlp(train, 4, 200, 2.0, 7)` gives pinned weights and output bias `-1.4460533382082617`, train loss `0.2434067874759399` with accuracy `0.99`, holdout loss `0.22758091117310264` with accuracy `1.0`, and 50 predicted positives.
 
-All 144 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
+All 159 project tests pass natively and on the VM engine; `blood lint` reports 0 findings.
 
 ## 5. Benchmark protocol
 
@@ -215,7 +215,7 @@ blood lint
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-benchmarks.ps1
 python scripts\compare.py mlp --runs 20 --warmups 2
 python scripts\plot_mlp.py
-# after compare.py has been run for all nine benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
+# after compare.py has been run for all ten benchmarks (see docs/SETUP.md, "Reproduce all benchmarks and figures"):
 python scripts\prepare_chart_data.py
 blood run charts.main
 ```

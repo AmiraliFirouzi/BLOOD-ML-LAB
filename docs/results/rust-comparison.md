@@ -1,7 +1,7 @@
 # Safe Rust Comparison: k-Means, PCA, and MLP
 
 **Date:** 2027-01-01 **Scope:** safe Rust baselines for k-means, PCA, and MLP (the three
-workloads with the largest initial Blood/C ratios) **Status:** complete; all 144 registered tests pass natively and on the VM engine.
+workloads with the largest initial Blood/C ratios) **Status:** complete; all 159 registered tests pass natively and on the VM engine.
 
 ## 1. Purpose
 

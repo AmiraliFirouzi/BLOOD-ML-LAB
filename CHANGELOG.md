@@ -2,6 +2,15 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.18.0] - 2027-01-01
+
+### Added
+
+- Implemented k-medoids clustering from scratch in pure Blood (`ml/k_medoids.blood`): `Alternate` (Park & Jun 2009) and `Pam` (Kaufman & Rousseeuw 1990 SWAP) methods; `Euclidean`, `Manhattan`, `SquaredEuclidean`, and direct precomputed symmetric distance matrices (`fit_kmedoids_precomputed`); `Heuristic`, `Build` (PAM BUILD), `KMedoidsPlusPlus`, and `Random` initializers plus custom initial medoids (`fit_kmedoids_from`) and `max_iter = 0` init-only support; and inference/scoring (`predict_kmedoids`, `transform_kmedoids`, `score_kmedoids`) with explicit `KMedoidsError` variants.
+- Registered 15 new tests (`KMD-U1..9`, `KMD-C1..5`, `KMD-I1`) in `ml/k_medoids_tests.blood`, `tests/integration/k_medoids_pipeline_tests.blood`, and `docs/TESTS.md` (159 total: 104 unit, 45 comprehensive, 10 integration), passing natively, on `--engine vm`, and with 0 `blood lint` findings.
+- Added four-language `k_medoids` benchmarks (`benchmarks/blood/k_medoids/`, `benchmarks/c/k_medoids.c`, `benchmarks/python/k_medoids.py`, `benchmarks/python/k_medoids_numpy.py`) with `--history` parity, `scripts/plot_k_medoids.py`, `charts/main.blood` / `scripts/prepare_chart_data.py` / `scripts/check_reports.py` integration, and CI/workflow wiring (`.github/workflows/ci.yml`, `ci-macos.yml`, `linux-benchmarks.yml`).
+- Published Report 10 (`docs/results/k-medoids.md`, macOS 15.7.9 Apple M4 on Blood `0.0.30`), 5 new figures (`docs/results/figures/blood/k_medoids_{clusters,inertia,timing,history}.png`, `runtime_k_medoids.png`, bringing total figures to 61), and refreshed `benchmark_summary.png`, `README.md`, `docs/README.md`, `docs/SETUP.md`, and `docs/ROADMAP.md`.
+
 ## [0.17.0] - 2027-01-01
 
 ### Changed

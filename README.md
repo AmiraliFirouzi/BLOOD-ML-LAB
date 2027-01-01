@@ -25,7 +25,7 @@ The goal is not to replace NumPy or PyTorch. It is to measure, one algorithm at 
 
 ## Key results
 
-**Benchmark setup.** Each benchmark runs its core, peak-track, and optional safe-Rust implementations together in one randomized/interleaved invocation with 20 timed repetitions after two untimed warm-ups on Windows 10 (19045) x64, Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, with Blood 0.0.30 (`--release`), clang 23.1.7 (`-O3`), Python 3.11.9, and NumPy 2.4.6. Only the fit region is timed (or the 600-query batch for k-NN). Implementation order is recorded per repetition together with a first-half/second-half drift diagnostic; slowdowns in the core comparison tables are relative to the fastest core implementation for that benchmark (JSON `slowdown` and paired fields use the fastest implementation overall, including peak/Rust rows), and per-report tables include Q1/Q3/IQR, standard deviation, Student-t 95% CI of the mean, paired bootstrap ratio/difference intervals, and drift diagnostics.
+**Benchmark setup.** Each benchmark runs its core, peak-track, and optional safe-Rust implementations together in one randomized/interleaved invocation with 20 timed repetitions after two untimed warm-ups. Reports 1–9 were measured on Windows 10 (19045) x64, Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM, with Blood 0.0.30 (`--release`), clang 23.1.7 (`-O3`), Python 3.11.9, and NumPy 2.4.6; Report 10 (k-medoids) was measured on macOS 15.7.9 (arm64), Apple M4 (10 cores), 16 GB RAM, with Blood 0.0.30 (`--release`), Apple clang 17.0.0 (`-O3`), Python 3.12.13, and NumPy 2.4.6. Only the fit region is timed (or the 600-query batch for k-NN). Implementation order is recorded per repetition together with a first-half/second-half drift diagnostic; slowdowns in the core comparison tables are relative to the fastest core implementation for that benchmark (JSON `slowdown` and paired fields use the fastest implementation overall, including peak/Rust rows), and per-report tables include Q1/Q3/IQR, standard deviation, Student-t 95% CI of the mean, paired bootstrap ratio/difference intervals, and drift diagnostics.
 
 | # | Algorithm | Blood | C (`-O3`) | NumPy | Python | Parity | Report |
 | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
@@ -38,6 +38,7 @@ The goal is not to replace NumPy or PyTorch. It is to measure, one algorithm at 
 | 7 | Gaussian naive Bayes (200k train / 50k test, variance floor `1e-6`) | 1.3 ms (1.08x) | 1.2 ms (1.00x) | 10.7 ms (9.14x) | 148.5 ms (126.59x) | 16 fields identical; 10 floor rows within `1.1e-16` | [Report 7](docs/results/naive-bayes.md) |
 | 8 | PCA with power iteration (100k x 4, 2 components) | 2.5 ms (1.13x) | 2.2 ms (1.00x) | 5.7 ms (2.60x) | 435.4 ms (198.42x) | 28 fields within `8.9e-16`; 4-component sweep within `2.2e-16` | [Report 8](docs/results/pca.md) |
 | 9 | Two-layer MLP with backpropagation (1,000 train / 400 test, 4 hidden, 300 epochs) | 29.3 ms (1.32x) | 22.2 ms (1.00x) | 69.1 ms (3.11x) | 1446.2 ms (65.03x) | 22 fields within `2.7e-15`; 301 history points within `6.7e-16` | [Report 9](docs/results/mlp.md) |
+| 10 | k-medoids clustering (600 points, k = 6, 10 PAM iterations; macOS M4) | 26.6 ms (1.41x) | 18.9 ms (1.00x) | 25.5 ms (1.35x) | 589.4 ms (31.19x) | 20 fields within `1.13e-15`; 10 history values within `1.13e-15` | [Report 10](docs/results/k-medoids.md) |
 
 **What stands out**
 
@@ -53,11 +54,11 @@ The goal is not to replace NumPy or PyTorch. It is to measure, one algorithm at 
 
 | Check | Result |
 | --- | --- |
-| Tests | **144 registered tests**: 95 unit, 40 comprehensive, 9 integration. All pass natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings. |
+| Tests | **159 registered tests**: 104 unit, 45 comprehensive, 10 integration. All pass natively and on the VM engine (`--engine vm`); `blood lint` reports 0 findings. |
 | Numerical parity | Every fixed-benchmark field agrees across Blood, C, Python, and NumPy within `1e-12`; each report records its observed spread and parity fields, and peak/large-input rows are checked under the same gate. Histories, sweeps, and discrete predictions agree at every checked point. |
 | Parity harness | `python scripts/test_harness.py` verifies rejection of non-finite tokens, the relative/absolute tolerance gate, Student-t CIs, interleaved orders, paired bootstrap intervals, drift diagnostics, and dispersion statistics; CI runs it with the full pipeline. |
 | Supplementary studies | Randomized/interleaved 20-run tables with Student-t CIs, paired bootstrap intervals, and drift diagnostics; large-input naive Bayes/PCA; peak baselines; safe Rust; warm/cold compile and system/codegen metrics; ISA-aligned and k-means validation ablation controls; 5-run scaling medians; two real CC BY 4.0 tabular datasets; and a full Linux supplementary session are reported in [docs/README.md](docs/README.md). |
-| Figures and registry | 56 figures: 27 matplotlib report figures + 21 hemocharts figures + 7 supplementary figures + 1 Linux-supplement figure. Registry names match `blood test ml tests/integration --list`. |
+| Figures and registry | 61 figures: 30 matplotlib report figures + 23 hemocharts figures + 7 supplementary figures + 1 Linux-supplement figure. Registry names match `blood test ml tests/integration --list`. |
 | Documentation checks | `python scripts/check_docs.py` validates relative links, disallowed math macros, test-registry counts and `blood --list` names, version agreement, personal paths, and obsolete-claim guards; `scripts/check_reports.py` checks report/README timing tables and paired/drift provenance against the comparison JSONs. |
 | CI | Linux is blocking; Windows is experimental (`continue-on-error`); macOS runs weekly and manually. All jobs fetch `hemocharts` from `package.lock`; Linux and macOS run the full comparison, study, and figure pipelines (Linux additionally runs the x86-64 ISA-flag control), while Windows runs checks, tests, lint, and the benchmark build. A manual `linux-benchmarks.yml` workflow runs a full 20-repetition Linux session and uploads JSON/environment artifacts. |
 
@@ -108,7 +109,7 @@ python scripts/compare.py mlp --runs 20 --warmups 2
 python scripts/plot_mlp.py
 ```
 
-This runs the checks and one benchmark end to end. To reproduce all nine benchmarks, their histories/sweeps, the peak/Rust/system/scaling/real-data and ISA/ablation studies, and all 55 base figures (56 with the Linux supplement), follow [docs/SETUP.md — Reproduce all benchmarks and figures](docs/SETUP.md#reproduce-all-benchmarks-and-figures).
+This runs the checks and one benchmark end to end. To reproduce all ten benchmarks, their histories/sweeps, the peak/Rust/system/scaling/real-data and ISA/ablation studies, and all 60 base figures (61 with the Linux supplement), follow [docs/SETUP.md — Reproduce all benchmarks and figures](docs/SETUP.md#reproduce-all-benchmarks-and-figures).
 
 ## Documentation
 
@@ -135,6 +136,7 @@ Start with [docs/README.md](docs/README.md) for the complete documentation map.
 | 7 | [Gaussian naive Bayes](docs/results/naive-bayes.md) | Diagonal Gaussian classes, variance floor | 200k train / 50k test, 10-floor sweep |
 | 8 | [PCA](docs/results/pca.md) | Population covariance, power iteration, deflation | 100k x 4 points, 4-component sweep |
 | 9 | [MLP](docs/results/mlp.md) | Two-layer sigmoid network, backpropagation, Kahan gradients | 1,000 train / 400 test, 300 epochs |
+| 10 | [k-Medoids](docs/results/k-medoids.md) | PAM SWAP and Alternate, BUILD/k-medoids++/Heuristic/Random, multi-metric | 600 points, k = 6, 10 PAM iterations (macOS arm64 session) |
 
 **Supplementary studies**
 

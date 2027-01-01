@@ -1,7 +1,7 @@
 # Peak/Idiomatic Track: Removing Exact-Parity Distortions from Baselines
 
 **Date:** 2027-01-01 **Scope:** k-NN, k-means, and CART with vectorized NumPy and optimized
-C baselines **Status:** complete; all 144 registered tests pass natively and on the VM
+C baselines **Status:** complete; all 159 registered tests pass natively and on the VM
 engine.
 
 ## 1. Motivation
