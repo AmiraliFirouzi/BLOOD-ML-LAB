@@ -67,7 +67,7 @@ def measure_compile(name, language, runs):
     cold_times = []
     if language == "blood":
         # Measure a true clean build cache while keeping the shared package cache:
-        # Blood 0.0.28 derives the package cache from BLOOD_CACHE_DIR unless
+        # Recent Blood releases (0.0.28+) derive the package cache from BLOOD_CACHE_DIR unless
         # BLOOD_PKG_CACHE is set explicitly, and a fresh package cache would try to
         # re-clone locked Git dependencies (which fails offline).
         pkg_cache = os.environ.get("BLOOD_PKG_CACHE")

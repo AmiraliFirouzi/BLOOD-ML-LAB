@@ -1,6 +1,6 @@
 # System Analysis: Compile Time, Memory, Code Generation, ISA Controls, and Validation Cost
 
-**Date:** 2026-12-31 **Scope:** compile time, executable size, peak resident memory,
+**Date:** 2027-01-01 **Scope:** compile time, executable size, peak resident memory,
 disassembly/IR evidence, ISA-flag controls, and a validation-cost ablation for the three
 small-`d` native workloads (`k-means`, `PCA`, `MLP`) **Status:** complete; all 144 registered tests pass natively and on the VM engine, and `python scripts/check_docs.py` passes.
 
@@ -9,10 +9,12 @@ small-`d` native workloads (`k-means`, `PCA`, `MLP`) **Status:** complete; all 1
 The initial report recorded Blood/C ratios of `2.13x` (k-means), `1.83x` (PCA), and
 `1.39x` (MLP) and attributed the gap partly to bounds checks and generic loops. After the
 Revision 3 runtime-shape alignment of the C and Rust baselines on Blood 0.0.26, Blood was
-fastest on k-means, C led MLP, and safe Rust led PCA; on the upgraded Blood 0.0.28 this
-ordering changed again to C fastest on k-means and MLP and safe Rust fastest on PCA,
-with a large Blood slowdown on k-means and PCA for unchanged sources. This study replaces
-conjecture with measurements:
+fastest on k-means, C led MLP, and safe Rust led PCA; on Blood 0.0.28 this ordering
+changed to C fastest on k-means and MLP with a large Blood slowdown on k-means and PCA for
+unchanged sources. On Blood 0.0.30 the fixed-size main session recovered the 0.0.26
+ordering (Blood fastest on k-means, C fastest on MLP, safe Rust fastest on PCA), while
+the scaling study's PCA `d=256` and k-means entry points moved differently. This study
+replaces conjecture with measurements:
 
 1. How do Blood, C, and safe Rust compare in warm and cold compile time, executable size,
    and peak RSS?
@@ -25,16 +27,16 @@ conjecture with measurements:
 
 ## 2. Method
 
-- Toolchains: Blood 0.0.28 (`#905363dd`), clang 23.1.7, rustc 1.101.0
+- Toolchains: Blood 0.0.30 (`#29ac5249`), clang 23.1.7, rustc 1.101.0
   (`4fe83d837 2026-12-22`), Python 3.11.9, NumPy 2.4.6.
 - Machine: Windows 10 (19045) x64, Intel Core i7-1065G7 (4 cores / 8 threads), 15.7 GB RAM,
   WMI cache report 2,048 KB L2 total (512 KB per core) and 8,192 KB L3.
 - Compile time: one untimed warm-up followed by three timed fresh compiler invocations
   per language/workload (`scripts/system_metrics.py --runs 3`). **Blood build caching:**
   repeated `blood build` invocations reuse `%LOCALAPPDATA%\blood\cache` (warm cache about
-  `0.58-0.74 s` in the 0.0.28 session; see Section 3); to measure true clean-cache builds,
+  `0.41-0.43 s` in the 0.0.30 session; see Section 3); to measure true clean-cache builds,
   each cold sample is run with a fresh
-  external `BLOOD_CACHE_DIR` (`tempfile.mkdtemp` outside the checkout). Under Blood 0.0.28
+  external `BLOOD_CACHE_DIR` (`tempfile.mkdtemp` outside the checkout). Under Blood 0.0.30
   the cold-cache samples preserve the shared package cache via `BLOOD_PKG_CACHE` so the
   fresh build cache does not attempt to re-clone locked Git dependencies; both
   warm/incremental and cold-cache medians are reported separately. C (`clang -O3`) and Rust
@@ -72,33 +74,33 @@ conjecture with measurements:
 
 | Workload | Language | Compile warm median (ms) | Compile cold-cache median (ms) | Binary (KB) | Peak RSS (MB) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| k-means | Blood | 577.9 | 8663.0 | 174 | 3.58 |
-| k-means | C | 346.7 | 346.7 | 150 | 3.20 |
-| k-means | Rust | 1214.4 | 1214.4 | 175 | 3.44 |
-| PCA | Blood | 735.3 | 4989.8 | 181 | 5.96 |
-| PCA | C | 416.5 | 416.5 | 158 | 5.68 |
-| PCA | Rust | 860.5 | 860.5 | 182 | 5.99 |
-| MLP | Blood | 636.6 | 4710.3 | 189 | 3.45 |
-| MLP | C | 340.2 | 340.2 | 165 | 3.11 |
-| MLP | Rust | 603.7 | 603.7 | 176 | 3.41 |
-| k-means | Python + NumPy | - | - | - | 28.24 |
-| k-means | Python | - | - | - | 11.32 |
-| PCA | Python + NumPy | - | - | - | 36.13 |
-| PCA | Python | - | - | - | 26.58 |
-| MLP | Python + NumPy | - | - | - | 23.45 |
-| MLP | Python | - | - | - | 9.70 |
-| naive Bayes large (10M train) | Blood / C / NumPy | - | - | - | 237.50 / 237.22 / 818.65 |
-| PCA large (5M x 4) | Blood / C / NumPy | - | - | - | 155.49 / 155.21 / 633.43 |
+| k-means | Blood | 406.0 | 3981.9 | 165 | 3.51 |
+| k-means | C | 269.2 | 269.2 | 150 | 3.21 |
+| k-means | Rust | 503.4 | 503.4 | 175 | 3.46 |
+| PCA | Blood | 427.8 | 3822.2 | 168 | 5.96 |
+| PCA | C | 309.8 | 309.8 | 158 | 5.69 |
+| PCA | Rust | 615.7 | 615.7 | 182 | 6.00 |
+| MLP | Blood | 413.4 | 3784.9 | 175 | 3.43 |
+| MLP | C | 278.8 | 278.8 | 165 | 3.12 |
+| MLP | Rust | 525.9 | 525.9 | 176 | 3.44 |
+| k-means | Python + NumPy | - | - | - | 28.25 |
+| k-means | Python | - | - | - | 11.39 |
+| PCA | Python + NumPy | - | - | - | 36.09 |
+| PCA | Python | - | - | - | 27.34 |
+| MLP | Python + NumPy | - | - | - | 23.82 |
+| MLP | Python | - | - | - | 9.79 |
+| naive Bayes large (10M train) | Blood / C / NumPy | - | - | - | 237.52 / 237.26 / 818.92 |
+| PCA large (5M x 4) | Blood / C / NumPy | - | - | - | 155.50 / 155.23 / 633.48 |
 
-With Blood's build cache warm, its compile time is about `1.7-1.9x` C's and about
-`0.5-1.05x` Rust's (it is faster than Rust on k-means/PCA and marginally slower on MLP in
-incremental builds). With a fresh empty build cache for every invocation, Blood's clean
-build takes `4.7-8.7 s`, roughly `12-25x` C's fresh compiler time and `5.8-7.8x` Rust's;
-the cached build is therefore a build-system property, not a fair like-for-like clean-build
-number. Blood's executable is about `15%` larger than C's (Rust's is `7-17%` larger than
-C's). Native peak RSS is essentially identical across Blood, C, and Rust on the fixed-size
-workloads (largest spread `0.38 MB`). On the larger inputs the two native implementations
-again match (within `0.28 MB`), while NumPy's process peak is `3.4x` (naive Bayes) and
+With Blood's build cache warm, its compile time is about `1.4-1.5x` C's and about
+`0.7-0.8x` Rust's (it is faster than Rust on all three workloads in incremental builds).
+With a fresh empty build cache for every invocation, Blood's clean build takes
+`3.8-4.0 s`, roughly `12-15x` C's fresh compiler time and `6-8x` Rust's; the cached build
+is therefore a build-system property, not a fair like-for-like clean-build number.
+Blood's executable is about `6-10%` larger than C's (Rust's is `7-17%` larger than C's).
+Native peak RSS is essentially identical across Blood, C, and Rust on the fixed-size
+workloads (largest spread `0.32 MB`). On the larger inputs the two native implementations
+again match (within `0.27 MB`), while NumPy's process peak is `3.5x` (naive Bayes) and
 `4.1x` (PCA) the native peak because of the interpreter plus full-array temporaries; this
 includes data generation outside the timed fit region.
 
@@ -136,16 +138,17 @@ if !std.f64.is_finite(d) { fail .Overflow }
 
 so the timed fit performs a finite/overflow check per distance (`n * k` per Lloyd iteration
 times 36 iterations on the benchmark; roughly 2.6 million checks). The generated
-`fit_kmeans` assembly in the 0.0.28 build contains 9 `bzhiq` mask/check instructions, 29
-`__blood_trap_bounds` call sites, and 10 `__blood_trap_integer_overflow` call sites across
-4,103 assembly lines of the function body (the 0.0.26 build had 13, 25, and 4 across
-3,752); the C baseline has no trap calls and does no per-distance validation, and safe
-Rust's `fit_kmeans` has cold `panic_bounds_check` sites. With runtime shape parameters
-hidden from the compiler in C and Rust, C is fastest on this workload under 0.0.28
-(`11.43 ms` vs Rust `13.24 ms` and Blood `20.42 ms` in the main session), a reversal from
-the 0.0.26 session (`7.83 ms` Blood vs `9.04 ms` C) that coincides with the changed
-assembly and compiler version (see the
-[upgrade note](../notes/2026-12-30-blood-0.0.28-upgrade.md)). Section 5.2 quantifies the
+`fit_kmeans` assembly in the 0.0.30 build contains 13 `bzhiq` mask/check instructions, 24
+`__blood_trap_bounds` call sites, and 4 `__blood_trap_integer_overflow` call sites across
+3,074 assembly lines of the function body (the 0.0.28 build had 9, 29, and 10 across
+3,533 lines using the same function-boundary extraction; the 0.0.26 study had 13, 25,
+and 4 across 3,752); the C baseline has no trap calls and does no per-distance validation,
+and safe Rust's `fit_kmeans` has cold `panic_bounds_check` sites. With runtime shape
+parameters hidden from the compiler in C and Rust, Blood is fastest on this workload under
+0.0.30 (`8.15 ms` vs C `10.03 ms` and Rust `11.24 ms` in the main session), recovering
+from the 0.0.28 slowdown (`20.42 ms` Blood vs `11.43 ms` C) to the 0.0.26 ordering (`7.83 ms`
+Blood vs `9.04 ms` C) alongside the changed assembly (see the
+[upgrade note](../notes/2027-01-01-blood-0.0.30-upgrade.md)). Section 5.2 quantifies the
 cost of inserting the same finiteness check into C.
 
 ### 4.3 PCA: extra passes before the covariance
@@ -161,14 +164,16 @@ The C and Rust baselines now mirror step 2 (constant-column detection) and the r
 Frobenius/eigenvalue rank rules, but they omit the full `NotFinite` scan and checked
 `Overflow` error paths. All three implementations therefore perform the constant-column
 scan plus mean/covariance passes, while Blood adds one extra full finite scan before the
-same numerical work and checked arithmetic in the power iteration. Blood's 0.0.28
-`fit_pca` assembly has 4,473 lines, 16 `bzhiq` checks, 48 bounds-trap call sites, 10
-integer-overflow trap call sites, and no FMA (the 0.0.26 build had 2,275 lines, 47
-`bzhiq`, 10 bounds, 1 overflow). In the 0.0.28 main session, core PCA medians are Rust
-`1.50 ms`, C `2.37 ms`, and Blood `7.37 ms` (`3.11x` C), and at 5M x 4 the values are
-Blood `458.17 ms`, C `142.65 ms` (`3.21x`), and NumPy `331.74 ms`; the extra contract
-work is visible and the 0.0.28 compiler output change is a major factor in the larger gap
-(see the [upgrade note](../notes/2026-12-30-blood-0.0.28-upgrade.md)).
+same numerical work and checked arithmetic in the power iteration. Blood's 0.0.30
+`fit_pca` assembly has 2,209 lines, 47 `bzhiq` checks, 10 bounds-trap call sites, 1
+integer-overflow trap call site, and no FMA (the 0.0.28 build had 3,807 lines, 16
+`bzhiq`, 48 bounds, 6 overflow using the same extraction; the 0.0.26 build had 2,275
+lines, 47 `bzhiq`, 10 bounds, 1 overflow). In the 0.0.30 main session, core PCA medians
+are Rust `1.41 ms`, C `2.19 ms`, and Blood `2.47 ms` (`1.13x` C), and at 5M x 4 the values
+are Blood `169.22 ms`, C `157.32 ms` (`1.08x`), and NumPy `349.69 ms` (the large-input
+session raised a `26.4%` drift warning in the C row); the extra contract work remains
+visible, while the 0.0.30 compiler recovered the 0.0.28 regression (see the
+[upgrade note](../notes/2027-01-01-blood-0.0.30-upgrade.md)).
 
 ### 4.4 MLP: per-sample finite checks and repeated model validation
 
@@ -176,12 +181,13 @@ work is visible and the 0.0.28 compiler output change is a major factor in the l
 and the output logit for every training sample in every epoch (`300 * 1,000` samples), and
 `mlp_gradient` calls `mlp_validate(m)` each epoch. On the benchmark that is roughly
 1.2 million explicit finiteness checks in the hidden loop plus the update checks. The
-compiled Blood 0.0.28 `mlp_gradient` contains 18 `bzhiq` checks and 15 bounds-trap call
-sites (the 0.0.26 build had 10 and 11); C has no bounds/validation checks in the gradient
-body, and safe Rust has one cold `panic_bounds_check` site. MLP is Blood's smallest core
-relative gap among the three small-`d` workloads studied here under 0.0.28 (`28.87 ms` vs
-C `23.03 ms`, `1.25x`; Rust `27.54 ms` between them), consistent with `exp` work
-dominating both sides while explicit validation and repeated model checks remain in
+compiled Blood 0.0.30 `mlp_gradient` contains 10 `bzhiq` checks and 10 bounds-trap call
+sites across 1,484 lines (the 0.0.28 build had 10 and 11 across 1,605 lines using the same
+extraction; the 0.0.26 build had 10 and 11); C has no bounds/validation checks in the
+gradient body, and safe Rust has one cold `panic_bounds_check` site. MLP is Blood's largest
+core relative gap among the three small-`d` workloads studied here under 0.0.30
+(`29.34 ms` vs C `22.24 ms`, `1.32x`; Rust `27.44 ms` between them), consistent with `exp`
+work dominating both sides while explicit validation and repeated model checks remain in
 Blood's epoch loop.
 
 ## 5. ISA-flag control and validation-cost ablation
@@ -190,55 +196,58 @@ Blood's epoch loop.
 
 | Implementation | k-means (ms) | PCA (ms) | MLP (ms) |
 | --- | ---: | ---: | ---: |
-| Blood (v3 flags) | 26.86 | 10.67 | 36.60 |
-| C default (`clang -O3`) | 14.16 | 3.52 | 29.17 |
-| C aligned (`-march=x86-64-v3 -ffp-contract=off`) | 14.50 | 3.67 | 25.72 |
-| Rust default (`-C opt-level=3`) | 16.20 | 2.19 | 35.14 |
-| Rust aligned (`-C target-cpu=x86-64-v3`) | 16.14 | 2.44 | 35.68 |
+| Blood (v3 flags) | 8.12 | 2.53 | 29.78 |
+| C default (`clang -O3`) | 9.70 | 2.39 | 23.66 |
+| C aligned (`-march=x86-64-v3 -ffp-contract=off`) | 9.89 | 2.57 | 20.68 |
+| Rust default (`-C opt-level=3`) | 10.89 | 1.52 | 28.98 |
+| Rust aligned (`-C target-cpu=x86-64-v3`) | 10.88 | 1.59 | 28.85 |
 
 Medians of 20 randomized/interleaved repetitions after two warm-ups (`scripts/isa_flags_study.py`;
-order seed `20261230`, same session per workload, refreshed on Blood 0.0.28). Aligned flags
-leave the k-means and fixed-size PCA rankings effectively unchanged (within noise): C is
-fastest on k-means, safe Rust is fastest on PCA, and Blood trails both under 0.0.28. C MLP
-improves from `29.17` to `25.72 ms` and remains fastest. For the scaling PCA `d=256` point
-(5-run medians), Blood (`259.17 ms`, v3 flags) beats default C (`286.44 ms`) and aligned
-C (`273.02 ms`) narrowly; aligning the ISA narrows the default-flag gap but does not
-reverse Blood's win on this point in this session. The default-flag scaling comparison
-therefore still conflates codegen with ISA width, and the aligned control removes most of
-that confound.
+order seed `20261230`, same session per workload, refreshed on Blood 0.0.30). Aligned flags
+leave the k-means and fixed-size PCA rankings effectively unchanged (within noise): Blood
+is fastest on k-means (`8.12 ms` vs C `9.70`/`9.89 ms`, Rust `10.89 ms`), safe Rust is
+fastest on PCA (`1.52`/`1.59 ms` vs C `2.39`/`2.57 ms`, Blood `2.53 ms`), and Blood trails
+C on MLP. C MLP improves from `23.66` to `20.68 ms` and is clearly fastest. For the scaling
+PCA `d=256` point (5-run medians), Blood (`643.06 ms`, v3 flags) is slower than default C
+(`302.03 ms`) and aligned C (`193.11 ms`); aligning the ISA improves C substantially at
+this dimension, and Blood does not lead this point in the 0.0.30 scaling binary. The
+default-flag scaling comparison therefore still conflates codegen with ISA width, and the
+aligned control removes much of that confound.
 
 ### 5.2 k-means finiteness-check ablation
 
 | Implementation | Median (ms) | IQR (ms) | 95% t-CI (ms) |
 | --- | ---: | ---: | ---: |
-| Blood 0.0.28 (with `is_finite` check) | 22.81 | 2.28 | [22.50, 25.38] |
-| C default (`clang -O3`) | 13.54 | 2.18 | [13.20, 15.35] |
-| C + `isfinite(d)` in `row_d2` | 24.92 | 3.40 | [24.43, 27.02] |
+| Blood 0.0.30 (with `is_finite` check) | 7.97 | 0.42 | [7.82, 8.10] |
+| C default (`clang -O3`) | 9.62 | 0.61 | [9.42, 9.73] |
+| C + `isfinite(d)` in `row_d2` | 18.29 | 0.47 | [17.88, 18.58] |
 
 Medians of 20 randomized/interleaved repetitions after two warm-ups
-(`scripts/ablation_kmeans.py`, refreshed on Blood 0.0.28). Adding the same per-distance
-finiteness check to C increases its median by `11.38 ms`, or `84.0%` of default C, while
-Blood's checked implementation is `22.81 ms` (slower than default C `13.54 ms` but faster
-than C with the check `24.92 ms`). The check is therefore a real cost in this scalar C
-code shape, but it does not by itself explain the 0.0.28 Blood/C/Rust ordering; compiler
-code generation and loop structure matter as much or more (see the
-[upgrade note](../notes/2026-12-30-blood-0.0.28-upgrade.md)). The ablation checks C
+(`scripts/ablation_kmeans.py`, refreshed on Blood 0.0.30). Adding the same per-distance
+finiteness check to C increases its median by `8.68 ms`, or `90.2%` of default C, while
+Blood's checked implementation is `7.97 ms` (faster than default C `9.62 ms` and checked C
+`18.29 ms`). The check is therefore a real cost in this scalar C code shape, but it does
+not by itself explain the 0.0.30 Blood/C/Rust ordering; compiler code generation and loop
+structure matter as much or more (see the
+[upgrade note](../notes/2027-01-01-blood-0.0.30-upgrade.md)). The ablation checks C
 sensitivity to the validation pattern; it is not a validation-free Blood build (see
 limitations).
 
 ## 6. Interpretation and limits
 
 - **Not a complete explanation:** memory safety/default bounds checking. With runtime shape
-  parameters aligned, C is fastest on k-means (`11.43` vs Rust `13.24` and Blood `20.42 ms`),
-  C is fastest on MLP (`23.03` vs Rust `27.54` and Blood `28.87 ms`), and Rust is fastest on
-  PCA (`1.50` vs C `2.37` and Blood `7.37 ms`); see
+  parameters aligned, Blood is fastest on k-means (`8.15` vs C `10.03` and Rust `11.24 ms`),
+  C is fastest on MLP (`22.24` vs Rust `27.44` and Blood `29.34 ms`), and Rust is fastest on
+  PCA (`1.41` vs C `2.19` and Blood `2.47 ms`); see
   [`rust-comparison.md`](rust-comparison.md). Generic indexed loops do not impose a dominant
-  PCA penalty: safe Rust is fastest on PCA on Windows (`1.50 ms`) and in the 0.0.28 Linux
-  supplement (`1.01 ms`). Default bounds checks do not prevent Rust/C from leading MLP/PCA.
-  The 0.0.28 compiler also regressed Blood's k-means/PCA/decision-tree timings relative to
+  PCA penalty: safe Rust is fastest on PCA on Windows (`1.41 ms`) and in the 0.0.30 Linux
+  supplement (`1.05 ms`). Default bounds checks do not prevent Rust/C from leading MLP/PCA.
+  The 0.0.28 compiler regressed Blood's k-means/PCA/decision-tree timings relative to
   0.0.26 with unchanged sources (see the
-  [upgrade note](../notes/2026-12-30-blood-0.0.28-upgrade.md)), so compiler-version
-  performance is part of the explanation.
+  [0.0.28 upgrade note](../notes/2026-12-30-blood-0.0.28-upgrade.md)); the 0.0.30 compiler
+  recovered the fixed-size main sessions (see the
+  [0.0.30 upgrade note](../notes/2027-01-01-blood-0.0.30-upgrade.md)), so compiler-version
+  and build-context performance is part of the explanation.
 - **Supported by source and assembly:** (i) Blood's explicit `is_finite`/overflow checks
   embedded in hot loops and repeated model/input validation; (ii) an extra full finite
   validation pass and checked arithmetic in PCA (the constant-column scan is mirrored in
@@ -255,7 +264,7 @@ limitations).
   include process startup; Blood cold-build numbers use fresh external `BLOOD_CACHE_DIR`
   directories; NumPy RSS is dominated by interpreter and full-array temporaries and is not a
   claim about minimal NumPy memory use. A separate full 20-repetition Linux x86-64 session
-  on a Xeon 6975P-C runner (workflow run `52934293147`) is reported in
+  on an AMD EPYC 9V74 runner (workflow run `53172385188`) is reported in
   [`linux-benchmarks.md`](linux-benchmarks.md).
 
 ## 7. Reproducibility

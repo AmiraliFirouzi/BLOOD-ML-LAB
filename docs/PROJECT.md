@@ -1,6 +1,6 @@
 # Project Charter and Methodology
 
-Version 0.16, 2026-12-30
+Version 0.17, 2027-01-01
 
 This document defines what BLOOD ML LAB builds, how it is built, and when a piece of work counts as done. Any new decision must be recorded here so the code and the documentation never drift apart.
 
@@ -20,7 +20,7 @@ What this project is not:
 
 | Topic | Decision |
 | --- | --- |
-| Blood version | `0.0.28`, pinned in `workspace.blood` with `toolchain: "0.0.28"` |
+| Blood version | `0.0.30`, pinned in `workspace.blood` with `toolchain: "0.0.30"` |
 | Public language | English (code, comments, documentation, reports) |
 | Algorithm library | One Blood package named `ml` in `ml/` |
 | Blood benchmark | One package per benchmark in `benchmarks/blood/<name>/`, named `bench.<name>` |
@@ -247,3 +247,4 @@ Blood is early pre-alpha and makes no backward-compatibility promise before 1.0.
 | 2026-12-30 | Revision 2 remediation (v0.14.0): PCA Frobenius rank criterion with Frobenius/eigenvalue threshold and `tol` coupling documented, mirrored across baselines and edge-checked; single randomized/interleaved timed invocation per benchmark including core+peak+Rust rows, reported order/timeline, Student-t CIs, paired bootstrap ratio/difference CIs, drift diagnostic, consolidated specs; real-data 10-seed stratified 75/25 splits with bootstrap CIs and dataset checksum verification; history/final parity uses combined tolerance; CI pinning/coverage, report-number checker, docs/path guards; 144 tests (new PC-C6), 55 figures. |
 | 2026-12-30 | Revision 3 remediation (v0.15.0): C/Rust runtime-shape alignment with non-inlined `fit_*` and hidden runtime parameters, rerun k-means/PCA/MLP and `pca_large` plus updated reports/README/peak/Rust comparisons; warm vs cold-cache Blood compile times; dynamic clang/Python labels in `compare.py` and canonical label handling in `check_reports.py`; `real_data_study` bootstrap index/cleanup; 5-repeat scaling medians; ISA-flag control (`isa_flags_study.py`), k-means check ablation (`ablation_kmeans.py`), Linux full 20-run workflow with hardware-captured supplementary report and figure; 144 tests, 56 figures. |
 | 2026-12-30 | Dedicated Blood upgrade from 0.0.26 to 0.0.28 (v0.16.0): verified the v0.0.28 Windows archive SHA-256, moved the workspace pin, confirmed `package.lock` unchanged, reviewed the 0.0.27 and 0.0.28 `UPGRADE.md`/`api-diff.txt` (no workspace source edits required), passed all 144 tests natively and on the VM plus `blood lint`, refreshed benchmarks/studies/reports/figures on 0.0.28, and updated CI/setup/docs. |
+| 2027-01-01 | Dedicated Blood upgrade from 0.0.28 to 0.0.30 (v0.17.0): verified the v0.0.30 Windows archive SHA-256, moved the workspace pin, confirmed `package.lock` unchanged, reviewed the 0.0.29 and 0.0.30 `UPGRADE.md`/`api-diff.txt` (no workspace source edits required), passed all 144 tests natively and on the VM plus `blood lint`, refreshed benchmarks/studies/reports/figures on 0.0.30, verified fixed-size regression recovery, and updated CI/setup/docs. |

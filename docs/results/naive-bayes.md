@@ -1,6 +1,6 @@
 # Report 7: Gaussian Naive Bayes Classification
 
-**Date:** 2026-12-30 · **Algorithm:** binary Gaussian naive Bayes with two numeric features, diagonal class-conditional variances, Kahan two-pass fitting, and a variance floor · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2027-01-01 · **Algorithm:** binary Gaussian naive Bayes with two numeric features, diagonal class-conditional variances, Kahan two-pass fitting, and a variance floor · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -114,11 +114,11 @@ The analytic Bayes accuracy for the generating distribution (equal priors, cente
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-30 |
+| Date | 2027-01-01 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.28 (`#905363dd`) |
+| Blood | 0.0.30 (`#29ac5249`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -128,10 +128,10 @@ Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `test_accuracy` | `test_log_loss` | `predicted_true` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.28 (--release) | 1.09 | 1.15 | 1.21 | 1.38 | 0.23 | 1.30 | 0.25 | [1.19, 1.42] | 1.02x | 0.86836 | 0.30228003407398363 | 24978 |
-| C (clang 23.1.7, -O3) | 1.05 | 1.13 | 1.19 | 1.33 | 0.21 | 1.27 | 0.25 | [1.16, 1.39] | 1.00x | 0.86836 | 0.30228003407398363 | 24978 |
-| Python + NumPy | 9.15 | 10.34 | 11.22 | 13.33 | 2.99 | 12.09 | 2.61 | [10.87, 13.32] | 9.43x | 0.86836 | 0.30228003407398363 | 24978 |
-| Python (CPython 3.11) | 134.59 | 139.25 | 149.17 | 157.28 | 18.04 | 154.74 | 26.79 | [142.20, 167.28] | 125.32x | 0.86836 | 0.30228003407398363 | 24978 |
+| Blood 0.0.30 (--release) | 1.03 | 1.17 | 1.27 | 1.45 | 0.27 | 1.36 | 0.27 | [1.24, 1.49] | 1.08x | 0.86836 | 0.30228003407398363 | 24978 |
+| C (clang 23.1.7, -O3) | 1.02 | 1.08 | 1.17 | 1.22 | 0.14 | 1.20 | 0.19 | [1.11, 1.29] | 1.00x | 0.86836 | 0.30228003407398363 | 24978 |
+| Python + NumPy | 8.64 | 10.12 | 10.72 | 11.27 | 1.15 | 10.81 | 1.32 | [10.19, 11.42] | 9.14x | 0.86836 | 0.30228003407398363 | 24978 |
+| Python (CPython 3.11) | 131.18 | 138.33 | 148.54 | 154.38 | 16.05 | 148.90 | 17.43 | [140.75, 157.06] | 126.59x | 0.86836 | 0.30228003407398363 | 24978 |
 
 Output values (all 16 fields are identical across the four implementations; maximum spread `0`):
 
@@ -165,7 +165,7 @@ The untimed variance-floor sweep agrees across all four implementations: trainin
 | 32 | `0.86904` | `0.86844` | `0.6341292278167747` | `24980` |
 | 64 | `0.86904` | `0.86844` | `0.6627675019631909` | `24980` |
 
-**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_naive_bayes.json`). Maximum absolute first-half/second-half median drift is `1.9%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.28 (--release) median `1.21 ms` (IQR `0.23`, 95% t-CI `[1.19, 1.42]`, samples `0.898x–1.739x` its median); C (clang 23.1.7, -O3) median `1.19 ms` (IQR `0.21`, 95% t-CI `[1.16, 1.39]`, samples `0.884x–1.809x` its median); Python + NumPy median `11.22 ms` (IQR `2.99`, 95% t-CI `[10.87, 13.32]`, samples `0.815x–1.770x` its median); Python (CPython 3.11) median `149.17 ms` (IQR `18.04`, 95% t-CI `[142.20, 167.28]`, samples `0.902x–1.710x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.28 (--release) `1.04x [0.93, 1.09]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `9.10x [8.57, 10.50]`; Python (CPython 3.11) `127.63x [112.54, 135.68]`.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_naive_bayes.json`). Maximum absolute first-half/second-half median drift is `6.5%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.30 (--release) median `1.27 ms` (IQR `0.27`, 95% t-CI `[1.24, 1.49]`, samples `0.812x–1.602x` its median); C (clang 23.1.7, -O3) median `1.17 ms` (IQR `0.14`, 95% t-CI `[1.11, 1.29]`, samples `0.869x–1.545x` its median); Python + NumPy median `10.72 ms` (IQR `1.15`, 95% t-CI `[10.19, 11.42]`, samples `0.806x–1.249x` its median); Python (CPython 3.11) median `148.54 ms` (IQR `16.05`, 95% t-CI `[140.75, 157.06]`, samples `0.883x–1.431x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.30 (--release) `1.13x [1.03, 1.27]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `9.17x [8.81, 9.84]`; Python (CPython 3.11) `126.46x [120.41, 130.28]`.
 
 ## Large-Input Precision Run
 
@@ -173,11 +173,11 @@ The standard 200k/50k fit takes only about a millisecond in native code. A suppl
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `test_accuracy` | `test_log_loss` | `predicted_true` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.28 (--release) | 53.07 | 53.45 | 54.52 | 64.03 | 10.58 | 59.88 | 9.68 | [55.35, 64.41] | 1.07x | 0.870772 | 0.29789537817790784 | 125251 |
-| C (clang 23.1.7, -O3) | 48.66 | 49.69 | 50.94 | 54.25 | 4.55 | 53.00 | 5.46 | [50.45, 55.56] | 1.00x | 0.870772 | 0.29789537817790784 | 125251 |
-| Python + NumPy | 435.64 | 446.14 | 473.84 | 510.03 | 63.89 | 503.11 | 95.69 | [458.32, 547.89] | 9.30x | 0.870772 | 0.2978953781779079 | 125251 |
+| Blood 0.0.30 (--release) | 52.72 | 54.26 | 57.12 | 59.10 | 4.84 | 57.43 | 4.02 | [55.55, 59.31] | 1.11x | 0.870772 | 0.29789537817790784 | 125251 |
+| C (clang 23.1.7, -O3) | 48.89 | 49.99 | 51.54 | 55.45 | 5.46 | 56.61 | 17.75 | [48.30, 64.92] | 1.00x | 0.870772 | 0.29789537817790784 | 125251 |
+| Python + NumPy | 400.43 | 406.63 | 414.27 | 418.18 | 11.55 | 430.66 | 45.01 | [409.60, 451.73] | 8.04x | 0.870772 | 0.2978953781779079 | 125251 |
 
-Medians: Blood `54.52 ms` (IQR `10.58`, 95% t-CI `[55.35, 64.41]`), C `50.94 ms` (IQR `4.55`, 95% t-CI `[50.45, 55.56]`), NumPy `473.84 ms` (IQR `63.89`, 95% t-CI `[458.32, 547.89]`). Blood/C = `1.07x`, NumPy/C = `9.30x`. Paired bootstrap median ratios vs fastest (`C (clang 23.1.7, -O3)`): Blood `1.09x [1.07, 1.11]`, NumPy `9.12x [9.01, 9.42]` (stored in JSON). All parity fields pass the `1e-12` absolute/relative gate on every one of the 20 runs. Design: randomized/interleaved order (seed `20261230`), max drift `15.0%` (no warning).
+Medians: Blood `57.12 ms` (IQR `4.84`, 95% t-CI `[55.55, 59.31]`), C `51.54 ms` (IQR `5.46`, 95% t-CI `[48.30, 64.92]`), NumPy `414.27 ms` (IQR `11.55`, 95% t-CI `[409.60, 451.73]`). Blood/C = `1.11x`, NumPy/C = `8.04x`. Paired bootstrap median ratios vs fastest (`C (clang 23.1.7, -O3)`): Blood `1.09x [1.03, 1.11]`, NumPy `7.98x [7.84, 8.21]` (stored in JSON). All parity fields pass the `1e-12` absolute/relative gate on every one of the 20 runs. Design: randomized/interleaved order (seed `20261230`), max drift `3.4%` (no warning).
 
 ## 7. Figures
 
@@ -197,7 +197,7 @@ Figure 4: holdout log loss by variance floor for the four implementations, rende
 
 ![Variance floor sweep for all implementations](figures/blood/naive_bayes_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.898x–1.739x`, C `0.884x–1.809x`, NumPy `0.815x–1.770x`, Python `0.902x–1.710x`. Order seed `20261230`, max first/second-half drift `1.9%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_naive_bayes.json`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.812x–1.602x`, C `0.869x–1.545x`, NumPy `0.806x–1.249x`, Python `0.883x–1.431x`. Order seed `20261230`, max first/second-half drift `6.5%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_naive_bayes.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_naive_bayes.png)
 
@@ -205,8 +205,8 @@ Figures 1–3 are drawn by `scripts/plot_naive_bayes.py` with matplotlib 3.11.2;
 
 ## 8. Discussion
 
-- **Blood and C are in the same performance class at the standard size (`1.21 ms` vs `1.19 ms`; paired Blood/C ratio `1.04x [0.93, 1.09]`, stored in JSON).** Both fit in two tight linear passes over 200,000 samples with Kahan accumulation; `clang -O3` and native Blood both keep the working set small and stay within run-to-run noise. In the 10M-point precision run, Blood is `54.52 ms` (IQR `10.58`, 95% t-CI `[55.35, 64.41]`) and C `50.94 ms` (IQR `4.55`, 95% t-CI `[50.45, 55.56]`), a `1.07x` ratio; neither ordering at the standard size is a stable claim.
-- **NumPy is `9.43x` slower than the fastest median (`11.22 ms` vs C `1.19 ms`), and pure Python is `125.32x` slower (`149.17 ms`).** Unlike k-means, the NumPy baseline vectorizes the per-class masks and reductions, so the interpreter only handles set-up and a handful of array operations; its residual overhead is Python/NumPy dispatch and temporary arrays rather than arithmetic. Pure Python executes the two passes and 50,000-sample evaluation in the interpreter.
+- **Blood and C are in the same performance class at the standard size (`1.27 ms` vs `1.17 ms`; paired Blood/C ratio `1.13x [1.03, 1.27]`, stored in JSON).** The absolute gap is `0.10 ms`, and both fit in two tight linear passes over 200,000 samples with Kahan accumulation; `clang -O3` and native Blood both keep the working set small. In the 10M-point precision run, Blood is `57.12 ms` (IQR `4.84`, 95% t-CI `[55.55, 59.31]`) and C `51.54 ms` (IQR `5.46`, 95% t-CI `[48.30, 64.92]`), a `1.11x` ratio.
+- **NumPy is `9.14x` slower than the fastest median (`10.72 ms` vs C `1.17 ms`), and pure Python is `126.59x` slower (`148.54 ms`).** Unlike k-means, the NumPy baseline vectorizes the per-class masks and reductions, so the interpreter only handles set-up and a handful of array operations; its residual overhead is Python/NumPy dispatch and temporary arrays rather than arithmetic. Pure Python executes the two passes and 50,000-sample evaluation in the interpreter.
 - **The fitted model recovers the generating distribution.** With 100,000 training points per class, the fitted means (`~±1`) and variances (`~1.57`) are close to the true means `(±1, ±1)` and variance `1.5625`; holdout accuracy `0.86836` is within `0.0027` of the Bayes rate `0.87105`. This is expected because the synthetic features are conditionally independent by construction, so the naive Bayes independence assumption holds.
 - **The variance floor is a calibration knob here, not an accuracy knob.** Because the benchmark is symmetric with equal priors and equal true variances, an isotropic floor that dominates keeps the boundary at `x1 + x2 = 0`; predictions change only for a few points where the original class variances differed, while log loss worsens monotonically as probabilities become over-smoothed. On asymmetric data or unequal class variances the floor can also shift or reshape the quadratic boundary, as exercised by the unequal-variance unit test and the degenerate-class comprehensive test.
 - **Numerical parity is strong but not bitwise at every intermediate step.** The 16 final benchmark fields match across all four implementations with spread `0`, and across the ten-floor sweep only test log loss shows rounding differences up to `1.11e-16` (NumPy's vectorized reduction order vs the sequential Kahan loops in Blood/C/Python). Discrete predictions and accuracies are identical everywhere.

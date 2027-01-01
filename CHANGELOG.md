@@ -2,6 +2,18 @@
 
 All notable changes to BLOOD ML LAB are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning before 1.0 (minor versions may break compatibility).
 
+## [0.17.0] - 2027-01-01
+
+### Changed
+
+- Upgraded the pinned Blood toolchain from `0.0.28` to `0.0.30` (two-release jump through `0.0.29`): verified the Windows archive SHA-256 (`cd2afe5aeeb4a63d72cf7800b27bb349a99b069ddbae7592852778dbf9fddbec`), installed with the official installer, moved `workspace.blood` to `0.0.30`, updated `BLOOD_VERSION` in all CI workflows, and refreshed setup, project, test-registry, and agent docs. Project version is now `0.17.0`.
+- Reviewed the `0.0.29` and `0.0.30` `UPGRADE.md`/`api-diff.txt` and bundled migration rules: `blood pkg update --dry-run` reported the lock unchanged and `blood pkg fetch` verified both dependencies. `blood rewrite` is unavailable on Windows (exit 2), so migration was reviewed manually; no workspace source edits were required (no `@sealed`/`impl`/`Grant`, `filled`/`slice.new`, TLS/crypto, or `pkg/` sources; `0.0.30` has 0 public API changes).
+- Rebuilt all benchmark binaries and reran the full 20-repetition core and large-input sessions plus scaling, ISA-control, k-means ablation, system-metrics (`BLOOD_PKG_CACHE` preserved for cold-cache samples), and real-data studies on Blood `0.0.30`. Refreshed all eleven core/peak/Rust reports, README, system-analysis/scaling/real-data reports, all 56 figures (including the Linux supplement from workflow run `53172385188`), and added `docs/notes/2027-01-01-blood-0.0.30-upgrade.md`.
+
+### Known changes
+
+- Blood `0.0.30` passes all 144 tests natively and on the VM engine with 0 `blood lint` findings and identical parity outputs, and recovers the fixed-size `0.0.28` slowdowns with unchanged sources: k-means (`20.42 -> 8.15 ms`, now fastest ahead of C `10.03 ms` and Rust `11.24 ms`), PCA (`7.37 -> 2.47 ms`; C `2.19 ms`, Rust `1.41 ms`), large PCA (`458.17 -> 169.22 ms`; C `157.32 ms`, NumPy `349.69 ms`; C-row drift warning `26.4%`), and decision tree (`20.20 -> 14.62 ms`; C `14.53 ms`). Compile/codegen and scaling entry points moved differently: the scaling k-means `n=12,000` and PCA `d=256` Blood medians are slower (`6.991 -> 9.694 ms`, `259.17 -> 643.06 ms`) than on `0.0.28`; reports state the measurements as observed.
+
 ## [0.16.0] - 2026-12-31
 
 ### Changed

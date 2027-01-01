@@ -1,6 +1,6 @@
 # Real Tabular Datasets: WDBC and Ionosphere (Two-PC Pipeline Pilot)
 
-**Date:** 2026-12-30 **Scope:** real-data training and evaluation of the Blood library
+**Date:** 2027-01-01 **Scope:** real-data training and evaluation of the Blood library
 (two-component PCA plus logistic regression, Gaussian naive Bayes, k-NN, CART, and MLP)
 **Status:** complete; all 144 registered tests pass natively and on the VM engine.
 

@@ -1,6 +1,6 @@
 # Report 3: Binary Logistic Regression with Full-Batch Gradient Descent
 
-**Date:** 2026-12-30 · **Algorithm:** binary logistic regression with two features · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2027-01-01 · **Algorithm:** binary logistic regression with two features · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -101,11 +101,11 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data and formul
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-30 |
+| Date | 2027-01-01 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.28 (`#905363dd`) |
+| Blood | 0.0.30 (`#29ac5249`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -115,12 +115,12 @@ Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `w1` | `log_loss` | `accuracy` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.28 (--release) | 21.96 | 23.84 | 25.66 | 27.66 | 3.82 | 26.93 | 5.56 | [24.32, 29.53] | 1.00x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
-| C (clang 23.1.7, -O3) | 22.46 | 23.85 | 26.56 | 28.86 | 5.01 | 27.39 | 5.23 | [24.94, 29.84] | 1.04x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
-| Python + NumPy | 86.41 | 100.27 | 117.28 | 126.63 | 26.36 | 113.56 | 15.96 | [106.09, 121.03] | 4.57x | 2.61303946021486 | 0.10032318097221404 | 0.9688 |
-| Python (CPython 3.11) | 976.88 | 1097.62 | 1192.35 | 1313.08 | 215.46 | 1235.53 | 178.93 | [1151.79, 1319.27] | 46.47x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+| Blood 0.0.30 (--release) | 22.72 | 24.07 | 25.15 | 28.52 | 4.45 | 26.15 | 2.68 | [24.90, 27.40] | 1.00x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+| C (clang 23.1.7, -O3) | 22.83 | 23.76 | 25.07 | 26.05 | 2.29 | 25.22 | 1.76 | [24.40, 26.04] | 1.00x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
+| Python + NumPy | 85.63 | 92.25 | 110.29 | 117.99 | 25.73 | 111.02 | 19.51 | [101.89, 120.15] | 4.40x | 2.61303946021486 | 0.10032318097221404 | 0.9688 |
+| Python (CPython 3.11) | 1066.45 | 1098.00 | 1131.01 | 1142.28 | 44.28 | 1127.99 | 44.22 | [1107.29, 1148.68] | 45.11x | 2.6130394602148606 | 0.10032318097221404 | 0.9688 |
 
-**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_logistic_regression.json`). Maximum absolute first-half/second-half median drift is `13.8%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.28 (--release) median `25.66 ms` (IQR `3.82`, 95% t-CI `[24.32, 29.53]`, samples `0.856x–1.804x` its median); C (clang 23.1.7, -O3) median `26.56 ms` (IQR `5.01`, 95% t-CI `[24.94, 29.84]`, samples `0.846x–1.711x` its median); Python + NumPy median `117.28 ms` (IQR `26.36`, 95% t-CI `[106.09, 121.03]`, samples `0.737x–1.223x` its median); Python (CPython 3.11) median `1192.35 ms` (IQR `215.46`, 95% t-CI `[1151.79, 1319.27]`, samples `0.819x–1.384x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`Blood 0.0.28 (--release)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.28 (--release) `1.00x [1.00, 1.00]`; C (clang 23.1.7, -O3) `1.03x [0.98, 1.07]`; Python + NumPy `4.69x [3.80, 4.89]`; Python (CPython 3.11) `45.90x [44.09, 50.22]`.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_logistic_regression.json`). Maximum absolute first-half/second-half median drift is `4.3%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.30 (--release) median `25.15 ms` (IQR `4.45`, 95% t-CI `[24.90, 27.40]`, samples `0.903x–1.238x` its median); C (clang 23.1.7, -O3) median `25.07 ms` (IQR `2.29`, 95% t-CI `[24.40, 26.04]`, samples `0.911x–1.173x` its median); Python + NumPy median `110.29 ms` (IQR `25.73`, 95% t-CI `[101.89, 120.15]`, samples `0.776x–1.408x` its median); Python (CPython 3.11) median `1131.01 ms` (IQR `44.28`, 95% t-CI `[1107.29, 1148.68]`, samples `0.943x–1.105x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.30 (--release) `1.03x [0.99, 1.07]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `4.29x [3.90, 4.70]`; Python (CPython 3.11) `45.09x [43.72, 46.20]`.
 
 Output values (all four implementations agree within `4.4e-16`; `scripts/compare.py` enforces `1e-12`):
 
@@ -156,7 +156,7 @@ Figure 5: maximum relative difference across the four implementations at each ep
 
 ![Per-epoch parity of the four implementations](figures/blood/logistic_regression_history_parity.png)
 
-Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.856x–1.804x`, C `0.846x–1.711x`, NumPy `0.737x–1.223x`, Python `0.819x–1.384x`. Order seed `20261230`, max first/second-half drift `13.8%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_logistic_regression.json`.
+Figure 6: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.903x–1.238x`, C `0.911x–1.173x`, NumPy `0.776x–1.408x`, Python `0.943x–1.105x`. Order seed `20261230`, max first/second-half drift `4.3%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_logistic_regression.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_logistic_regression.png)
 
@@ -164,10 +164,10 @@ Figures 1–3 and 6 are drawn by `scripts/plot_logistic_regression.py` with matp
 
 ## 8. Discussion
 
-- **Blood and C are level at the top, with overlapping dispersion.** Blood has the lowest marginal median (`25.66 ms`, 95% t-CI `[24.32, 29.53]`, samples `0.856x–1.804x` its median); C follows at `26.56 ms` (1.04x Blood; paired C/Blood ratio `1.03x [0.98, 1.07]`, stored in JSON). Maximum first/second-half drift is `13.8%` in the Python row, below the 20% warning threshold. The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains.
-- **NumPy is `4.57x` slower than the fastest median and `4.42x` slower than C** (`117.28 ms` vs Blood `25.66 ms` and C `26.56 ms`). Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate.
-- **Pure Python is `46.47x` slower than the fastest median** (`1192.35 ms`), and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The history check shows at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5); NumPy's vectorized summation differs from the bit-identical Blood/C/pure-Python sum at 39 epochs by one or two last-place units.
-- **The first three benchmarks tell one story.** Report 1 (many small per-epoch loops) has NumPy `9.85x` slower than the fastest core median (C); Report 2 (large one-shot reductions) has C and NumPy effectively tied at the top (`67.75` vs `68.37 ms`, NumPy `1.01x` C) ahead of Blood; Report 3 puts NumPy `4.57x` behind the fastest median and ahead of pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all nine benchmarks.
+- **Blood and C are level at the top, with overlapping dispersion.** C has the lowest marginal median (`25.07 ms`, 95% t-CI `[24.40, 26.04]`, samples `0.911x–1.173x` its median); Blood follows at `25.15 ms` (1.00x C; paired Blood/C ratio `1.03x [0.99, 1.07]`, stored in JSON, which includes 1). Maximum first/second-half drift is `4.3%` in the Blood row, below the 20% warning threshold. The benchmark is dominated by one `exp` per sample per epoch and by Kahan dependency chains.
+- **NumPy is `4.40x` slower than the fastest median and `4.39x` slower than Blood** (`110.29 ms` vs Blood `25.15 ms` and C `25.07 ms`). Each epoch launches several separate vector operations (exp, division, two dot products, a mean) over only 20,000 elements from Python, so dispatch and memory traffic dominate.
+- **Pure Python is `45.11x` slower than the fastest median** (`1131.01 ms`), and all four implementations agree to `4.4e-16` at the final point, including across NumPy's different summation order. The history check shows at every one of the 101 epochs the relative spread is at most `2.71e-16` (Figure 5); NumPy's vectorized summation differs from the bit-identical Blood/C/pure-Python sum at 39 epochs by one or two last-place units.
+- **The first three benchmarks tell one story.** Report 1 (many small per-epoch loops) has NumPy `12.63x` slower than the fastest core median (C); Report 2 (large one-shot reductions) has NumPy first (`65.20 ms`) ahead of C (`72.07 ms`) and Blood (`92.16 ms`); Report 3 puts NumPy `4.40x` behind the fastest median and ahead of pure Python. Single micro-benchmarks rank languages differently depending on the workload shape; the cross-algorithm chart in the [README](../../README.md) summarizes all nine benchmarks.
 
 ## 9. Limitations
 

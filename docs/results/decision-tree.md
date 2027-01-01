@@ -1,6 +1,6 @@
 # Report 6: Decision Tree Classification (CART with Gini Impurity)
 
-**Date:** 2026-12-30 · **Algorithm:** binary CART classification tree with Gini impurity, two numeric features, exact split comparison, and explicit depth/leaf-size limits · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
+**Date:** 2027-01-01 · **Algorithm:** binary CART classification tree with Gini impurity, two numeric features, exact split comparison, and explicit depth/leaf-size limits · **Status:** complete (unit, comprehensive, and integration tests passing; benchmarked in Blood, C, Python, and NumPy)
 
 ## 1. Problem
 
@@ -119,11 +119,11 @@ The protocol follows [docs/PROJECT.md](../PROJECT.md): identical data, Gini crit
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-30 |
+| Date | 2027-01-01 |
 | CPU | Intel Core i7-1065G7 (4 cores, 8 threads) |
 | Memory | 15.7 GB |
 | Operating system | Windows 10 (19045) x64 |
-| Blood | 0.0.28 (`#905363dd`) |
+| Blood | 0.0.30 (`#29ac5249`) |
 | clang | 23.1.7 |
 | Python / NumPy / matplotlib | 3.11.9 / 2.4.6 / 3.11.2 |
 
@@ -133,10 +133,10 @@ Timing (20 randomized/interleaved repetitions after 2 warm-ups, milliseconds; 95
 
 | Implementation | Min | Q1 | Median | Q3 | IQR | Mean | Std | 95% t-CI | Slowdown | `nodes` | `leaves` | `train_accuracy` | `test_accuracy` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blood 0.0.28 (--release) | 17.05 | 18.62 | 20.20 | 22.29 | 3.67 | 20.49 | 2.49 | [19.33, 21.66] | 1.27x | 61 | 31 | 0.9774 | 0.9732 |
-| C (clang 23.1.7, -O3) | 14.35 | 15.07 | 15.92 | 16.84 | 1.77 | 16.21 | 1.42 | [15.55, 16.88] | 1.00x | 61 | 31 | 0.9774 | 0.9732 |
-| Python + NumPy | 101.11 | 105.32 | 109.46 | 111.84 | 6.52 | 109.35 | 5.80 | [106.63, 112.06] | 6.88x | 61 | 31 | 0.9774 | 0.9732 |
-| Python (CPython 3.11) | 141.49 | 156.95 | 161.91 | 174.15 | 17.20 | 167.31 | 18.51 | [158.65, 175.98] | 10.17x | 61 | 31 | 0.9774 | 0.9732 |
+| Blood 0.0.30 (--release) | 11.92 | 13.23 | 14.62 | 15.24 | 2.01 | 14.70 | 1.70 | [13.90, 15.49] | 1.01x | 61 | 31 | 0.9774 | 0.9732 |
+| C (clang 23.1.7, -O3) | 13.52 | 13.99 | 14.53 | 14.89 | 0.90 | 14.63 | 0.90 | [14.21, 15.05] | 1.00x | 61 | 31 | 0.9774 | 0.9732 |
+| Python + NumPy | 89.18 | 92.70 | 95.56 | 101.41 | 8.71 | 97.83 | 7.15 | [94.49, 101.18] | 6.58x | 61 | 31 | 0.9774 | 0.9732 |
+| Python (CPython 3.11) | 124.99 | 129.28 | 132.04 | 149.36 | 20.09 | 141.10 | 16.62 | [133.32, 148.88] | 9.09x | 61 | 31 | 0.9774 | 0.9732 |
 
 Output values (the maximum spread is exactly `0` across all four implementations; the parity gate allows `1e-12`):
 
@@ -166,7 +166,7 @@ The untimed depth sweep agrees across all four implementations at every depth (`
 | 9 | 147 | 74 | `0.9970` | `0.9892` |
 | 10 | 151 | 76 | `0.9978` | `0.9892` |
 
-**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_decision_tree.json`). Maximum absolute first-half/second-half median drift is `9.1%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.28 (--release) median `20.20 ms` (IQR `3.67`, 95% t-CI `[19.33, 21.66]`, samples `0.844x–1.244x` its median); C (clang 23.1.7, -O3) median `15.92 ms` (IQR `1.77`, 95% t-CI `[15.55, 16.88]`, samples `0.902x–1.225x` its median); Python + NumPy median `109.46 ms` (IQR `6.52`, 95% t-CI `[106.63, 112.06]`, samples `0.924x–1.131x` its median); Python (CPython 3.11) median `161.91 ms` (IQR `17.20`, 95% t-CI `[158.65, 175.98]`, samples `0.874x–1.343x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`C (clang 23.1.7, -O3)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.28 (--release) `1.22x [1.19, 1.29]`; C (clang 23.1.7, -O3) `1.00x [1.00, 1.00]`; Python + NumPy `6.91x [6.70, 7.09]`; Python (CPython 3.11) `10.15x [9.67, 10.54]`.
+**Timing design and dispersion.** Twenty randomized/interleaved repetitions after two untimed warm-ups (order seed `20261230`; per-repetition orders and timeline in `results/tmp/compare_decision_tree.json`). Maximum absolute first-half/second-half median drift is `10.9%` (20% threshold; no warning). Marginal dispersion: Blood 0.0.30 (--release) median `14.62 ms` (IQR `2.01`, 95% t-CI `[13.90, 15.49]`, samples `0.815x–1.283x` its median); C (clang 23.1.7, -O3) median `14.53 ms` (IQR `0.90`, 95% t-CI `[14.21, 15.05]`, samples `0.931x–1.172x` its median); Python + NumPy median `95.56 ms` (IQR `8.71`, 95% t-CI `[94.49, 101.18]`, samples `0.933x–1.231x` its median); Python (CPython 3.11) median `132.04 ms` (IQR `20.09`, 95% t-CI `[133.32, 148.88]`, samples `0.947x–1.342x` its median). Paired bootstrap median ratios vs the fastest implementation overall in the JSON (`Python + NumPy peak (vectorized Gini)`, candidate/reference, 95% CI, stored per row in JSON; paired differences are also in JSON): Blood 0.0.30 (--release) `1.00x [0.94, 1.04]`; C (clang 23.1.7, -O3) `1.04x [0.98, 1.05]`; Python + NumPy `6.62x [6.48, 6.88]`; Python (CPython 3.11) `9.51x [9.26, 9.88]`.
 
 ## 7. Figures
 
@@ -186,7 +186,7 @@ Figure 4: holdout accuracy by `max_depth` for the four implementations, rendered
 
 ![Depth sweep for all implementations](figures/blood/decision_tree_sweep.png)
 
-Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.844x–1.244x`, C `0.902x–1.225x`, NumPy `0.924x–1.131x`, Python `0.874x–1.343x`. Order seed `20261230`, max first/second-half drift `9.1%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_decision_tree.json`.
+Figure 5: run-to-run timing distribution (each timed sample divided by that implementation's median; `1.0` = median). Normalized sample ranges: Blood `0.815x–1.283x`, C `0.931x–1.172x`, NumPy `0.933x–1.231x`, Python `0.947x–1.342x`. Order seed `20261230`, max first/second-half drift `10.9%` (no warning); raw samples and the per-repetition timeline are in `results/tmp/compare_decision_tree.json`.
 
 ![Run-to-run timing distribution](figures/blood/runtime_decision_tree.png)
 
@@ -194,8 +194,8 @@ Figures 1–3 are drawn by `scripts/plot_decision_tree.py` with matplotlib 3.11.
 
 ## 8. Discussion
 
-- **C leads Blood on this benchmark** (C `15.92 ms`, Blood `20.20 ms`; Blood `1.27x` C). Paired ratio vs the fastest overall row (C, stored in JSON) is Blood `1.22x [1.19, 1.29]`. Both spend most of the fit sorting candidate splits and partitioning index arrays at every node; C's `qsort` comparator is called through a function pointer, while Blood's generic `sort_by` is specialized for the element type. Blood's 0.0.28 time is slower than its 0.0.26 result (14.62 ms), consistent with the broader 0.0.28 slowdown noted in the [system analysis](system-analysis.md) and [upgrade note](../notes/2026-12-30-blood-0.0.28-upgrade.md).
-- **The exact-parity NumPy baseline is `5.42x` slower than Blood (`109.46 ms`) and pure Python `10.17x` slower than C (`161.91 ms`).** In NumPy, `lexsort`, group-boundary detection, cumulative counts, and boolean-mask partitioning run inside compiled kernels, but the per-candidate exact-rational loop still runs in Python. The [peak track](peak-track.md) vectorizes candidate scoring and brings NumPy to `17.01 ms` (`0.84x` Blood and `1.07x` C) with the identical 61-node/31-leaf tree; C remains fastest overall, so the exact-parity timing measures the baseline, not NumPy's ceiling. Sorting, grouping, and split scanning in pure Python all execute in the interpreter.
+- **C and Blood are statistically tied at the top of the core table** (C `14.53 ms`, Blood `14.62 ms`; Blood `1.01x` C). Both spend most of the fit sorting candidate splits and partitioning index arrays at every node; C's `qsort` comparator is called through a function pointer, while Blood's generic `sort_by` is specialized for the element type. Blood's 0.0.30 time returned to its 0.0.26 level (14.62 ms) after the 0.0.28 slowdown, consistent with the compiler codegen change noted in the [system analysis](system-analysis.md) and [upgrade notes](../notes/2027-01-01-blood-0.0.30-upgrade.md).
+- **The exact-parity NumPy baseline is `6.54x` slower than Blood (`95.56 ms`) and pure Python `9.09x` slower than C (`132.04 ms`).** In NumPy, `lexsort`, group-boundary detection, cumulative counts, and boolean-mask partitioning run inside compiled kernels, but the per-candidate exact-rational loop still runs in Python. The [peak track](peak-track.md) vectorizes candidate scoring and brings NumPy to `14.18 ms` (statistically tied with C `14.53 ms` and Blood `14.62 ms`, paired intervals include 1) with the identical 61-node/31-leaf tree; the exact-parity timing measures the baseline, not NumPy's ceiling. Sorting, grouping, and split scanning in pure Python all execute in the interpreter.
 - **Deeper trees approximate the diagonal boundary better on this noise-free dataset.** The main depth-6 tree reaches `0.9774` training and `0.9732` holdout accuracy with a `0.0042` gap; depth 10 reaches `0.9978`/`0.9892` with 151 nodes, and holdout accuracy is still rising at the sweep limit. At depth 3 holdout accuracy `0.8736` is slightly above training accuracy `0.8732`; that is finite-sample fluctuation, not a general rule. Because the labels are noise-free and no pruning is applied, this sweep does not identify a universal optimal depth.
 - **Exact rational scoring gives bit-level parity.** All eight benchmark fields and all ten sweep rows are identical across the four languages, including thresholds such as `-0.3175624399445951`, because split comparisons use integer arithmetic, tie order is fully specified, and the midpoint fallback handles adjacent float values without changing the intended partition.
 - **Greedy growth is a real limitation.** The four-point XOR test needs depth 3 because no depth-1 split can separate one class; in larger noisy XOR-like data, greedy CART can spend early splits on small impurity reductions near the margin and miss globally better partitions. Pruning, cross-validation, and cost-complexity tuning are left for later work.
